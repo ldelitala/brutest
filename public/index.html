@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mini Arcade</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div>
+          <p class="kicker">Norte Test Product · v0.1.0</p>
+          <h1>Mini Arcade</h1>
+        </div>
+        <div class="game-pills" aria-label="Games">
+          <span class="pill pill-active">Tic-Tac-Toe</span>
+          <span class="pill pill-soon">More games · v0.2</span>
+        </div>
+      </header>
+
+      <section class="scoreboard" aria-label="Scoreboard">
+        <div class="score-card">
+          <span class="score-label">Player X</span>
+          <strong id="score-x" class="score-val accent-x">0</strong>
+        </div>
+        <div class="score-card">
+          <span class="score-label">Draws</span>
+          <strong id="score-draws" class="score-val">0</strong>
+        </div>
+        <div class="score-card">
+          <span class="score-label">Player O</span>
+          <strong id="score-o" class="score-val accent-o">0</strong>
+        </div>
+      </section>
+
+      <section class="arena">
+        <div id="status-banner" class="status-banner" data-tone="active">Player X's turn</div>
+        <div id="ttt-board" class="board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+        <div class="controls">
+          <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
+          <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>

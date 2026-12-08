@@ -1,3 +1,20 @@
-# norte-scratch
+# Mini Arcade
 
-A tiny product for testing Norte. Run the tests with `npm test`.
+A tiny, zero-dependency browser arcade built as the baseline **Test Product** for **Norte**.
+
+## Run & Test
+
+```sh
+npm test        # runs node --test (pure game logic & scoreboard tests)
+npm run serve   # serves the app on http://localhost:4173
+```
+
+## Included in v0.1.0
+
+- **Arcade Lobby:** dark editorial shell with game switcher and live session scoreboard.
+- **Tic-Tac-Toe:** two-player local 3×3 board (`X` / `O`), win line highlighting, draw detection, New Round, and Reset Scores.
+
+## Natural Next Versions (for Norte Discovery / Quick Fix testing)
+
+- **v0.2:** Connect Four game module + win-streak badge in the scoreboard.
+- **Quick Fix ideas:** sound effects toggle, keyboard navigation (`1`–`9`), custom theme accent picker, or "Play vs Bot" easy AI.
