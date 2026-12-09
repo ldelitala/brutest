@@ -17,6 +17,7 @@
           <div class="game-pills" aria-label="Lobby">
             <button id="tab-ttt" class="pill pill-active" type="button" aria-pressed="true">Tic-Tac-Toe</button>
             <button id="tab-cf4" class="pill" type="button" aria-pressed="false">Connect Four</button>
+            <button id="tab-oth" class="pill" type="button" aria-pressed="false">Othello</button>
           </div>
           <button id="history-btn" class="btn btn-secondary" type="button" aria-label="Open the match history page">History</button>
           <button id="mute-toggle" class="sound-toggle btn btn-secondary" type="button" aria-pressed="false" aria-label="Mute sound effects">Sound: On</button>
@@ -77,6 +78,35 @@
             <button id="cf4-new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="cf4-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
             <button id="cf4-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Connect Four">Play vs Bot: Off</button>
+          </div>
+        </section>
+      </section>
+
+      <section id="game-oth" class="game-view" hidden>
+        <section class="scoreboard" aria-label="Othello scoreboard">
+          <div class="score-card">
+            <span class="score-label">Player X</span>
+            <strong id="oth-score-x" class="score-val accent-x">0</strong>
+            <span id="oth-streak-x" class="streak-badge" hidden></span>
+          </div>
+          <div class="score-card">
+            <span class="score-label">Draws</span>
+            <strong id="oth-score-draws" class="score-val">0</strong>
+          </div>
+          <div class="score-card">
+            <span class="score-label">Player O</span>
+            <strong id="oth-score-o" class="score-val accent-o">0</strong>
+            <span id="oth-streak-o" class="streak-badge" hidden></span>
+          </div>
+        </section>
+
+        <section class="arena">
+          <div id="oth-status-banner" class="status-banner" data-tone="active" aria-live="polite">Player X's turn</div>
+          <div id="oth-disc-count" class="disc-count" aria-label="Disc counts">X 2 · O 2</div>
+          <div id="oth-board" class="board board-othello" role="grid" aria-label="Othello board"></div>
+          <div class="controls">
+            <button id="oth-new-round-btn" type="button" class="btn btn-primary">New Round</button>
+            <button id="oth-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
           </div>
         </section>
       </section>

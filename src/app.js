@@ -10,11 +10,23 @@ import {
 import { createStreak, recordResult } from "./streak.js";
 import { botMove } from "./bot.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory } from "./history.js";
+import {
+  createGame as createOthelloGame,
+  createScoreboard as createOthelloScoreboard,
+  discCount,
+  legalMoves,
+  placeDisc,
+  recordOutcome as recordOthelloOutcome,
+} from "./othello.js";
+
+// ---------- Tic-Tac-Toe ----------
 
 const tabTtt = document.getElementById("tab-ttt");
 const tabCf4 = document.getElementById("tab-cf4");
+const tabOth = document.getElementById("tab-oth");
 const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
+const gameOth = document.getElementById("game-oth");
 
 // ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
@@ -231,6 +243,130 @@ botToggleEl.addEventListener("click", () => {
   render();
 });
 
+// ---------- Othello ----------
+
+const othBoardEl = document.getElementById("oth-board");
+const othStatusEl = document.getElementById("oth-status-banner");
+const othCountEl = document.getElementById("oth-disc-count");
+const othScoreXEl = document.getElementById("oth-score-x");
+const othScoreOEl = document.getElementById("oth-score-o");
+const othScoreDrawsEl = document.getElementById("oth-score-draws");
+const othStreakXEl = document.getElementById("oth-streak-x");
+const othStreakOEl = document.getElementById("oth-streak-o");
+const othNewRoundBtn = document.getElementById("oth-new-round-btn");
+const othResetScoresBtn = document.getElementById("oth-reset-scores-btn");
+
+let othGame = createOthelloGame("X");
+let othScores = createOthelloScoreboard();
+let othStreaks = createStreak();
+let othStartingPlayer = "X";
+let othPrevBoard = null; // board before the last move, used to animate flips
+let othNote = ""; // e.g. "O has no legal move — X plays again."
+
+function othRender() {
+  const over = othGame.winner !== null || othGame.draw;
+  const hints = new Set(
+    over ? [] : legalMoves(othGame.board, othGame.turn).map((m) => m.row * 8 + m.col),
+  );
+
+  othBoardEl.innerHTML = "";
+  othGame.board.forEach((cell, idx) => {
+    const row = Math.floor(idx / 8);
+    const col = idx % 8;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cell cell-oth";
+    button.setAttribute("role", "gridcell");
+    button.setAttribute("aria-label", `Cell ${row},${col}`);
+    if (cell === "X") button.classList.add("cell-x");
+    if (cell === "O") button.classList.add("cell-o");
+    if (cell !== null && othPrevBoard && othPrevBoard[idx] !== null && othPrevBoard[idx] !== cell) {
+      button.classList.add("cell-flipped");
+    }
+    if (cell === null && hints.has(idx)) button.classList.add("cell-hint");
+    button.disabled = cell !== null || over;
+    button.addEventListener("click", () => handleOthClick(row, col));
+    othBoardEl.appendChild(button);
+  });
+
+  const x = discCount(othGame.board, "X");
+  const o = discCount(othGame.board, "O");
+  othCountEl.textContent = `X ${x} · O ${o}`;
+
+  if (othGame.winner) {
+    othStatusEl.textContent = `Player ${othGame.winner} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
+    othStatusEl.dataset.tone = "win";
+  } else if (othGame.draw) {
+    othStatusEl.textContent = `Draw round — ${x} discs each.`;
+    othStatusEl.dataset.tone = "draw";
+  } else {
+    othStatusEl.textContent = othNote || `Player ${othGame.turn}'s turn`;
+    othStatusEl.dataset.tone = "active";
+  }
+
+  othScoreXEl.textContent = String(othScores.X);
+  othScoreOEl.textContent = String(othScores.O);
+  othScoreDrawsEl.textContent = String(othScores.draws);
+
+  othStreakXEl.hidden = othStreaks.X < 2;
+  othStreakOEl.hidden = othStreaks.O < 2;
+  if (othStreaks.X >= 2) othStreakXEl.textContent = `Streak x${othStreaks.X}`;
+  if (othStreaks.O >= 2) othStreakOEl.textContent = `Streak x${othStreaks.O}`;
+
+  document.querySelectorAll("#game-oth .score-card.winner").forEach((card) => card.classList.remove("winner"));
+  const winnerCard =
+    othGame.winner === "X"
+      ? othScoreXEl
+      : othGame.winner === "O"
+        ? othScoreOEl
+        : othGame.draw
+          ? othScoreDrawsEl
+          : null;
+  if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+}
+
+function handleOthClick(row, col) {
+  const mover = othGame.turn;
+  let next;
+  try {
+    next = placeDisc(othGame, row, col);
+  } catch {
+    return; // illegal placement: ignore the click
+  }
+
+  othPrevBoard = othGame.board;
+  othGame = next;
+  othNote = "";
+
+  if (othGame.winner || othGame.draw) {
+    othScores = recordOthelloOutcome(othScores, othGame);
+    othStreaks = recordResult(othStreaks, othGame);
+  } else if (othGame.turn === mover) {
+    const skipped = mover === "X" ? "O" : "X";
+    othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+  }
+  othRender();
+}
+
+othNewRoundBtn.addEventListener("click", () => {
+  othStartingPlayer = othStartingPlayer === "X" ? "O" : "X";
+  othGame = createOthelloGame(othStartingPlayer);
+  othPrevBoard = null;
+  othNote = "";
+  othRender();
+});
+
+othResetScoresBtn.addEventListener("click", () => {
+  othScores = createOthelloScoreboard();
+  othStreaks = createStreak();
+  othStartingPlayer = "X";
+  othGame = createOthelloGame("X");
+  othPrevBoard = null;
+  othNote = "";
+  othRender();
+});
+
+setActiveGame("ttt");
 render();
 
 // ---- Connect Four ----
@@ -397,12 +533,17 @@ let activeGame = "ttt";
 function setActiveGame(which) {
   activeGame = which;
   const showTtt = which === "ttt";
+  const showCf4 = which === "cf4";
+  const showOth = which === "oth";
   gameTtt.hidden = !showTtt;
-  gameCf4.hidden = showTtt;
+  gameCf4.hidden = !showCf4;
+  gameOth.hidden = !showOth;
   tabTtt.classList.toggle("pill-active", showTtt);
-  tabCf4.classList.toggle("pill-active", !showTtt);
+  tabCf4.classList.toggle("pill-active", showCf4);
+  tabOth.classList.toggle("pill-active", showOth);
   tabTtt.setAttribute("aria-pressed", String(showTtt));
-  tabCf4.setAttribute("aria-pressed", String(!showTtt));
+  tabCf4.setAttribute("aria-pressed", String(showCf4));
+  tabOth.setAttribute("aria-pressed", String(showOth));
 }
 
 // ---- Match History page navigation ----
@@ -417,6 +558,7 @@ function openHistoryPage() {
   }
   gameTtt.hidden = true;
   gameCf4.hidden = true;
+  gameOth.hidden = true;
   historyPageEl.hidden = false;
   renderHistory();
 }
@@ -428,6 +570,7 @@ function closeHistoryPage() {
 
 tabTtt.addEventListener("click", () => setActiveGame("ttt"));
 tabCf4.addEventListener("click", () => setActiveGame("cf4"));
+tabOth.addEventListener("click", () => setActiveGame("oth"));
 
 // ---- Match History ----
 const historyListEl = document.getElementById("history-list");
@@ -533,3 +676,5 @@ historyBackBtn.addEventListener("click", closeHistoryPage);
 
 loadHistory();
 renderHistory();
+
+othRender();
