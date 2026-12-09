@@ -74,3 +74,13 @@ export function recordOutcome(scoreboard, game) {
   if (game.draw) return { ...scoreboard, draws: scoreboard.draws + 1 };
   return { ...scoreboard };
 }
+
+export const DEFAULT_MUTED = false;
+
+export function createSoundPrefs(muted = DEFAULT_MUTED) {
+  return { muted: Boolean(muted) };
+}
+
+export function setMuted(prefs, muted) {
+  return { ...prefs, muted: Boolean(muted) };
+}

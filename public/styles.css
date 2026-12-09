@@ -1,14 +1,15 @@
 :root {
   color-scheme: dark;
-  --bg: #0f1117;
-  --surface: #171a23;
-  --surface-2: #1f2430;
-  --border: #2c3344;
-  --text: #eef1f7;
-  --muted: #98a2b3;
-  --x: #60a5fa;
-  --o: #f59e0b;
-  --win: #34d399;
+  /* green-based palette */
+  --bg: #0c1f16;
+  --surface: #133127;
+  --surface-2: #1a3d30;
+  --border: #2b5c46;
+  --text: #edf9f1;
+  --muted: #a8c9b3;
+  --x: #43ff96; /* bright green */
+  --o: #ffb04d; /* amber */
+  --win: #00e67a; /* emerald green */
 }
 
 * {
@@ -35,6 +36,12 @@ body {
 }
 
 .masthead {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.masthead-top {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
@@ -63,6 +70,15 @@ h1 {
   flex-wrap: wrap;
 }
 
+.sound-toggle {
+  align-self: flex-end;
+  font-size: 12px;
+}
+
+.sound-toggle[aria-pressed="true"] {
+  color: var(--muted);
+}
+
 .pill {
   font-size: 12px;
   font-weight: 600;
@@ -74,8 +90,8 @@ h1 {
 }
 
 .pill-active {
-  background: rgba(96, 165, 250, 0.16);
-  border-color: rgba(96, 165, 250, 0.45);
+  background: rgba(67, 255, 150, 0.16);
+  border-color: rgba(67, 255, 150, 0.45);
   color: var(--x);
 }
 
@@ -96,6 +112,16 @@ h1 {
   gap: 4px;
 }
 
+.score-card.winner {
+  border-color: var(--win);
+  background: rgba(0, 230, 122, 0.22);
+  box-shadow:
+    0 0 0 3px rgba(0, 230, 122, 0.75),
+    0 0 24px rgba(0, 230, 122, 0.6),
+    inset 0 0 12px rgba(0, 230, 122, 0.35);
+  color: var(--win);
+}
+
 .score-label {
   font-size: 11px;
   font-weight: 600;
@@ -106,6 +132,20 @@ h1 {
 
 .score-val {
   font-size: 22px;
+}
+
+.streak-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--win);
+  color: #0b1220;
+  letter-spacing: 0.04em;
+}
+
+.streak-badge[hidden] {
+  display: none;
 }
 
 .accent-x {
@@ -139,8 +179,8 @@ h1 {
 }
 
 .status-banner[data-tone="win"] {
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(52, 211, 153, 0.14);
+  border-color: rgba(0, 230, 122, 0.45);
+  background: rgba(0, 230, 122, 0.14);
   color: var(--win);
 }
 
@@ -175,13 +215,31 @@ h1 {
 
 .cell-win {
   border-color: var(--win);
-  background: rgba(52, 211, 153, 0.16);
+  background: rgba(0, 230, 122, 0.16);
 }
 
 .controls {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.game-view[hidden] {
+  display: none;
+}
+
+.cf4-board {
+  display: grid;
+  grid-template-columns: repeat(7, 52px);
+  grid-template-rows: repeat(6, 52px);
+  gap: 6px;
+}
+
+.cf4-board .cell {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  font-size: 20px;
 }
 
 .btn {
@@ -202,4 +260,163 @@ h1 {
 .btn-secondary {
   background: var(--surface-2);
   color: var(--text);
+}
+
+.history-view {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+.history-page {
+  width: 100%;
+  max-width: 520px;
+}
+
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.history-head h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-row {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+}
+
+.history-row:hover {
+  border-color: var(--x);
+}
+
+.history-row .history-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.history-row .history-time {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.history-row .history-result {
+  font-weight: 700;
+}
+
+.history-result.x-win {
+  color: var(--x);
+}
+
+.history-result.o-win {
+  color: var(--o);
+}
+
+.history-result.draw {
+  color: var(--muted);
+}
+
+.history-empty {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+
+/* ---- Coin flip: random starting player ---- */
+.coin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 31, 22, 0.78);
+}
+.coin-overlay[hidden] {
+  display: none;
+}
+
+.coin-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  perspective: 260px;
+}
+
+.coin {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 30%, #ffe9a3, #d9a520 60%, #a87b13);
+  border: 4px solid #c79a2a;
+  box-shadow: inset -6px -8px 14px rgba(60, 40, 0, 0.45), inset 6px 8px 14px rgba(255, 255, 255, 0.35), 0 12px 28px rgba(0, 0, 0, 0.55);
+  color: #3a2a08;
+  font-weight: 800;
+  font-size: 44px;
+}
+
+.coin-face {
+  line-height: 1;
+}
+
+.coin.land-x {
+  background: radial-gradient(circle at 30% 30%, #8ff4ff, var(--x) 70%, #009bbf);
+  border-color: #00b8d9;
+}
+.coin.land-o {
+  background: radial-gradient(circle at 30% 30%, #ffbfe6, var(--o) 70%, #c22a8a);
+  border-color: #ff5fbc;
+}
+.coin.land-x .coin-face,
+.coin.land-o .coin-face {
+  color: #fff;
+}
+
+.coin-label {
+  margin: 0;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text);
+  min-height: 20px;
+}
+
+@keyframes coin-tumble {
+  from { transform: rotateX(0); }
+  to   { transform: rotateX(1800deg); }
+}
+
+.coin-land {
+  animation: coin-land 0.35s ease;
+}
+
+@keyframes coin-land {
+  0%   { transform: scale(1.18); }
+  100% { transform: scale(1); }
 }

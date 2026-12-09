@@ -9,40 +9,97 @@
   <body>
     <main class="shell">
       <header class="masthead">
-        <div>
-          <p class="kicker">Norte Test Product · v0.1.0</p>
-          <h1>Mini Arcade</h1>
-        </div>
-        <div class="game-pills" aria-label="Games">
-          <span class="pill pill-active">Tic-Tac-Toe</span>
-          <span class="pill pill-soon">More games · v0.2</span>
+        <div class="masthead-top">
+          <div>
+            <p class="kicker">Norte Test Product · v@VERSION@</p>
+            <h1>Mini Arcade</h1>
+          </div>
+          <div class="game-pills" aria-label="Lobby">
+            <button id="tab-ttt" class="pill pill-active" type="button" aria-pressed="true">Tic-Tac-Toe</button>
+            <button id="tab-cf4" class="pill" type="button" aria-pressed="false">Connect Four</button>
+          </div>
+          <button id="history-btn" class="btn btn-secondary" type="button" aria-label="Open the match history page">History</button>
+          <button id="mute-toggle" class="sound-toggle btn btn-secondary" type="button" aria-pressed="false" aria-label="Mute sound effects">Sound: On</button>
         </div>
       </header>
 
-      <section class="scoreboard" aria-label="Scoreboard">
-        <div class="score-card">
-          <span class="score-label">Player X</span>
-          <strong id="score-x" class="score-val accent-x">0</strong>
-        </div>
-        <div class="score-card">
-          <span class="score-label">Draws</span>
-          <strong id="score-draws" class="score-val">0</strong>
-        </div>
-        <div class="score-card">
-          <span class="score-label">Player O</span>
-          <strong id="score-o" class="score-val accent-o">0</strong>
-        </div>
+      <section id="game-ttt" class="game-view">
+        <section class="scoreboard" aria-label="Tic-Tac-Toe scoreboard">
+          <div class="score-card">
+            <span class="score-label">Player X</span>
+            <strong id="score-x" class="score-val accent-x">0</strong>
+            <span id="streak-x" class="streak-badge" hidden></span>
+          </div>
+          <div class="score-card">
+            <span class="score-label">Draws</span>
+            <strong id="score-draws" class="score-val">0</strong>
+          </div>
+          <div class="score-card">
+            <span class="score-label">Player O</span>
+            <strong id="score-o" class="score-val accent-o">0</strong>
+            <span id="streak-o" class="streak-badge" hidden></span>
+          </div>
+        </section>
+
+        <section class="arena">
+          <div id="status-banner" class="status-banner" data-tone="active">Player X's turn</div>
+          <div id="ttt-board" class="board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+          <div class="controls">
+            <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
+            <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
+            <button id="bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Tic-Tac-Toe">Play vs Bot: Off</button>
+          </div>
+        </section>
       </section>
 
-      <section class="arena">
-        <div id="status-banner" class="status-banner" data-tone="active">Player X's turn</div>
-        <div id="ttt-board" class="board" role="grid" aria-label="Tic-Tac-Toe board"></div>
-        <div class="controls">
-          <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
-          <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
-        </div>
+      <section id="game-cf4" class="game-view" hidden>
+        <section class="scoreboard" aria-label="Connect Four scoreboard">
+          <div class="score-card">
+            <span class="score-label">Player X</span>
+            <strong id="cf4-score-x" class="score-val accent-x">0</strong>
+            <span id="cf4-streak-x" class="streak-badge" hidden></span>
+          </div>
+          <div class="score-card">
+            <span class="score-label">Draws</span>
+            <strong id="cf4-score-draws" class="score-val">0</strong>
+          </div>
+          <div class="score-card">
+            <span class="score-label">Player O</span>
+            <strong id="cf4-score-o" class="score-val accent-o">0</strong>
+            <span id="cf4-streak-o" class="streak-badge" hidden></span>
+          </div>
+        </section>
+
+        <section class="arena">
+          <div id="cf4-status" class="status-banner" data-tone="active">Player X's turn</div>
+          <div id="cf4-board" class="cf4-board" role="grid" aria-label="Connect Four board"></div>
+          <div class="controls">
+            <button id="cf4-new-round-btn" type="button" class="btn btn-primary">New Round</button>
+            <button id="cf4-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
+            <button id="cf4-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Connect Four">Play vs Bot: Off</button>
+          </div>
+        </section>
+      </section>
+
+      <section id="history-page" class="history-view history-page" aria-label="Match History" hidden>
+        <header class="history-head">
+          <h2>Match History</h2>
+          <button id="history-back-btn" type="button" class="btn btn-secondary" aria-label="Return to the games">Back to Games</button>
+          <button id="clear-history-btn" type="button" class="btn btn-secondary">Clear History</button>
+        </header>
+        <div id="history-list" class="history-list"></div>
+        <p id="history-empty" class="history-empty">No matches yet — play a round to build history.</p>
       </section>
     </main>
+
+    <div id="coin-overlay" class="coin-overlay" hidden>
+      <div class="coin-stage">
+        <div id="coin" class="coin" aria-hidden="true">
+          <span id="coin-face" class="coin-face">?</span>
+        </div>
+        <p id="coin-label" class="coin-label" role="status">Picking who starts…</p>
+      </div>
+    </div>
 
     <script type="module" src="/src/app.js"></script>
   </body>

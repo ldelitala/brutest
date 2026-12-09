@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const pkg = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
+const VERSION = pkg.version;
+
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const PUBLIC_DIR = join(ROOT, "public");
 const SRC_DIR = join(ROOT, "src");
@@ -38,7 +41,10 @@ const server = createServer(async (req, res) => {
     return;
   }
   try {
-    const body = await readFile(filePath);
+    let body = await readFile(filePath);
+    if (extname(filePath).toLowerCase() === ".html") {
+      body = body.toString().replace(/v@VERSION@/g, `v${VERSION}`);
+    }
     const type = MIME[extname(filePath).toLowerCase()] || "application/octet-stream";
     res.writeHead(200, { "Content-Type": type });
     res.end(body);

@@ -7,6 +7,8 @@ import {
   isDraw,
   playMove,
   recordOutcome,
+  createSoundPrefs,
+  setMuted,
 } from "../src/tic-tac-toe.js";
 
 describe("Mini Arcade: Tic-Tac-Toe", () => {
@@ -83,5 +85,12 @@ describe("Mini Arcade: Tic-Tac-Toe", () => {
 
   it("rejects invalid starting player", () => {
     assert.throws(() => createGame("Z"), /Invalid starting player/);
+  });
+
+  it("sound prefs default to unmuted and toggle flips mute", () => {
+    const prefs = createSoundPrefs();
+    assert.equal(prefs.muted, false);
+    assert.equal(setMuted(prefs, true).muted, true);
+    assert.equal(setMuted(prefs, false).muted, false);
   });
 });

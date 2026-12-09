@@ -1,5 +1,22 @@
-import { createGame, createScoreboard, playMove, recordOutcome } from "./tic-tac-toe.js";
+import { createGame, createScoreboard, playMove, recordOutcome, createSoundPrefs, setMuted } from "./tic-tac-toe.js";
+import {
+  createGame as createCf4Game,
+  createScoreboard as createCf4Scoreboard,
+  dropDisc,
+  recordOutcome as recordCf4Outcome,
+  ROWS as CF4_ROWS,
+  COLS as CF4_COLS,
+} from "./connect-four.js";
+import { createStreak, recordResult } from "./streak.js";
+import { botMove } from "./bot.js";
+import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory } from "./history.js";
 
+const tabTtt = document.getElementById("tab-ttt");
+const tabCf4 = document.getElementById("tab-cf4");
+const gameTtt = document.getElementById("game-ttt");
+const gameCf4 = document.getElementById("game-cf4");
+
+// ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
 const statusEl = document.getElementById("status-banner");
 const scoreXEl = document.getElementById("score-x");
@@ -7,10 +24,23 @@ const scoreOEl = document.getElementById("score-o");
 const scoreDrawsEl = document.getElementById("score-draws");
 const newRoundBtn = document.getElementById("new-round-btn");
 const resetScoresBtn = document.getElementById("reset-scores-btn");
+const muteToggleEl = document.getElementById("mute-toggle");
+const streakXEl = document.getElementById("streak-x");
+const streakOEl = document.getElementById("streak-o");
+const botToggleEl = document.getElementById("bot-toggle");
 
 let game = createGame("X");
 let scores = createScoreboard();
+let streaks = createStreak();
 let startingPlayer = "X";
+let soundPrefs = createSoundPrefs();
+let botMode = false;
+let botThinking = false;
+let audioCtx = null;
+let tttMoves = [];
+let history = createHistory();
+let matchSeq = 0;
+let replayTimer = null;
 
 function render() {
   boardEl.innerHTML = "";
@@ -22,7 +52,7 @@ function render() {
     if (cell === "X") button.classList.add("cell-x");
     if (cell === "O") button.classList.add("cell-o");
     if (game.winningLine && game.winningLine.includes(idx)) button.classList.add("cell-win");
-    button.disabled = cell !== null || game.winner !== null || game.draw;
+    button.disabled = cell !== null || game.winner !== null || game.draw || botThinking;
     button.textContent = cell ?? "";
     button.addEventListener("click", () => handleCellClick(idx));
     boardEl.appendChild(button);
@@ -42,28 +72,464 @@ function render() {
   scoreXEl.textContent = String(scores.X);
   scoreOEl.textContent = String(scores.O);
   scoreDrawsEl.textContent = String(scores.draws);
+
+  streakXEl.hidden = streaks.X < 2;
+  streakOEl.hidden = streaks.O < 2;
+  if (streaks.X >= 2) streakXEl.textContent = `Streak x${streaks.X}`;
+  if (streaks.O >= 2) streakOEl.textContent = `Streak x${streaks.O}`;
+
+  document.querySelectorAll(".score-card.winner").forEach((card) => card.classList.remove("winner"));
+  const winnerCard =
+    game.winner === "X" ? scoreXEl : game.winner === "O" ? scoreOEl : game.draw ? scoreDrawsEl : null;
+  if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+}
+
+function playSound(kind) {
+  if (soundPrefs.muted) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const freq = kind === "win" ? 660 : kind === "draw" ? 330 : 440;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "square";
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.3);
+}
+
+let coinTimer = null;
+
+// Flips a coin to pick which player starts the round, then calls onResult(winner).
+function flipCoin(onResult) {
+  const overlay = document.getElementById("coin-overlay");
+  const coin = document.getElementById("coin");
+  const face = document.getElementById("coin-face");
+  const label = document.getElementById("coin-label");
+  const winner = Math.random() < 0.5 ? "X" : "O";
+  const duration = 1100 + Math.floor(Math.random() * 500);
+
+  if (coinTimer) {
+    clearTimeout(coinTimer);
+    coinTimer = null;
+  }
+  face.classList.remove("face-x", "face-o");
+  coin.classList.remove("land-x", "land-o", "coin-land");
+  face.textContent = "?";
+  label.textContent = "Picking who starts…";
+  overlay.hidden = false;
+  coin.style.animation = "none";
+  void coin.offsetWidth; // restart the tumble
+  coin.style.animation = `coin-tumble ${duration}ms linear`;
+
+  coinTimer = setTimeout(() => {
+    coinTimer = null;
+    coin.style.animation = "";
+    face.textContent = winner;
+    label.textContent = `Player ${winner} starts!`;
+    coin.classList.add("coin-land");
+    coin.classList.add(winner === "X" ? "land-x" : "land-o");
+    setTimeout(() => {
+      overlay.hidden = true;
+      onResult(winner);
+    }, 420);
+  }, duration);
+}
+
+function settleTtt(moveGame) {
+  if (moveGame.winner) playSound("win");
+  else if (moveGame.draw) playSound("draw");
+  else playSound("move");
+  if (moveGame.winner || moveGame.draw) {
+    scores = recordOutcome(scores, moveGame);
+    streaks = recordResult(streaks, moveGame);
+    recordTttMatch();
+  }
+}
+
+function tttBotTurn() {
+  if (!botMode || game.winner || game.draw || game.turn !== "O" || botThinking) return;
+  botThinking = true;
+  render();
+  setTimeout(() => {
+    const botIdx = botMove(game);
+    botThinking = false;
+    if (botIdx !== null) {
+      game = playMove(game, botIdx);
+      tttMoves.push(botIdx);
+      settleTtt(game);
+    }
+    render();
+  }, 900 + Math.floor(Math.random() * 1600));
 }
 
 function handleCellClick(index) {
   if (game.board[index] !== null || game.winner || game.draw) return;
+  if (botMode && game.turn !== "X") return; // human is X; bot owns O
   game = playMove(game, index);
-  if (game.winner || game.draw) {
-    scores = recordOutcome(scores, game);
-  }
+  tttMoves.push(index);
+  settleTtt(game);
+  tttBotTurn();
   render();
 }
 
-newRoundBtn.addEventListener("click", () => {
-  startingPlayer = startingPlayer === "X" ? "O" : "X";
-  game = createGame(startingPlayer);
-  render();
-});
+function addMatch(match) {
+  history = recordMatch(history, match);
+  persistHistory();
+  renderHistory();
+}
+
+function recordTttMatch() {
+  const result = game.winner ?? (game.draw ? "draw" : null);
+  if (!result) return;
+  matchSeq += 1;
+  addMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "tic-tac-toe",
+    result,
+    moves: [...tttMoves],
+    mode: botMode ? "Easy" : "Human vs Human",
+  });
+}
+
+function startTttRound() {
+  flipCoin((winner) => {
+    startingPlayer = winner;
+    game = createGame(winner);
+    tttMoves = [];
+    render();
+    tttBotTurn();
+    render();
+  });
+}
+
+newRoundBtn.addEventListener("click", startTttRound);
 
 resetScoresBtn.addEventListener("click", () => {
   scores = createScoreboard();
-  startingPlayer = "X";
-  game = createGame("X");
+  streaks = createStreak();
+  startTttRound();
+});
+
+muteToggleEl.addEventListener("click", () => {
+  soundPrefs = setMuted(soundPrefs, !soundPrefs.muted);
+  muteToggleEl.setAttribute("aria-pressed", String(soundPrefs.muted));
+  muteToggleEl.textContent = soundPrefs.muted ? "Sound: Off" : "Sound: On";
+});
+
+botToggleEl.addEventListener("click", () => {
+  botMode = !botMode;
+  botToggleEl.setAttribute("aria-pressed", String(botMode));
+  botToggleEl.textContent = botMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (botMode && game.winner === null && !game.draw && game.turn === "O") {
+    // Bot opens the round as O.
+    tttBotTurn();
+  }
   render();
 });
 
 render();
+
+// ---- Connect Four ----
+const cf4BoardEl = document.getElementById("cf4-board");
+const cf4StatusEl = document.getElementById("cf4-status");
+const cf4ScoreXEl = document.getElementById("cf4-score-x");
+const cf4ScoreOEl = document.getElementById("cf4-score-o");
+const cf4ScoreDrawsEl = document.getElementById("cf4-score-draws");
+const cf4NewRoundBtn = document.getElementById("cf4-new-round-btn");
+const cf4ResetScoresBtn = document.getElementById("cf4-reset-scores-btn");
+const cf4StreakXEl = document.getElementById("cf4-streak-x");
+const cf4StreakOEl = document.getElementById("cf4-streak-o");
+const cf4BotToggleEl = document.getElementById("cf4-bot-toggle");
+
+let cf4Game = createCf4Game("X");
+let cf4Scores = createCf4Scoreboard();
+let cf4Streaks = createStreak();
+let cf4StartingPlayer = "X";
+let cf4BotMode = false;
+let cf4Moves = [];
+
+function cellIndex(row, col) {
+  return row * CF4_COLS + col;
+}
+
+function renderCf4() {
+  cf4BoardEl.innerHTML = "";
+  for (let row = 0; row < CF4_ROWS; row++) {
+    for (let col = 0; col < CF4_COLS; col++) {
+      const i = cellIndex(row, col);
+      const cell = cf4Game.board[i];
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "cell";
+      button.setAttribute("data-col", String(col));
+      button.setAttribute("aria-label", `Column ${col + 1}, Row ${row + 1}`);
+      if (cell === "X") button.classList.add("cell-x");
+      if (cell === "O") button.classList.add("cell-o");
+      if (cf4Game.winningCells.includes(i)) button.classList.add("cell-win");
+      button.disabled = cf4Game.winner !== null || cf4Game.draw || botThinking;
+      button.textContent = cell ?? "";
+      button.addEventListener("click", () => handleCf4Drop(col));
+      cf4BoardEl.appendChild(button);
+    }
+  }
+
+  if (cf4Game.winner) {
+    cf4StatusEl.textContent = `Player ${cf4Game.winner} connects four!`;
+    cf4StatusEl.dataset.tone = "win";
+  } else if (cf4Game.draw) {
+    cf4StatusEl.textContent = "Draw — board full, no winner.";
+    cf4StatusEl.dataset.tone = "draw";
+  } else {
+    cf4StatusEl.textContent = `Player ${cf4Game.turn}'s turn`;
+    cf4StatusEl.dataset.tone = "active";
+  }
+
+  cf4ScoreXEl.textContent = String(cf4Scores.X);
+  cf4ScoreOEl.textContent = String(cf4Scores.O);
+  cf4ScoreDrawsEl.textContent = String(cf4Scores.draws);
+
+  cf4StreakXEl.hidden = cf4Streaks.X < 2;
+  cf4StreakOEl.hidden = cf4Streaks.O < 2;
+  if (cf4Streaks.X >= 2) cf4StreakXEl.textContent = `Streak x${cf4Streaks.X}`;
+  if (cf4Streaks.O >= 2) cf4StreakOEl.textContent = `Streak x${cf4Streaks.O}`;
+
+  document.querySelectorAll("#game-cf4 .score-card.winner").forEach((card) => card.classList.remove("winner"));
+  const winnerCard =
+    cf4Game.winner === "X"
+      ? cf4ScoreXEl
+      : cf4Game.winner === "O"
+        ? cf4ScoreOEl
+        : cf4Game.draw
+          ? cf4ScoreDrawsEl
+          : null;
+  if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+}
+
+function settleCf4(moveGame) {
+  if (moveGame.winner) playSound("win");
+  else if (moveGame.draw) playSound("draw");
+  else playSound("move");
+  if (moveGame.winner || moveGame.draw) {
+    cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
+    cf4Streaks = recordResult(cf4Streaks, moveGame);
+    recordCf4Match();
+  }
+}
+
+function cf4BotTurn() {
+  if (!cf4BotMode || cf4Game.winner || cf4Game.draw || cf4Game.turn !== "O" || botThinking) return;
+  botThinking = true;
+  renderCf4();
+  setTimeout(() => {
+    const botCol = botMove(cf4Game);
+    botThinking = false;
+    if (botCol !== null) {
+      cf4Game = dropDisc(cf4Game, botCol);
+      cf4Moves.push(botCol);
+      settleCf4(cf4Game);
+    }
+    renderCf4();
+  }, 900 + Math.floor(Math.random() * 1600));
+}
+
+function handleCf4Drop(col) {
+  if (cf4Game.winner || cf4Game.draw) return;
+  if (cf4BotMode && cf4Game.turn !== "X") return; // human is X; bot owns O
+  cf4Game = dropDisc(cf4Game, col);
+  cf4Moves.push(col);
+  settleCf4(cf4Game);
+  cf4BotTurn();
+  renderCf4();
+}
+
+function recordCf4Match() {
+  const result = cf4Game.winner ?? (cf4Game.draw ? "draw" : null);
+  if (!result) return;
+  matchSeq += 1;
+  addMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "connect-four",
+    result,
+    moves: [...cf4Moves],
+    mode: cf4BotMode ? "Easy" : "Human vs Human",
+  });
+}
+
+function startCf4Round() {
+  flipCoin((winner) => {
+    cf4StartingPlayer = winner;
+    cf4Game = createCf4Game(winner);
+    cf4Moves = [];
+    renderCf4();
+    cf4BotTurn();
+    renderCf4();
+  });
+}
+
+cf4NewRoundBtn.addEventListener("click", startCf4Round);
+
+cf4ResetScoresBtn.addEventListener("click", () => {
+  cf4Scores = createCf4Scoreboard();
+  cf4Streaks = createStreak();
+  startCf4Round();
+});
+
+cf4BotToggleEl.addEventListener("click", () => {
+  cf4BotMode = !cf4BotMode;
+  cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
+  cf4BotToggleEl.textContent = cf4BotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
+    // Bot opens the round as O.
+    cf4BotTurn();
+  }
+  renderCf4();
+});
+
+renderCf4();
+
+// ---- Lobby tabs ----
+let activeGame = "ttt";
+function setActiveGame(which) {
+  activeGame = which;
+  const showTtt = which === "ttt";
+  gameTtt.hidden = !showTtt;
+  gameCf4.hidden = showTtt;
+  tabTtt.classList.toggle("pill-active", showTtt);
+  tabCf4.classList.toggle("pill-active", !showTtt);
+  tabTtt.setAttribute("aria-pressed", String(showTtt));
+  tabCf4.setAttribute("aria-pressed", String(!showTtt));
+}
+
+// ---- Match History page navigation ----
+const historyPageEl = document.getElementById("history-page");
+const historyBtn = document.getElementById("history-btn");
+const historyBackBtn = document.getElementById("history-back-btn");
+
+function openHistoryPage() {
+  if (replayTimer) {
+    clearInterval(replayTimer);
+    replayTimer = null;
+  }
+  gameTtt.hidden = true;
+  gameCf4.hidden = true;
+  historyPageEl.hidden = false;
+  renderHistory();
+}
+
+function closeHistoryPage() {
+  historyPageEl.hidden = true;
+  setActiveGame(activeGame);
+}
+
+tabTtt.addEventListener("click", () => setActiveGame("ttt"));
+tabCf4.addEventListener("click", () => setActiveGame("cf4"));
+
+// ---- Match History ----
+const historyListEl = document.getElementById("history-list");
+const historyEmptyEl = document.getElementById("history-empty");
+const clearHistoryBtn = document.getElementById("clear-history-btn");
+const HISTORY_KEY = "mini-arcade-history";
+
+function persistHistory() {
+  try {
+    localStorage.setItem(HISTORY_KEY, serializeHistory(history));
+  } catch {
+    // storage unavailable; history still works in-memory
+  }
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    history = raw ? parseHistory(raw) : createHistory();
+  } catch {
+    history = createHistory();
+  }
+}
+
+function renderHistory() {
+  historyListEl.innerHTML = "";
+  if (history.matches.length === 0) {
+    historyEmptyEl.hidden = false;
+    return;
+  }
+  historyEmptyEl.hidden = true;
+  for (const match of [...history.matches].reverse()) {
+    const gameLabel = match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : "Connect Four";
+    const resultLabel = match.result === "X" ? "X win" : match.result === "O" ? "O win" : "draw";
+    const time = new Date(match.timestamp).toLocaleString();
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "history-row";
+    row.setAttribute("aria-label", `Replay ${gameLabel} match from ${time}`);
+
+    const result = document.createElement("span");
+    result.className = "history-result " + (match.result === "X" ? "x-win" : match.result === "O" ? "o-win" : "draw");
+    result.textContent = resultLabel;
+
+    const main = document.createElement("div");
+    main.className = "history-main";
+    const left = document.createElement("span");
+    left.textContent = `${gameLabel} · ${match.moves.length} moves · ${match.mode}`;
+    const t = document.createElement("span");
+    t.className = "history-time";
+    t.textContent = time;
+    main.append(left, t);
+
+    row.append(result, main);
+    row.addEventListener("click", () => replayMatch(match.id));
+    historyListEl.appendChild(row);
+  }
+}
+
+function replayMatch(id) {
+  const match = history.matches.find((m) => m.id === id);
+  if (!match) return;
+  closeHistoryPage();
+  if (replayTimer) {
+    clearInterval(replayTimer);
+    replayTimer = null;
+  }
+  const isTtt = match.game === "tic-tac-toe";
+  setActiveGame(isTtt ? "ttt" : "cf4");
+  let g = isTtt ? createGame("X") : createCf4Game("X");
+  let i = 0;
+  replayTimer = setInterval(() => {
+    if (i >= match.moves.length) {
+      clearInterval(replayTimer);
+      replayTimer = null;
+      return;
+    }
+    const mv = match.moves[i];
+    g = isTtt ? playMove(g, mv) : dropDisc(g, mv);
+    i++;
+    if (isTtt) {
+      game = g;
+      render();
+    } else {
+      cf4Game = g;
+      renderCf4();
+    }
+  }, 320);
+}
+
+clearHistoryBtn.addEventListener("click", () => {
+  if (replayTimer) {
+    clearInterval(replayTimer);
+    replayTimer = null;
+  }
+  history = clearHistory();
+  persistHistory();
+  renderHistory();
+});
+
+historyBtn.addEventListener("click", openHistoryPage);
+historyBackBtn.addEventListener("click", closeHistoryPage);
+
+loadHistory();
+renderHistory();
