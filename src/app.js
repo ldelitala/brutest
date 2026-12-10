@@ -366,6 +366,7 @@ othResetScoresBtn.addEventListener("click", () => {
   othRender();
 });
 
+let activeGame = "ttt";
 setActiveGame("ttt");
 render();
 
@@ -529,7 +530,6 @@ cf4BotToggleEl.addEventListener("click", () => {
 renderCf4();
 
 // ---- Lobby tabs ----
-let activeGame = "ttt";
 function setActiveGame(which) {
   activeGame = which;
   const showTtt = which === "ttt";
