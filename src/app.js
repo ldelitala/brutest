@@ -1,4 +1,4 @@
-import { createGame, createScoreboard, playMove, recordOutcome, createSoundPrefs, setMuted } from "./tic-tac-toe.js";
+import { createGame, createScoreboard, playMove, recordOutcome } from "./tic-tac-toe.js";
 import {
   createGame as createCf4Game,
   createScoreboard as createCf4Scoreboard,
@@ -18,6 +18,7 @@ import {
   placeDisc,
   recordOutcome as recordOthelloOutcome,
 } from "./othello.js";
+import { play, setMuted, isMuted } from "./sound.js";
 
 // ---------- Tic-Tac-Toe ----------
 
@@ -45,10 +46,8 @@ let game = createGame("X");
 let scores = createScoreboard();
 let streaks = createStreak();
 let startingPlayer = "X";
-let soundPrefs = createSoundPrefs();
 let botMode = false;
 let botThinking = false;
-let audioCtx = null;
 let tttMoves = [];
 let history = createHistory();
 let matchSeq = 0;
@@ -96,20 +95,11 @@ function render() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 }
 
-function playSound(kind) {
-  if (soundPrefs.muted) return;
+// Resolve a shared AudioContext lazily so sounds fire without autoplay errors.
+let audioCtx = null;
+function getAudioCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const freq = kind === "win" ? 660 : kind === "draw" ? 330 : 440;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = "square";
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + 0.3);
+  return audioCtx;
 }
 
 let coinTimer = null;
@@ -151,9 +141,9 @@ function flipCoin(onResult) {
 }
 
 function settleTtt(moveGame) {
-  if (moveGame.winner) playSound("win");
-  else if (moveGame.draw) playSound("draw");
-  else playSound("move");
+  if (moveGame.winner) play("win", getAudioCtx());
+  else if (moveGame.draw) play("draw", getAudioCtx());
+  else play("move", getAudioCtx());
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
@@ -226,11 +216,18 @@ resetScoresBtn.addEventListener("click", () => {
   startTttRound();
 });
 
+function updateMuteUI() {
+  const muted = isMuted();
+  muteToggleEl.setAttribute("aria-pressed", String(muted));
+  muteToggleEl.textContent = muted ? "Sound: Off" : "Sound: On";
+}
+
 muteToggleEl.addEventListener("click", () => {
-  soundPrefs = setMuted(soundPrefs, !soundPrefs.muted);
-  muteToggleEl.setAttribute("aria-pressed", String(soundPrefs.muted));
-  muteToggleEl.textContent = soundPrefs.muted ? "Sound: Off" : "Sound: On";
+  setMuted(!isMuted());
+  updateMuteUI();
 });
+
+updateMuteUI();
 
 botToggleEl.addEventListener("click", () => {
   botMode = !botMode;
@@ -337,6 +334,10 @@ function handleOthClick(row, col) {
   othPrevBoard = othGame.board;
   othGame = next;
   othNote = "";
+
+  if (othGame.winner) play("win", getAudioCtx());
+  else if (othGame.draw) play("draw", getAudioCtx());
+  else play("move", getAudioCtx());
 
   if (othGame.winner || othGame.draw) {
     othScores = recordOthelloOutcome(othScores, othGame);
@@ -447,9 +448,9 @@ function renderCf4() {
 }
 
 function settleCf4(moveGame) {
-  if (moveGame.winner) playSound("win");
-  else if (moveGame.draw) playSound("draw");
-  else playSound("move");
+  if (moveGame.winner) play("win", getAudioCtx());
+  else if (moveGame.draw) play("draw", getAudioCtx());
+  else play("move", getAudioCtx());
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
@@ -552,6 +553,7 @@ const historyBtn = document.getElementById("history-btn");
 const historyBackBtn = document.getElementById("history-back-btn");
 
 function openHistoryPage() {
+  play("menu", getAudioCtx());
   if (replayTimer) {
     clearInterval(replayTimer);
     replayTimer = null;
@@ -564,13 +566,23 @@ function openHistoryPage() {
 }
 
 function closeHistoryPage() {
+  play("menu", getAudioCtx());
   historyPageEl.hidden = true;
   setActiveGame(activeGame);
 }
 
-tabTtt.addEventListener("click", () => setActiveGame("ttt"));
-tabCf4.addEventListener("click", () => setActiveGame("cf4"));
-tabOth.addEventListener("click", () => setActiveGame("oth"));
+tabTtt.addEventListener("click", () => {
+  play("menu", getAudioCtx());
+  setActiveGame("ttt");
+});
+tabCf4.addEventListener("click", () => {
+  play("menu", getAudioCtx());
+  setActiveGame("cf4");
+});
+tabOth.addEventListener("click", () => {
+  play("menu", getAudioCtx());
+  setActiveGame("oth");
+});
 
 // ---- Match History ----
 const historyListEl = document.getElementById("history-list");
@@ -662,6 +674,7 @@ function replayMatch(id) {
 }
 
 clearHistoryBtn.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   if (replayTimer) {
     clearInterval(replayTimer);
     replayTimer = null;
