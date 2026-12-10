@@ -1,4 +1,6 @@
-import { createGame, createScoreboard, playMove, recordOutcome, createSoundPrefs, setMuted } from "./tic-tac-toe.js";
+import { createGame, createScoreboard, playMove, recordOutcome } from "./tic-tac-toe.js";
+import * as sound from "./sound.js";
+import * as highscore from "./highscore.js";
 import {
   createGame as createCf4Game,
   createScoreboard as createCf4Scoreboard,
@@ -21,9 +23,10 @@ import {
 
 // ---------- Tic-Tac-Toe ----------
 
-const tabTtt = document.getElementById("tab-ttt");
-const tabCf4 = document.getElementById("tab-cf4");
-const tabOth = document.getElementById("tab-oth");
+const viewHome = document.getElementById("view-home");
+const tileTtt = document.getElementById("tile-ttt");
+const tileCf4 = document.getElementById("tile-cf4");
+const tileOth = document.getElementById("tile-oth");
 const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
 const gameOth = document.getElementById("game-oth");
@@ -45,10 +48,8 @@ let game = createGame("X");
 let scores = createScoreboard();
 let streaks = createStreak();
 let startingPlayer = "X";
-let soundPrefs = createSoundPrefs();
 let botMode = false;
 let botThinking = false;
-let audioCtx = null;
 let tttMoves = [];
 let history = createHistory();
 let matchSeq = 0;
@@ -96,22 +97,6 @@ function render() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 }
 
-function playSound(kind) {
-  if (soundPrefs.muted) return;
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const freq = kind === "win" ? 660 : kind === "draw" ? 330 : 440;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = "square";
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.25);
-  osc.connect(gain).connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime + 0.3);
-}
-
 let coinTimer = null;
 
 // Flips a coin to pick which player starts the round, then calls onResult(winner).
@@ -151,9 +136,9 @@ function flipCoin(onResult) {
 }
 
 function settleTtt(moveGame) {
-  if (moveGame.winner) playSound("win");
-  else if (moveGame.draw) playSound("draw");
-  else playSound("move");
+  if (moveGame.winner) sound.play("win");
+  else if (moveGame.draw) sound.play("draw");
+  else sound.play("move");
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
@@ -205,6 +190,7 @@ function recordTttMatch() {
     moves: [...tttMoves],
     mode: botMode ? "Easy" : "Human vs Human",
   });
+  recordHigh("ttt", result);
 }
 
 function startTttRound() {
@@ -227,9 +213,9 @@ resetScoresBtn.addEventListener("click", () => {
 });
 
 muteToggleEl.addEventListener("click", () => {
-  soundPrefs = setMuted(soundPrefs, !soundPrefs.muted);
-  muteToggleEl.setAttribute("aria-pressed", String(soundPrefs.muted));
-  muteToggleEl.textContent = soundPrefs.muted ? "Sound: Off" : "Sound: On";
+  sound.setMuted(!sound.isMuted());
+  syncMuteButton();
+  sound.play("menu");
 });
 
 botToggleEl.addEventListener("click", () => {
@@ -341,9 +327,14 @@ function handleOthClick(row, col) {
   if (othGame.winner || othGame.draw) {
     othScores = recordOthelloOutcome(othScores, othGame);
     othStreaks = recordResult(othStreaks, othGame);
-  } else if (othGame.turn === mover) {
-    const skipped = mover === "X" ? "O" : "X";
-    othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+    recordHigh("oth", othGame.winner ?? "draw");
+    sound.play(othGame.winner ? "win" : "draw");
+  } else {
+    sound.play("move");
+    if (othGame.turn === mover) {
+      const skipped = mover === "X" ? "O" : "X";
+      othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+    }
   }
   othRender();
 }
@@ -367,7 +358,8 @@ othResetScoresBtn.addEventListener("click", () => {
 });
 
 let activeGame = "ttt";
-setActiveGame("ttt");
+let currentView = "home";
+showView("home");
 render();
 
 // ---- Connect Four ----
@@ -447,9 +439,9 @@ function renderCf4() {
 }
 
 function settleCf4(moveGame) {
-  if (moveGame.winner) playSound("win");
-  else if (moveGame.draw) playSound("draw");
-  else playSound("move");
+  if (moveGame.winner) sound.play("win");
+  else if (moveGame.draw) sound.play("draw");
+  else sound.play("move");
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
@@ -495,6 +487,7 @@ function recordCf4Match() {
     moves: [...cf4Moves],
     mode: cf4BotMode ? "Easy" : "Human vs Human",
   });
+  recordHigh("cf4", result);
 }
 
 function startCf4Round() {
@@ -529,48 +522,97 @@ cf4BotToggleEl.addEventListener("click", () => {
 
 renderCf4();
 
-// ---- Lobby tabs ----
-function setActiveGame(which) {
-  activeGame = which;
-  const showTtt = which === "ttt";
-  const showCf4 = which === "cf4";
-  const showOth = which === "oth";
-  gameTtt.hidden = !showTtt;
-  gameCf4.hidden = !showCf4;
-  gameOth.hidden = !showOth;
-  tabTtt.classList.toggle("pill-active", showTtt);
-  tabCf4.classList.toggle("pill-active", showCf4);
-  tabOth.classList.toggle("pill-active", showOth);
-  tabTtt.setAttribute("aria-pressed", String(showTtt));
-  tabCf4.setAttribute("aria-pressed", String(showCf4));
-  tabOth.setAttribute("aria-pressed", String(showOth));
-}
-
-// ---- Match History page navigation ----
+// ---- Hub + pages navigation ----
 const historyPageEl = document.getElementById("history-page");
 const historyBtn = document.getElementById("history-btn");
 const historyBackBtn = document.getElementById("history-back-btn");
+const tttBackBtn = document.getElementById("ttt-back-btn");
+const cf4BackBtn = document.getElementById("cf4-back-btn");
+const othBackBtn = document.getElementById("oth-back-btn");
+
+const highscoreBody = document.getElementById("highscore-body");
+let highScores = highscore.createHighScores();
+
+function syncMuteButton() {
+  const muted = sound.isMuted();
+  muteToggleEl.setAttribute("aria-pressed", String(muted));
+  muteToggleEl.textContent = muted ? "Sound: Off" : "Sound: On";
+}
+
+function recordHigh(game, result) {
+  highScores = highscore.recordOutcome(highScores, game, result);
+}
+
+function renderHighScores() {
+  highscoreBody.innerHTML = "";
+  const games = [
+    ["ttt", "Tic-Tac-Toe"],
+    ["cf4", "Connect Four"],
+    ["oth", "Othello"],
+  ];
+  for (const [key, label] of games) {
+    const best = highscore.bestScore(highScores, key);
+    const leader = highscore.leadingPlayer(highScores, key);
+    const tr = document.createElement("tr");
+    const name = document.createElement("td");
+    name.textContent = label;
+    const bestTd = document.createElement("td");
+    bestTd.className = "best";
+    bestTd.textContent = best > 0 ? String(best) : "—";
+    const leaderTd = document.createElement("td");
+    leaderTd.textContent = leader ? `Player ${leader}` : best > 0 ? "tied" : "—";
+    tr.append(name, bestTd, leaderTd);
+    highscoreBody.appendChild(tr);
+  }
+}
+
+function showView(view) {
+  currentView = view;
+  const showHome = view === "home";
+  const showTtt = view === "ttt";
+  const showCf4 = view === "cf4";
+  const showOth = view === "oth";
+  const showHist = view === "history";
+  viewHome.hidden = !showHome;
+  gameTtt.hidden = !showTtt;
+  gameCf4.hidden = !showCf4;
+  gameOth.hidden = !showOth;
+  historyPageEl.hidden = !showHist;
+  if (showHome) renderHighScores();
+  if (showHist) renderHistory();
+}
+
+function openGame(game) {
+  activeGame = game;
+  showView(game);
+  sound.play("menu");
+}
+
+function goHome() {
+  showView("home");
+  sound.play("menu");
+}
 
 function openHistoryPage() {
   if (replayTimer) {
     clearInterval(replayTimer);
     replayTimer = null;
   }
-  gameTtt.hidden = true;
-  gameCf4.hidden = true;
-  gameOth.hidden = true;
-  historyPageEl.hidden = false;
-  renderHistory();
+  showView("history");
+  sound.play("menu");
 }
 
 function closeHistoryPage() {
-  historyPageEl.hidden = true;
-  setActiveGame(activeGame);
+  showView(activeGame);
+  sound.play("menu");
 }
 
-tabTtt.addEventListener("click", () => setActiveGame("ttt"));
-tabCf4.addEventListener("click", () => setActiveGame("cf4"));
-tabOth.addEventListener("click", () => setActiveGame("oth"));
+tileTtt.addEventListener("click", () => openGame("ttt"));
+tileCf4.addEventListener("click", () => openGame("cf4"));
+tileOth.addEventListener("click", () => openGame("oth"));
+tttBackBtn.addEventListener("click", goHome);
+cf4BackBtn.addEventListener("click", goHome);
+othBackBtn.addEventListener("click", goHome);
 
 // ---- Match History ----
 const historyListEl = document.getElementById("history-list");
@@ -633,13 +675,13 @@ function renderHistory() {
 function replayMatch(id) {
   const match = history.matches.find((m) => m.id === id);
   if (!match) return;
-  closeHistoryPage();
   if (replayTimer) {
     clearInterval(replayTimer);
     replayTimer = null;
   }
   const isTtt = match.game === "tic-tac-toe";
-  setActiveGame(isTtt ? "ttt" : "cf4");
+  activeGame = isTtt ? "ttt" : "cf4";
+  showView(activeGame);
   let g = isTtt ? createGame("X") : createCf4Game("X");
   let i = 0;
   replayTimer = setInterval(() => {
@@ -673,6 +715,9 @@ clearHistoryBtn.addEventListener("click", () => {
 
 historyBtn.addEventListener("click", openHistoryPage);
 historyBackBtn.addEventListener("click", closeHistoryPage);
+
+sound.setStore(typeof localStorage !== "undefined" ? localStorage : null);
+syncMuteButton();
 
 loadHistory();
 renderHistory();
