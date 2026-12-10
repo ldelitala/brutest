@@ -359,8 +359,6 @@ othResetScoresBtn.addEventListener("click", () => {
 
 let activeGame = "ttt";
 let currentView = "home";
-showView("home");
-render();
 
 // ---- Connect Four ----
 const cf4BoardEl = document.getElementById("cf4-board");
@@ -533,6 +531,10 @@ const othBackBtn = document.getElementById("oth-back-btn");
 const highscoreBody = document.getElementById("highscore-body");
 let highScores = highscore.createHighScores();
 
+// Initial render: Home is the default view.
+showView("home");
+render();
+
 function syncMuteButton() {
   const muted = sound.isMuted();
   muteToggleEl.setAttribute("aria-pressed", String(muted));
@@ -603,7 +605,7 @@ function openHistoryPage() {
 }
 
 function closeHistoryPage() {
-  showView(activeGame);
+  showView("home");
   sound.play("menu");
 }
 
