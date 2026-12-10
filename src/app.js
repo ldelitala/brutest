@@ -208,9 +208,13 @@ function startTttRound() {
   });
 }
 
-newRoundBtn.addEventListener("click", startTttRound);
+newRoundBtn.addEventListener("click", () => {
+  play("menu", getAudioCtx());
+  startTttRound();
+});
 
 resetScoresBtn.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   scores = createScoreboard();
   streaks = createStreak();
   startTttRound();
@@ -223,6 +227,7 @@ function updateMuteUI() {
 }
 
 muteToggleEl.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   setMuted(!isMuted());
   updateMuteUI();
 });
@@ -230,6 +235,7 @@ muteToggleEl.addEventListener("click", () => {
 updateMuteUI();
 
 botToggleEl.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   botMode = !botMode;
   botToggleEl.setAttribute("aria-pressed", String(botMode));
   botToggleEl.textContent = botMode ? "Play vs Bot: On" : "Play vs Bot: Off";
@@ -350,6 +356,7 @@ function handleOthClick(row, col) {
 }
 
 othNewRoundBtn.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   othStartingPlayer = othStartingPlayer === "X" ? "O" : "X";
   othGame = createOthelloGame(othStartingPlayer);
   othPrevBoard = null;
@@ -358,6 +365,7 @@ othNewRoundBtn.addEventListener("click", () => {
 });
 
 othResetScoresBtn.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   othScores = createOthelloScoreboard();
   othStreaks = createStreak();
   othStartingPlayer = "X";
@@ -512,12 +520,14 @@ function startCf4Round() {
 cf4NewRoundBtn.addEventListener("click", startCf4Round);
 
 cf4ResetScoresBtn.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   cf4Scores = createCf4Scoreboard();
   cf4Streaks = createStreak();
   startCf4Round();
 });
 
 cf4BotToggleEl.addEventListener("click", () => {
+  play("menu", getAudioCtx());
   cf4BotMode = !cf4BotMode;
   cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
   cf4BotToggleEl.textContent = cf4BotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
@@ -645,6 +655,7 @@ function renderHistory() {
 function replayMatch(id) {
   const match = history.matches.find((m) => m.id === id);
   if (!match) return;
+  play("menu", getAudioCtx());
   closeHistoryPage();
   if (replayTimer) {
     clearInterval(replayTimer);

@@ -8,11 +8,28 @@ export const MUTE_KEY = "brutest-muted";
 export const SOUND_KINDS = ["move", "win", "draw", "menu"];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
-// (Node/tests). Returns null when there is no usable storage.
+// (Node/tests or blocked browser storage). Returns null when there is no
+// usable storage. The window.localStorage getter itself can throw when the
+// browser blocks storage, so it is guarded here too.
 function defaultStorage() {
   // Only touch localStorage in a browser; Node/tests pass their own storage.
   if (typeof window === "undefined") return null;
-  return window.localStorage || null;
+  try {
+    return window.localStorage || null;
+  } catch {
+    // blocked/disabled storage: fall back to session-only mute
+    return null;
+  }
+}
+
+// Session-level mute override. setMuted() always records it so mute applies
+// for the rest of the session even when persistence fails or storage is
+// unavailable. null means "no session override yet" (trust stored value).
+let sessionMuted = null;
+
+// Test helper: drop any session override so a fresh module state is read.
+export function resetMutedSession() {
+  sessionMuted = null;
 }
 
 export function readMuted(storage = defaultStorage()) {
@@ -25,17 +42,20 @@ export function readMuted(storage = defaultStorage()) {
 }
 
 export function isMuted(storage = defaultStorage()) {
-  return readMuted(storage);
+  // A session override (set this visit) wins over the stored value so mute
+  // still applies when storage is missing or a write failed.
+  return sessionMuted ?? readMuted(storage);
 }
 
 export function setMuted(muted, storage = defaultStorage()) {
   const value = Boolean(muted);
+  sessionMuted = value; // session override always applies, even if persist fails
   if (!storage) return value;
   try {
     if (value) storage.setItem(MUTE_KEY, "1");
     else storage.removeItem(MUTE_KEY);
   } catch {
-    // storage unavailable; mute still applies for this session
+    // persist failed; the session override already keeps mute applied
   }
   return value;
 }

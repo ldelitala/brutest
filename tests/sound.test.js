@@ -1,6 +1,14 @@
-import { describe, it } from "node:test";
+import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { play, setMuted, isMuted, readMuted, MUTE_KEY, SOUND_KINDS } from "../src/sound.js";
+import {
+  play,
+  setMuted,
+  isMuted,
+  readMuted,
+  resetMutedSession,
+  MUTE_KEY,
+  SOUND_KINDS,
+} from "../src/sound.js";
 
 // A minimal in-memory storage that mimics localStorage's get/set/remove API.
 function fakeStorage() {
@@ -12,7 +20,66 @@ function fakeStorage() {
   };
 }
 
+// A storage whose get/set/remove all throw, like blocked browser storage.
+function throwingStorage() {
+  return {
+    getItem: () => { throw new Error("storage blocked"); },
+    setItem: () => { throw new Error("storage blocked"); },
+    removeItem: () => { throw new Error("storage blocked"); },
+  };
+}
+
+// A chainable node so osc/gain/filter/bufferSource connect() calls compose.
+function chainable() {
+  return { connect: () => chainable() };
+}
+
+// A fake Web Audio context that records every oscillator/bufferSource start so
+// tests can prove mute really silences synthesis (a null context cannot).
+function fakeAudioContext() {
+  const started = [];
+  return {
+    currentTime: 0,
+    sampleRate: 44100,
+    destination: {},
+    started,
+    createOscillator() {
+      return {
+        type: "sine",
+        frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        detune: { value: 0 },
+        connect: () => chainable(),
+        start: (t) => { started.push("osc"); },
+        stop: () => {},
+      };
+    },
+    createGain() {
+      return {
+        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect: () => chainable(),
+      };
+    },
+    createBuffer(ch, len, rate) {
+      return { getChannelData: () => new Float32Array(len) };
+    },
+    createBufferSource() {
+      return {
+        buffer: null,
+        connect: () => chainable(),
+        start: (t) => { started.push("src"); },
+      };
+    },
+    createBiquadFilter() {
+      return { type: "lowpass", frequency: { value: 0 }, connect: () => chainable() };
+    },
+  };
+}
+
 describe("BRUTEST: zombie sound engine", () => {
+  beforeEach(() => {
+    resetMutedSession();
+  });
+
   it("isMuted defaults to false when nothing is stored", () => {
     assert.equal(isMuted(fakeStorage()), false);
   });
@@ -39,6 +106,17 @@ describe("BRUTEST: zombie sound engine", () => {
     assert.equal(readMuted(storage), true);
   });
 
+  it("mute applies for the session even when storage reads fail", () => {
+    const storage = throwingStorage();
+    setMuted(true, storage);
+    assert.equal(isMuted(storage), true);
+  });
+
+  it("mute applies for the session even when storage is unavailable", () => {
+    setMuted(true, null);
+    assert.equal(isMuted(null), true);
+  });
+
   it("play maps every sound kind without throwing (Node has no AudioContext)", () => {
     for (const kind of SOUND_KINDS) {
       assert.doesNotThrow(() => play(kind));
@@ -47,6 +125,21 @@ describe("BRUTEST: zombie sound engine", () => {
 
   it("play rejects unknown kinds silently", () => {
     assert.doesNotThrow(() => play("boom"));
+  });
+
+  it("muted play synthesizes no sound (fake AudioContext)", () => {
+    const storage = fakeStorage();
+    storage.setItem(MUTE_KEY, "1");
+    const ctx = fakeAudioContext();
+    play("win", ctx, storage);
+    assert.equal(ctx.started.length, 0);
+  });
+
+  it("unmuted play synthesizes a win sting", () => {
+    const storage = fakeStorage();
+    const ctx = fakeAudioContext();
+    play("win", ctx, storage);
+    assert.ok(ctx.started.length > 0, "expected synthesized oscillators");
   });
 
   it("play is a silent no-op when muted", () => {
