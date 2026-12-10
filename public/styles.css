@@ -89,10 +89,29 @@ h1 {
   color: var(--muted);
 }
 
+.pill-tab {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.pill-tab:hover {
+  color: var(--text);
+}
+
 .pill-active {
   background: rgba(67, 255, 150, 0.16);
   border-color: rgba(67, 255, 150, 0.45);
   color: var(--x);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.game-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .scoreboard {
@@ -419,4 +438,80 @@ h1 {
 @keyframes coin-land {
   0%   { transform: scale(1.18); }
   100% { transform: scale(1); }
+}
+
+/* ---------- Othello ---------- */
+
+.disc-count {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.board-othello {
+  grid-template-columns: repeat(8, 44px);
+  grid-template-rows: repeat(8, 44px);
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid var(--border);
+}
+
+.cell-oth {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cell-oth::after {
+  content: "";
+  display: block;
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+}
+
+.cell-oth.cell-x::after {
+  background: var(--x);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.cell-oth.cell-o::after {
+  background: var(--o);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.cell-oth.cell-hint::after {
+  width: 22%;
+  height: 22%;
+  background: rgba(238, 241, 247, 0.35);
+}
+
+.cell-oth.cell-flipped::after {
+  animation: disc-flip 0.45s ease-in-out;
+}
+
+@keyframes disc-flip {
+  0% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.15);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cell-oth.cell-flipped::after {
+    animation: none;
+  }
 }
