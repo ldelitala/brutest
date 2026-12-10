@@ -133,8 +133,10 @@ body {
 }
 
 .logo-mark {
-  width: 8px;
-  height: 8px;
+  /* Reserve the full pixel-art extent (64px wide x 80px tall) so the
+     box-shadow drawing never overlaps the tagline or gets clipped. */
+  width: 64px;
+  height: 80px;
   background: transparent;
   image-rendering: pixelated;
   box-shadow:
@@ -331,6 +333,24 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+}
+
+.page-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.page-kicker {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--x);
+  text-shadow: 0 0 8px var(--glow-g);
 }
 
 .game-title {
@@ -548,6 +568,11 @@ body {
   margin: 0;
   font-size: 16px;
   letter-spacing: -0.01em;
+}
+
+.history-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .history-list {

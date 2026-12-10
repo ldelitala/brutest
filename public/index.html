@@ -56,7 +56,10 @@
       <!-- ===== Tic-Tac-Toe page ===== -->
       <section id="game-ttt" class="game-view" aria-label="Tic-Tac-Toe" hidden>
         <div class="game-head">
-          <h2 class="game-title">Tic-Tac-Toe</h2>
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Tic-Tac-Toe</h2>
+          </div>
           <button id="ttt-back-btn" type="button" class="btn btn-secondary" aria-label="Back to home">Back to Home</button>
         </div>
         <section class="scoreboard" aria-label="Tic-Tac-Toe scoreboard">
@@ -90,7 +93,10 @@
       <!-- ===== Connect Four page ===== -->
       <section id="game-cf4" class="game-view" aria-label="Connect Four" hidden>
         <div class="game-head">
-          <h2 class="game-title">Connect Four</h2>
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Connect Four</h2>
+          </div>
           <button id="cf4-back-btn" type="button" class="btn btn-secondary" aria-label="Back to home">Back to Home</button>
         </div>
         <section class="scoreboard" aria-label="Connect Four scoreboard">
@@ -124,7 +130,10 @@
       <!-- ===== Othello page ===== -->
       <section id="game-oth" class="game-view" aria-label="Othello" hidden>
         <div class="game-head">
-          <h2 class="game-title">Othello</h2>
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Othello</h2>
+          </div>
           <button id="oth-back-btn" type="button" class="btn btn-secondary" aria-label="Back to home">Back to Home</button>
         </div>
         <section class="scoreboard" aria-label="Othello scoreboard">
@@ -158,9 +167,14 @@
       <!-- ===== History page ===== -->
       <section id="history-page" class="history-view history-page" aria-label="Match History" hidden>
         <header class="history-head">
-          <h2>Match History</h2>
-          <button id="history-back-btn" type="button" class="btn btn-secondary" aria-label="Return to home">Back to Home</button>
-          <button id="clear-history-btn" type="button" class="btn btn-secondary">Clear History</button>
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2>Match History</h2>
+          </div>
+          <div class="history-actions">
+            <button id="history-back-btn" type="button" class="btn btn-secondary" aria-label="Return to home">Back to Home</button>
+            <button id="clear-history-btn" type="button" class="btn btn-secondary">Clear History</button>
+          </div>
         </header>
         <div id="history-list" class="history-list"></div>
         <p id="history-empty" class="history-empty">No matches yet — play a round to build history.</p>
