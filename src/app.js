@@ -227,9 +227,12 @@ function updateMuteUI() {
 }
 
 muteToggleEl.addEventListener("click", () => {
-  play("menu", getAudioCtx());
-  setMuted(!isMuted());
+  const next = !isMuted();
+  setMuted(next);
   updateMuteUI();
+  // Sound only when unmuting: a muted click must stay silent, and the
+  // toggle must have flipped before play so the sound is not suppressed.
+  if (!next) play("menu", getAudioCtx());
 });
 
 updateMuteUI();
@@ -517,7 +520,10 @@ function startCf4Round() {
   });
 }
 
-cf4NewRoundBtn.addEventListener("click", startCf4Round);
+cf4NewRoundBtn.addEventListener("click", () => {
+  play("menu", getAudioCtx());
+  startCf4Round();
+});
 
 cf4ResetScoresBtn.addEventListener("click", () => {
   play("menu", getAudioCtx());
@@ -655,7 +661,7 @@ function renderHistory() {
 function replayMatch(id) {
   const match = history.matches.find((m) => m.id === id);
   if (!match) return;
-  play("menu", getAudioCtx());
+  // closeHistoryPage() already plays the menu sound; do not double-play.
   closeHistoryPage();
   if (replayTimer) {
     clearInterval(replayTimer);
