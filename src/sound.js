@@ -93,6 +93,21 @@ function noise(ctx, { dur, gain, freq, delay = 0, type = "lowpass" }) {
   src.start(t0);
 }
 
+// LFO helper: a low-rate sine that wobbles a target (e.g. an oscillator
+// frequency) so sustained voices get a creaky/groany zombie wobble. Stops
+// itself when its voice ends so it never leaves an orphan oscillator running.
+function lfo(ctx, { freq, depth, target, dur = 0, delay = 0 }) {
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+  const g = ctx.createGain();
+  g.gain.value = depth;
+  osc.connect(g).connect(target);
+  const t0 = ctx.currentTime + delay;
+  osc.start(t0);
+  if (dur > 0) osc.stop(t0 + dur);
+}
+
 // move: wet squelch — a loud damp noise blurt plus a low blip, so the move
 // reads as a wet zombie squish you can actually hear.
 function playMove(ctx) {
@@ -100,61 +115,82 @@ function playMove(ctx) {
   tone(ctx, { type: "sine", startFreq: 170, endFreq: 90, dur: 0.18, gain: 0.4 });
 }
 
-// win: spooky sting — detuned saws with a downward glissando plus a low
-// zombie growl, loud enough to land as a victory.
+// win: long, low zombie groan — a slow descending saw with a vibrato wobble,
+// reads as an undead "aaaaaah", loud and long. Not a thin spooky sting.
+// Envelope HOLDS loud for most of the duration, then releases at the end, so
+// it reads as a long groan instead of fading out in the first half-second.
 function playWin(ctx) {
   const t0 = ctx.currentTime;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.45, t0 + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
-  g.connect(ctx.destination);
-  for (const detune of [-8, 8]) {
-    const osc = ctx.createOscillator();
-    osc.type = "sawtooth";
-    osc.detune.value = detune;
-    osc.frequency.setValueAtTime(330, t0);
-    osc.frequency.exponentialRampToValueAtTime(90, t0 + 0.7);
-    osc.connect(g);
-    osc.start(t0);
-    osc.stop(t0 + 0.95);
-  }
-  tone(ctx, { type: "sine", startFreq: 110, endFreq: 45, dur: 0.7, gain: 0.5 });
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, t0);
+  master.gain.exponentialRampToValueAtTime(0.55, t0 + 0.03);
+  master.gain.setValueAtTime(0.55, t0 + 1.4); // hold loud ~1.4s
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.55); // release tail
+  master.connect(ctx.destination);
+
+  const groan = ctx.createOscillator();
+  groan.type = "sawtooth";
+  groan.frequency.setValueAtTime(190, t0);
+  groan.frequency.exponentialRampToValueAtTime(48, t0 + 1.4);
+  groan.connect(master);
+  groan.start(t0);
+  groan.stop(t0 + 1.55);
+
+  // detuned second voice for a thick, undead chorus.
+  const thick = ctx.createOscillator();
+  thick.type = "sawtooth";
+  thick.frequency.setValueAtTime(178, t0);
+  thick.frequency.exponentialRampToValueAtTime(44, t0 + 1.4);
+  thick.connect(master);
+  thick.start(t0);
+  thick.stop(t0 + 1.55);
+
+  // vibrato LFO gives the groan its zombie "aaaah" waver.
+  lfo(ctx, { freq: 6, depth: 5, target: groan.frequency, dur: 1.55 });
+
+  // low sub rumble anchors the groan.
+  tone(ctx, { type: "sine", startFreq: 40, endFreq: 28, dur: 1.3, gain: 0.35, delay: 0.05 });
 }
 
-// draw: flat buzz — a single low detuned saw, flat and unexciting.
+// draw: flat buzz — a loud dull low square drone, the zombie "dead air".
 function playDraw(ctx) {
-  const t0 = ctx.currentTime;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
-  g.connect(ctx.destination);
-  const osc = ctx.createOscillator();
-  osc.type = "sawtooth";
-  osc.detune.value = -12;
-  osc.frequency.setValueAtTime(160, t0);
-  osc.frequency.exponentialRampToValueAtTime(120, t0 + 0.4);
-  osc.connect(g);
-  osc.start(t0);
-  osc.stop(t0 + 0.55);
+  tone(ctx, { type: "square", startFreq: 130, endFreq: 95, dur: 0.55, gain: 0.42 });
+  tone(ctx, { type: "sawtooth", startFreq: 65, endFreq: 50, dur: 0.55, gain: 0.28 });
 }
 
-// menu: creak/growl — a rising saw groan with a low pass filter sweep.
+// menu: really long, really evident low creak/growl — a slow descending saw
+// sweep with a detuned creak voice and a growl wobble, plus a wet rumble.
+// Envelope HOLDS loud for most of the duration, then releases at the end.
 function playMenu(ctx) {
   const t0 = ctx.currentTime;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
-  g.connect(ctx.destination);
-  const osc = ctx.createOscillator();
-  osc.type = "sawtooth";
-  osc.frequency.setValueAtTime(80, t0);
-  osc.frequency.exponentialRampToValueAtTime(180, t0 + 0.3);
-  osc.connect(g);
-  osc.start(t0);
-  osc.stop(t0 + 0.4);
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, t0);
+  master.gain.exponentialRampToValueAtTime(0.55, t0 + 0.03);
+  master.gain.setValueAtTime(0.55, t0 + 1.5); // hold loud ~1.5s
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.65); // release tail
+  master.connect(ctx.destination);
+
+  const main = ctx.createOscillator();
+  main.type = "sawtooth";
+  main.frequency.setValueAtTime(110, t0);
+  main.frequency.exponentialRampToValueAtTime(28, t0 + 1.5);
+  main.connect(master);
+  main.start(t0);
+  main.stop(t0 + 1.65);
+
+  // detuned creak voice: a second sweep just off the main, for the creak.
+  const creak = ctx.createOscillator();
+  creak.type = "sawtooth";
+  creak.frequency.setValueAtTime(104, t0);
+  creak.frequency.exponentialRampToValueAtTime(26, t0 + 1.5);
+  creak.connect(master);
+  creak.start(t0);
+  creak.stop(t0 + 1.65);
+
+  // growl wobble LFO modulates the main sweep.
+  lfo(ctx, { freq: 7, depth: 6, target: main.frequency, dur: 1.65 });
+
+  noise(ctx, { dur: 1.3, gain: 0.3, freq: 240, type: "lowpass", delay: 0.05 });
 }
 
 const PLAYERS = {
@@ -178,15 +214,16 @@ function getContext() {
   }
 }
 
-// play(kind): kind ∈ move|win|draw|menu. Silently no-ops when muted or when no
-// audio is available. Never throws.
-export function play(kind) {
+// play(kind): kind ∈ move|win|draw|menu. Tests may pass an explicit fake
+// AudioContext (ctx) and storage; otherwise a browser AudioContext is created
+// lazily. Silently no-ops when muted or when no audio is available. Never throws.
+export function play(kind, ctx = null, storage = defaultStorage()) {
   if (!SOUND_KINDS.includes(kind)) return;
-  if (isMuted()) return;
-  const ctx = getContext();
-  if (!ctx) return;
+  if (isMuted(storage)) return; // muted: no sound
+  const ac = ctx || getContext();
+  if (!ac) return; // no AudioContext (Node/tests): safe no-op
   try {
-    PLAYERS[kind](ctx);
+    PLAYERS[kind](ac);
   } catch {
     // audio synthesis failed (e.g. context suspended): stay silent
   }
