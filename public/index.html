@@ -14,15 +14,24 @@
             <p class="kicker">Norte Test Product · v@VERSION@</p>
             <h1>Mini Arcade</h1>
           </div>
-          <div class="game-pills" aria-label="Lobby">
-            <button id="tab-ttt" class="pill pill-active" type="button" aria-pressed="true">Tic-Tac-Toe</button>
-            <button id="tab-cf4" class="pill" type="button" aria-pressed="false">Connect Four</button>
-            <button id="tab-oth" class="pill" type="button" aria-pressed="false">Othello</button>
+          <div class="game-pills" aria-label="Hub navigation">
+            <button id="home-btn" class="pill pill-active" type="button" aria-pressed="true">Home</button>
           </div>
           <button id="history-btn" class="btn btn-secondary" type="button" aria-label="Open the match history page">History</button>
           <button id="mute-toggle" class="sound-toggle btn btn-secondary" type="button" aria-pressed="false" aria-label="Mute sound effects">Sound: On</button>
         </div>
       </header>
+
+      <section id="home-page" class="home-view" aria-label="Home hub">
+        <header class="home-head">
+          <h2>Choose a Game</h2>
+        </header>
+        <div class="game-tiles" role="list" aria-label="Games">
+          <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">Tic-Tac-Toe</button>
+          <button id="tile-cf4" class="game-tile" type="button" aria-label="Open Connect Four">Connect Four</button>
+          <button id="tile-oth" class="game-tile" type="button" aria-label="Open Othello">Othello</button>
+        </div>
+      </section>
 
       <section id="game-ttt" class="game-view">
         <section class="scoreboard" aria-label="Tic-Tac-Toe scoreboard">
@@ -49,6 +58,7 @@
             <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
             <button id="bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Tic-Tac-Toe">Play vs Bot: Off</button>
+            <button id="ttt-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
           </div>
         </section>
       </section>
@@ -78,6 +88,7 @@
             <button id="cf4-new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="cf4-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
             <button id="cf4-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Connect Four">Play vs Bot: Off</button>
+            <button id="cf4-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
           </div>
         </section>
       </section>
@@ -107,6 +118,7 @@
           <div class="controls">
             <button id="oth-new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="oth-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
+            <button id="oth-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
           </div>
         </section>
       </section>
@@ -114,7 +126,7 @@
       <section id="history-page" class="history-view history-page" aria-label="Match History" hidden>
         <header class="history-head">
           <h2>Match History</h2>
-          <button id="history-back-btn" type="button" class="btn btn-secondary" aria-label="Return to the games">Back to Games</button>
+          <button id="history-back-btn" type="button" class="btn btn-secondary" aria-label="Return to Home">Back to Home</button>
           <button id="clear-history-btn" type="button" class="btn btn-secondary">Clear History</button>
         </header>
         <div id="history-list" class="history-list"></div>
