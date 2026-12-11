@@ -66,10 +66,15 @@ function show(view) {
 }
 
 // ---- Menu sounds on navigation ----
-// Controls, Home and History play the short menu creak. Opening a game uses the
-// much longer "enter" creak so stepping into a game feels like entering a place.
+// Controls play the short menu creak. Opening a game uses the much longer
+// "enter" creak so stepping into a game feels like entering a place. Page
+// transitions (Home, History) use the soft "nav" air shift instead, so moving
+// between pages never sounds like a button press.
 function playMenu() {
   play("menu");
+}
+function playNav() {
+  play("nav");
 }
 // ---- High-score table (local session) ----
 const highscoreBody = document.getElementById("highscore-body");
@@ -117,9 +122,9 @@ function recordHighScore(game, result) {
 tileTtt.addEventListener("click", () => { play("enter"); show("ttt"); });
 tileCf4.addEventListener("click", () => { play("enter"); show("cf4"); });
 tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
-tttHomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
-cf4HomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
-othHomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
+tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 
 // ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
@@ -633,12 +638,12 @@ function openHistoryPage() {
     clearInterval(replayTimer);
     replayTimer = null;
   }
-  playMenu("history");
+  playNav();
   show("history");
 }
 
 function closeHistoryPage() {
-  playMenu("home");
+  playNav();
   show("home");
 }
 

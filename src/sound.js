@@ -1,6 +1,6 @@
 // src/sound.js
-// Zombie sound engine: synthesized Web Audio for move|win|draw|menu|enter, plus
-// a persistent mute flag stored in localStorage (key "brutest-muted").
+// Zombie sound engine: synthesized Web Audio for move|win|draw|menu|enter|nav,
+// plus a persistent mute flag stored in localStorage (key "brutest-muted").
 //
 // Sounds are built from a formant-filtered voice: a sawtooth "glottal" buzz
 // runs through three bandpass formants (the throat/mouth resonances that make
@@ -9,13 +9,14 @@
 //
 // Every layer swells in and fades out through a shared envelope helper: short
 // fades make sounds feel slammed on; long fades make them breathe and die away.
-// "enter" is the slow, layered creak of opening a door into the arcade.
+// "enter" is the slow, layered creak of opening a door into the arcade, and
+// "nav" is the soft, unvoiced air shift used when moving between pages.
 //
 // Node-safe: play() no-ops when there is no AudioContext, and all storage
 // access is guarded so the module runs in Node tests without a browser.
 
 export const MUTE_KEY = "brutest-muted";
-export const SOUND_KINDS = ["move", "win", "draw", "menu", "enter"];
+export const SOUND_KINDS = ["move", "win", "draw", "menu", "enter", "nav"];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
 // (Node/tests or blocked browser storage). Returns null when unusable.
@@ -454,12 +455,39 @@ function playMenu(ctx) {
   });
 }
 
+// nav: the sound of moving between pages, not pressing a control. Two soft
+// low-passed air layers swell and sink, with no voice, vibrato or rasp, so Home
+// and History transitions read as a quiet room shift instead of a creak.
+function playNav(ctx) {
+  noiseLayer(ctx, {
+    dur: 1.0,
+    gain: 0.3,
+    freq: 320,
+    endFreq: 120,
+    q: 0.8,
+    type: "lowpass",
+    attack: 0.3,
+    release: 0.55,
+  });
+  noiseLayer(ctx, {
+    delay: 0.12,
+    dur: 0.7,
+    gain: 0.12,
+    freq: 900,
+    endFreq: 380,
+    q: 1.4,
+    attack: 0.22,
+    release: 0.4,
+  });
+}
+
 const PLAYERS = {
   move: playMove,
   win: playWin,
   draw: playDraw,
   menu: playMenu,
   enter: playEnter,
+  nav: playNav,
 };
 
 // Resolve a lazily-created AudioContext for the browser session.
@@ -476,7 +504,7 @@ function getContext() {
   }
 }
 
-// play(kind): kind ∈ move|win|draw|menu|enter. Tests may pass an explicit fake
+// play(kind): kind ∈ move|win|draw|menu|enter|nav. Tests may pass an explicit fake
 // AudioContext (ctx) and storage; otherwise a browser AudioContext is created
 // lazily. Silently no-ops when muted or when no audio is available. Never throws.
 export function play(kind, ctx = null, storage = defaultStorage()) {

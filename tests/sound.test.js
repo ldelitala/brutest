@@ -196,6 +196,79 @@ describe("BRUTEST: zombie sound engine", () => {
     );
   });
 
+  it("includes a dedicated soft page-transition sound", () => {
+    assert.ok(
+      SOUND_KINDS.includes("nav"),
+      `expected a nav sound in [${SOUND_KINDS.join(", ")}]`,
+    );
+  });
+
+  it("nav is a soft airy swell without the creaky menu voice", () => {
+    const ctx = fakeAudioContext();
+    play("nav", ctx, fakeStorage());
+    assert.ok(ctx.srcStarted > 0, "nav should synthesize airy noise");
+    assert.equal(
+      ctx.oscStarted,
+      0,
+      "nav should not use a buzzy voice or vibrato oscillator",
+    );
+    const env = loudestEnvelope(ctx);
+    assert.ok(
+      env.attack >= 0.2,
+      `nav should swell in gently (attack ${env.attack})`,
+    );
+    assert.ok(
+      env.release >= 0.3,
+      `nav should fade out softly (release ${env.release})`,
+    );
+    assert.ok(
+      env.end >= 0.6 && env.end <= 1.6,
+      `nav should be a short transition, not a long door (end ${env.end})`,
+    );
+    const harsh = ctx.filters.filter(
+      (f) => f.type === "bandpass" && f.frequency.value > 1200 && f.Q.value > 3,
+    );
+    assert.equal(harsh.length, 0, "nav should avoid sharp resonant bandpasses");
+  });
+
+  it("home and history page transitions play the soft nav sound", () => {
+    const appSource = readFileSync(
+      new URL("../src/app.js", import.meta.url),
+      "utf8",
+    );
+    const homeHandlers = [
+      ...appSource.matchAll(/(\w+HomeBtn)\.addEventListener\("click", \(\) => \{([^}]*)\}\);/g),
+    ];
+    assert.equal(homeHandlers.length, 3, "expected three game Home buttons");
+    for (const [, name, body] of homeHandlers) {
+      assert.match(
+        body,
+        /playNav\(\)|play\("nav"\)/,
+        `${name} should play the soft nav sound, got: ${body.trim()}`,
+      );
+      assert.doesNotMatch(
+        body,
+        /playMenu\(|play\("menu"\)/,
+        `${name} should not play the menu creak, got: ${body.trim()}`,
+      );
+    }
+    const openHistory = appSource.match(/function openHistoryPage\(\) \{([\s\S]*?)\n\}/);
+    const closeHistory = appSource.match(/function closeHistoryPage\(\) \{([\s\S]*?)\n\}/);
+    assert.ok(openHistory, "expected an openHistoryPage function");
+    assert.ok(closeHistory, "expected a closeHistoryPage function");
+    for (const [label, block] of [
+      ["opening history", openHistory[1]],
+      ["leaving history", closeHistory[1]],
+    ]) {
+      assert.match(block, /playNav\(\)|play\("nav"\)/, `${label} should play the soft nav sound`);
+      assert.doesNotMatch(
+        block,
+        /playMenu\(|play\("menu"\)/,
+        `${label} should not play the menu creak`,
+      );
+    }
+  });
+
   it("play maps every sound kind without throwing (Node has no AudioContext)", () => {
     for (const kind of SOUND_KINDS) {
       assert.doesNotThrow(() => play(kind));
