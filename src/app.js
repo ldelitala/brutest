@@ -10,6 +10,7 @@ import {
 import { createStreak, recordResult } from "./streak.js";
 import { botMove } from "./bot.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory } from "./history.js";
+import { createNav, go, isActive } from "./nav.js";
 import {
   createGame as createOthelloGame,
   createScoreboard as createOthelloScoreboard,
@@ -21,12 +22,56 @@ import {
 
 // ---------- Tic-Tac-Toe ----------
 
-const tabTtt = document.getElementById("tab-ttt");
-const tabCf4 = document.getElementById("tab-cf4");
-const tabOth = document.getElementById("tab-oth");
 const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
 const gameOth = document.getElementById("game-oth");
+const homePageEl = document.getElementById("home-page");
+const homeBtn = document.getElementById("home-btn");
+const tileTtt = document.getElementById("tile-ttt");
+const tileCf4 = document.getElementById("tile-cf4");
+const tileOth = document.getElementById("tile-oth");
+const tttHomeBtn = document.getElementById("ttt-home-btn");
+const cf4HomeBtn = document.getElementById("cf4-home-btn");
+const othHomeBtn = document.getElementById("oth-home-btn");
+const historyPageEl = document.getElementById("history-page");
+
+// ---- Hub + pages navigation ----
+// Each view is one page: home, one page per game, history. Adding a future
+// game = one nav entry + one page + one tile; no shell rework.
+const navViews = [
+  { id: "home", type: "home" },
+  { id: "ttt", type: "game" },
+  { id: "cf4", type: "game" },
+  { id: "oth", type: "game" },
+  { id: "history", type: "history" },
+];
+let nav = createNav(navViews);
+
+const viewEls = {
+  home: homePageEl,
+  ttt: gameTtt,
+  cf4: gameCf4,
+  oth: gameOth,
+  history: historyPageEl,
+};
+
+function show(view) {
+  nav = go(nav, view);
+  for (const [id, el] of Object.entries(viewEls)) {
+    el.hidden = !isActive(nav, id);
+  }
+  homeBtn.setAttribute("aria-pressed", String(isActive(nav, "home")));
+  homeBtn.classList.toggle("pill-active", isActive(nav, "home"));
+  if (isActive(nav, "history")) renderHistory();
+}
+
+homeBtn.addEventListener("click", () => show("home"));
+tileTtt.addEventListener("click", () => show("ttt"));
+tileCf4.addEventListener("click", () => show("cf4"));
+tileOth.addEventListener("click", () => show("oth"));
+tttHomeBtn.addEventListener("click", () => show("home"));
+cf4HomeBtn.addEventListener("click", () => show("home"));
+othHomeBtn.addEventListener("click", () => show("home"));
 
 // ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
@@ -366,8 +411,7 @@ othResetScoresBtn.addEventListener("click", () => {
   othRender();
 });
 
-let activeGame = "ttt";
-setActiveGame("ttt");
+show("home");
 render();
 
 // ---- Connect Four ----
@@ -529,25 +573,7 @@ cf4BotToggleEl.addEventListener("click", () => {
 
 renderCf4();
 
-// ---- Lobby tabs ----
-function setActiveGame(which) {
-  activeGame = which;
-  const showTtt = which === "ttt";
-  const showCf4 = which === "cf4";
-  const showOth = which === "oth";
-  gameTtt.hidden = !showTtt;
-  gameCf4.hidden = !showCf4;
-  gameOth.hidden = !showOth;
-  tabTtt.classList.toggle("pill-active", showTtt);
-  tabCf4.classList.toggle("pill-active", showCf4);
-  tabOth.classList.toggle("pill-active", showOth);
-  tabTtt.setAttribute("aria-pressed", String(showTtt));
-  tabCf4.setAttribute("aria-pressed", String(showCf4));
-  tabOth.setAttribute("aria-pressed", String(showOth));
-}
-
 // ---- Match History page navigation ----
-const historyPageEl = document.getElementById("history-page");
 const historyBtn = document.getElementById("history-btn");
 const historyBackBtn = document.getElementById("history-back-btn");
 
@@ -556,21 +582,12 @@ function openHistoryPage() {
     clearInterval(replayTimer);
     replayTimer = null;
   }
-  gameTtt.hidden = true;
-  gameCf4.hidden = true;
-  gameOth.hidden = true;
-  historyPageEl.hidden = false;
-  renderHistory();
+  show("history");
 }
 
 function closeHistoryPage() {
-  historyPageEl.hidden = true;
-  setActiveGame(activeGame);
+  show("home");
 }
-
-tabTtt.addEventListener("click", () => setActiveGame("ttt"));
-tabCf4.addEventListener("click", () => setActiveGame("cf4"));
-tabOth.addEventListener("click", () => setActiveGame("oth"));
 
 // ---- Match History ----
 const historyListEl = document.getElementById("history-list");
@@ -639,7 +656,7 @@ function replayMatch(id) {
     replayTimer = null;
   }
   const isTtt = match.game === "tic-tac-toe";
-  setActiveGame(isTtt ? "ttt" : "cf4");
+  show(isTtt ? "ttt" : "cf4");
   let g = isTtt ? createGame("X") : createCf4Game("X");
   let i = 0;
   replayTimer = setInterval(() => {

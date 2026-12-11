@@ -247,6 +247,56 @@ h1 {
   display: none;
 }
 
+/* ---- Home hub + pages ---- */
+.home-view {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.home-view[hidden] {
+  display: none;
+}
+
+.home-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-head h2 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+
+.game-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.game-tile {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 16px 10px;
+  cursor: pointer;
+  text-align: center;
+}
+
+.game-tile:hover {
+  border-color: var(--x);
+  color: var(--x);
+}
+
 .cf4-board {
   display: grid;
   grid-template-columns: repeat(7, 52px);
