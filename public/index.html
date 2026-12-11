@@ -3,37 +3,67 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mini Arcade</title>
+    <title>BRUTEST — Zombie Arcade</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <main class="shell">
-      <header class="masthead">
-        <div class="masthead-top">
-          <div>
-            <p class="kicker">Norte Test Product · v@VERSION@</p>
-            <h1>Mini Arcade</h1>
+
+      <!-- ===== Home hub ===== -->
+      <section id="home-page" class="home-view" aria-label="BRUTEST home">
+        <div class="marquee">
+          <p class="kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+          <h1 class="logo" aria-label="BRUTEST">BRUTEST</h1>
+          <div class="logo-mark-slot" aria-hidden="true">
+            <div class="logo-mark"></div>
           </div>
-          <div class="game-pills" aria-label="Hub navigation">
-            <button id="home-btn" class="pill pill-active" type="button" aria-pressed="true">Home</button>
+          <p class="tagline">brutto test — the blood keeps coming</p>
+        </div>
+
+        <div class="game-tiles" role="list" aria-label="Game selection">
+          <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">
+            <span class="tile-title">Tic-Tac-Toe</span>
+            <span class="tile-sub">3×3 blood pit</span>
+          </button>
+          <button id="tile-cf4" class="game-tile" type="button" aria-label="Open Connect Four">
+            <span class="tile-title">Connect Four</span>
+            <span class="tile-sub">drops of gore</span>
+          </button>
+          <button id="tile-oth" class="game-tile" type="button" aria-label="Open Othello">
+            <span class="tile-title">Othello</span>
+            <span class="tile-sub">flip the flesh</span>
+          </button>
+          <div class="game-tile tile-soon" aria-disabled="true">
+            <span class="tile-title">More coming</span>
+            <span class="tile-sub">fresh carcasses soon</span>
           </div>
+        </div>
+
+        <section class="highscore" aria-label="Local-session high scores">
+          <h2 class="panel-title">High Scores</h2>
+          <table class="highscore-table">
+            <thead>
+              <tr><th>Game</th><th>Best</th><th>Leader</th></tr>
+            </thead>
+            <tbody id="highscore-body"></tbody>
+          </table>
+        </section>
+
+        <div class="home-actions">
           <button id="history-btn" class="btn btn-secondary" type="button" aria-label="Open the match history page">History</button>
           <button id="mute-toggle" class="sound-toggle btn btn-secondary" type="button" aria-pressed="false" aria-label="Mute sound effects">Sound: On</button>
         </div>
-      </header>
-
-      <section id="home-page" class="home-view" aria-label="Home hub">
-        <header class="home-head">
-          <h2>Choose a Game</h2>
-        </header>
-        <div class="game-tiles" role="list" aria-label="Games">
-          <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">Tic-Tac-Toe</button>
-          <button id="tile-cf4" class="game-tile" type="button" aria-label="Open Connect Four">Connect Four</button>
-          <button id="tile-oth" class="game-tile" type="button" aria-label="Open Othello">Othello</button>
-        </div>
       </section>
 
-      <section id="game-ttt" class="game-view">
+      <!-- ===== Tic-Tac-Toe page ===== -->
+      <section id="game-ttt" class="game-view" aria-label="Tic-Tac-Toe" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Tic-Tac-Toe</h2>
+          </div>
+          <button id="ttt-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+        </div>
         <section class="scoreboard" aria-label="Tic-Tac-Toe scoreboard">
           <div class="score-card">
             <span class="score-label">Player X</span>
@@ -58,12 +88,19 @@
             <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
             <button id="bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Tic-Tac-Toe">Play vs Bot: Off</button>
-            <button id="ttt-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
           </div>
         </section>
       </section>
 
-      <section id="game-cf4" class="game-view" hidden>
+      <!-- ===== Connect Four page ===== -->
+      <section id="game-cf4" class="game-view" aria-label="Connect Four" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Connect Four</h2>
+          </div>
+          <button id="cf4-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+        </div>
         <section class="scoreboard" aria-label="Connect Four scoreboard">
           <div class="score-card">
             <span class="score-label">Player X</span>
@@ -88,12 +125,19 @@
             <button id="cf4-new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="cf4-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
             <button id="cf4-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Connect Four">Play vs Bot: Off</button>
-            <button id="cf4-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
           </div>
         </section>
       </section>
 
-      <section id="game-oth" class="game-view" hidden>
+      <!-- ===== Othello page ===== -->
+      <section id="game-oth" class="game-view" aria-label="Othello" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Othello</h2>
+          </div>
+          <button id="oth-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+        </div>
         <section class="scoreboard" aria-label="Othello scoreboard">
           <div class="score-card">
             <span class="score-label">Player X</span>
@@ -118,17 +162,20 @@
           <div class="controls">
             <button id="oth-new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="oth-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
-            <button id="oth-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
           </div>
         </section>
       </section>
 
+      <!-- ===== History page ===== -->
       <section id="history-page" class="history-view history-page" aria-label="Match History" hidden>
-        <header class="history-head">
-          <h2>Match History</h2>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Match History</h2>
+          </div>
           <button id="history-back-btn" type="button" class="btn btn-secondary" aria-label="Return to Home">Back to Home</button>
           <button id="clear-history-btn" type="button" class="btn btn-secondary">Clear History</button>
-        </header>
+        </div>
         <div id="history-list" class="history-list"></div>
         <p id="history-empty" class="history-empty">No matches yet — play a round to build history.</p>
       </section>

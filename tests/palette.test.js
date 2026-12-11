@@ -18,17 +18,17 @@ function contrast(a, b) {
 }
 
 const palette = {
-  bg: "#0c1f16",
-  surface: "#133127",
-  surface2: "#1a3d30",
-  text: "#edf9f1",
-  muted: "#a8c9b3",
-  x: "#43ff96",
-  o: "#ffb04d",
+  bg: "#07120c",
+  surface: "#0d1f16",
+  surface2: "#123026",
+  text: "#f0fff4",
+  muted: "#a8cfb6",
+  x: "#52ff9b",
+  o: "#ff5c5c",
   win: "#00e67a",
 };
 
-describe("Green-based palette contrast", () => {
+describe("BRUTEST horror palette contrast", () => {
   it("body text vs background >= 7:1 (AAA)", () => {
     assert.ok(contrast(palette.text, palette.bg) >= 7);
   });
@@ -41,7 +41,7 @@ describe("Green-based palette contrast", () => {
     assert.ok(contrast(palette.x, palette.surface2) >= 4.5);
   });
 
-  it("O amber vs board surface-2 >= 4.5:1", () => {
+  it("O blood red vs board surface-2 >= 4.5:1", () => {
     assert.ok(contrast(palette.o, palette.surface2) >= 4.5);
   });
 
