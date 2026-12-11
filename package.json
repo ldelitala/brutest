@@ -1,6 +1,6 @@
 {
-  "name": "mini-arcade",
-  "private": true,
+  "name": "brutest",
+  "description": "BRUTEST — a zero-dependency zombie arcade cabinet that runs entirely in the browser.",
   "version": "0.4.0",
   "type": "module",
   "scripts": {
