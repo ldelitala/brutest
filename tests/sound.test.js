@@ -50,8 +50,11 @@ function fakeAudioContext() {
     started,
     gainRamps,
     freqRamps,
-    oscStarted,
-    oscStopped,
+    // Live counters: read the closure vars so the orphan test can actually
+    // observe oscillators that were started but never stopped (a by-value
+    // copy here would freeze both at 0 and make the stop test vacuous).
+    get oscStarted() { return oscStarted; },
+    get oscStopped() { return oscStopped; },
     createOscillator() {
       const state = { type: "sine", startFreq: 0 };
       return {
