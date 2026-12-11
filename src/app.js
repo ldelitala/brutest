@@ -66,10 +66,15 @@ function show(view) {
 }
 
 // ---- Menu sounds on navigation ----
-// Every navigation — game tiles, Home, History — plays the menu creak so
-// nothing in the hub is silent.
+// Controls play the short menu creak. Opening a game uses the much longer
+// "enter" creak so stepping into a game feels like entering a place. Page
+// transitions (Home, History) use the soft "nav" air shift instead, so moving
+// between pages never sounds like a button press.
 function playMenu() {
   play("menu");
+}
+function playNav() {
+  play("nav");
 }
 // ---- High-score table (local session) ----
 const highscoreBody = document.getElementById("highscore-body");
@@ -114,12 +119,12 @@ function recordHighScore(game, result) {
   renderHighScores();
 }
 
-tileTtt.addEventListener("click", () => { playMenu("ttt"); show("ttt"); });
-tileCf4.addEventListener("click", () => { playMenu("cf4"); show("cf4"); });
-tileOth.addEventListener("click", () => { playMenu("oth"); show("oth"); });
-tttHomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
-cf4HomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
-othHomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
+tileTtt.addEventListener("click", () => { play("enter"); show("ttt"); });
+tileCf4.addEventListener("click", () => { play("enter"); show("cf4"); });
+tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
+tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 
 // ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
@@ -298,7 +303,6 @@ function startTttRound() {
 newRoundBtn.addEventListener("click", startTttRound);
 
 resetScoresBtn.addEventListener("click", () => {
-  play("menu");
   scores = createScoreboard();
   streaks = createStreak();
   startTttRound();
@@ -606,7 +610,6 @@ function startCf4Round() {
 cf4NewRoundBtn.addEventListener("click", startCf4Round);
 
 cf4ResetScoresBtn.addEventListener("click", () => {
-  play("menu");
   cf4Scores = createCf4Scoreboard();
   cf4Streaks = createStreak();
   startCf4Round();
@@ -635,12 +638,12 @@ function openHistoryPage() {
     clearInterval(replayTimer);
     replayTimer = null;
   }
-  playMenu("history");
+  playNav();
   show("history");
 }
 
 function closeHistoryPage() {
-  playMenu("home");
+  playNav();
   show("home");
 }
 

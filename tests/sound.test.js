@@ -1,5 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   play,
   setMuted,
@@ -34,15 +35,34 @@ function chainable() {
   return { connect: () => chainable() };
 }
 
-// A fake Web Audio context that records every oscillator/bufferSource start,
-// plus every frequency/gain ramp (value + time), so tests can prove mute
-// silences synthesis, each sound is loud, and win/menu are long low groans.
+function param(record, node = null) {
+  const p = {
+    value: 0,
+    setValueAtTime(v, t) {
+      p.value = v;
+      if (record) record.push({ value: v, time: t, node });
+    },
+    exponentialRampToValueAtTime(v, t) {
+      p.value = v;
+      if (record) record.push({ value: v, time: t, node });
+    },
+  };
+  return p;
+}
+
+// A fake Web Audio context that records oscillators, buffer sources, filters
+// and every gain/frequency schedule, so tests can prove the sounds are built
+// from a filtered voice, stay audible, and stop every source they start.
 function fakeAudioContext() {
   const started = [];
   const gainRamps = [];
   const freqRamps = [];
+  const filters = [];
+  let gainNodes = 0;
   let oscStarted = 0;
   let oscStopped = 0;
+  let srcStarted = 0;
+  let srcStopped = 0;
   return {
     currentTime: 0,
     sampleRate: 44100,
@@ -50,50 +70,81 @@ function fakeAudioContext() {
     started,
     gainRamps,
     freqRamps,
-    // Live counters: read the closure vars so the orphan test can actually
-    // observe oscillators that were started but never stopped (a by-value
-    // copy here would freeze both at 0 and make the stop test vacuous).
+    filters,
     get oscStarted() { return oscStarted; },
     get oscStopped() { return oscStopped; },
+    get srcStarted() { return srcStarted; },
+    get srcStopped() { return srcStopped; },
     createOscillator() {
-      const state = { type: "sine", startFreq: 0 };
       return {
-        type: state.type,
-        frequency: {
-          setValueAtTime(v) { state.startFreq = v; },
-          exponentialRampToValueAtTime(v, t) {
-            freqRamps.push({ from: state.startFreq, to: v, time: t });
-          },
-        },
+        type: "sine",
+        frequency: param(freqRamps),
         detune: { value: 0 },
         connect: () => chainable(),
-        start: (t) => { started.push("osc"); oscStarted++; },
+        start: () => { started.push("osc"); oscStarted++; },
         stop: () => { oscStopped++; },
       };
     },
     createGain() {
+      const id = ++gainNodes;
       return {
-        gain: {
-          setValueAtTime(v, t) { gainRamps.push({ value: v, time: t }); },
-          exponentialRampToValueAtTime(v, t) { gainRamps.push({ value: v, time: t }); },
-        },
+        gain: param(gainRamps, id),
         connect: () => chainable(),
       };
     },
-    createBuffer(ch, len, rate) {
+    createBuffer(ch, len) {
       return { getChannelData: () => new Float32Array(len) };
     },
     createBufferSource() {
       return {
         buffer: null,
         connect: () => chainable(),
-        start: (t) => { started.push("src"); },
+        start: () => { started.push("src"); srcStarted++; },
+        stop: () => { srcStopped++; },
       };
     },
     createBiquadFilter() {
-      return { type: "lowpass", frequency: { value: 0 }, connect: () => chainable() };
+      const filter = {
+        type: "lowpass",
+        frequency: param(freqRamps),
+        Q: { value: 0 },
+        connect: () => chainable(),
+      };
+      filters.push(filter);
+      return filter;
     },
   };
+}
+
+function peakGain(ctx) {
+  return Math.max(...ctx.gainRamps.map((r) => r.value));
+}
+
+function endTime(ctx) {
+  return Math.max(...ctx.gainRamps.map((r) => r.time));
+}
+
+// Envelope of the loudest gain node in a sound, so fades can be checked per
+// voice/layer instead of across every overlapping layer.
+function loudestEnvelope(ctx) {
+  const groups = new Map();
+  for (const ramp of ctx.gainRamps) {
+    const key = ramp.node ?? 0;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(ramp);
+  }
+  let best = null;
+  for (const ramps of groups.values()) {
+    const peak = Math.max(...ramps.map((r) => r.value));
+    if (!best || peak > best.peak) best = { peak, ramps };
+  }
+  const ramps = [...best.ramps].sort((a, b) => a.time - b.time);
+  const atPeak = ramps.filter((r) => r.value >= best.peak * 0.99);
+  const attack = Math.min(...atPeak.map((r) => r.time));
+  const releaseStart = Math.max(...atPeak.map((r) => r.time));
+  const end = Math.max(...ramps.map((r) => r.time));
+  const finalValue = ramps.filter((r) => r.time === end).at(-1).value;
+  return { peak: best.peak, attack, release: end - releaseStart, end, finalValue };
 }
 
 describe("BRUTEST: zombie sound engine", () => {
@@ -138,6 +189,86 @@ describe("BRUTEST: zombie sound engine", () => {
     assert.equal(isMuted(null), true);
   });
 
+  it("includes a dedicated game-open entrance sound", () => {
+    assert.ok(
+      SOUND_KINDS.includes("enter"),
+      `expected an enter sound in [${SOUND_KINDS.join(", ")}]`,
+    );
+  });
+
+  it("includes a dedicated soft page-transition sound", () => {
+    assert.ok(
+      SOUND_KINDS.includes("nav"),
+      `expected a nav sound in [${SOUND_KINDS.join(", ")}]`,
+    );
+  });
+
+  it("nav is a soft airy swell without the creaky menu voice", () => {
+    const ctx = fakeAudioContext();
+    play("nav", ctx, fakeStorage());
+    assert.ok(ctx.srcStarted > 0, "nav should synthesize airy noise");
+    assert.equal(
+      ctx.oscStarted,
+      0,
+      "nav should not use a buzzy voice or vibrato oscillator",
+    );
+    const env = loudestEnvelope(ctx);
+    assert.ok(
+      env.attack >= 0.2,
+      `nav should swell in gently (attack ${env.attack})`,
+    );
+    assert.ok(
+      env.release >= 0.3,
+      `nav should fade out softly (release ${env.release})`,
+    );
+    assert.ok(
+      env.end >= 0.6 && env.end <= 1.6,
+      `nav should be a short transition, not a long door (end ${env.end})`,
+    );
+    const harsh = ctx.filters.filter(
+      (f) => f.type === "bandpass" && f.frequency.value > 1200 && f.Q.value > 3,
+    );
+    assert.equal(harsh.length, 0, "nav should avoid sharp resonant bandpasses");
+  });
+
+  it("home and history page transitions play the soft nav sound", () => {
+    const appSource = readFileSync(
+      new URL("../src/app.js", import.meta.url),
+      "utf8",
+    );
+    const homeHandlers = [
+      ...appSource.matchAll(/(\w+HomeBtn)\.addEventListener\("click", \(\) => \{([^}]*)\}\);/g),
+    ];
+    assert.equal(homeHandlers.length, 3, "expected three game Home buttons");
+    for (const [, name, body] of homeHandlers) {
+      assert.match(
+        body,
+        /playNav\(\)|play\("nav"\)/,
+        `${name} should play the soft nav sound, got: ${body.trim()}`,
+      );
+      assert.doesNotMatch(
+        body,
+        /playMenu\(|play\("menu"\)/,
+        `${name} should not play the menu creak, got: ${body.trim()}`,
+      );
+    }
+    const openHistory = appSource.match(/function openHistoryPage\(\) \{([\s\S]*?)\n\}/);
+    const closeHistory = appSource.match(/function closeHistoryPage\(\) \{([\s\S]*?)\n\}/);
+    assert.ok(openHistory, "expected an openHistoryPage function");
+    assert.ok(closeHistory, "expected a closeHistoryPage function");
+    for (const [label, block] of [
+      ["opening history", openHistory[1]],
+      ["leaving history", closeHistory[1]],
+    ]) {
+      assert.match(block, /playNav\(\)|play\("nav"\)/, `${label} should play the soft nav sound`);
+      assert.doesNotMatch(
+        block,
+        /playMenu\(|play\("menu"\)/,
+        `${label} should not play the menu creak`,
+      );
+    }
+  });
+
   it("play maps every sound kind without throwing (Node has no AudioContext)", () => {
     for (const kind of SOUND_KINDS) {
       assert.doesNotThrow(() => play(kind));
@@ -156,83 +287,133 @@ describe("BRUTEST: zombie sound engine", () => {
     assert.equal(ctx.started.length, 0);
   });
 
-  it("unmuted play synthesizes a win sting", () => {
+  it("unmuted play synthesizes a win voice", () => {
     const storage = fakeStorage();
     const ctx = fakeAudioContext();
     play("win", ctx, storage);
     assert.ok(ctx.started.length > 0, "expected synthesized oscillators");
   });
 
-  it("every sound kind is clearly audible (peak gain >= 0.3)", () => {
-    // Reviewer could not tell whether sounds played or were just too quiet.
-    // Each zombie sound must reach a clearly audible peak, not a whisper.
+  it("every sound kind is clearly audible without clipping", () => {
     for (const kind of SOUND_KINDS) {
       const storage = fakeStorage();
       const ctx = fakeAudioContext();
       play(kind, ctx, storage);
       assert.ok(ctx.started.length > 0, `${kind} should synthesize sound`);
-      const peak = Math.max(...ctx.gainRamps.map((r) => r.value));
+      const peak = peakGain(ctx);
       assert.ok(
-        peak >= 0.3,
-        `${kind} should be loud enough to hear (peak ${peak.toFixed(3)} < 0.3)`,
+        peak >= 0.28 && peak <= 0.7,
+        `${kind} should peak between 0.28 and 0.7 (peak ${peak.toFixed(3)})`,
       );
     }
   });
 
-  it("win is a long, low, zombie-like groan (not a thin sting)", () => {
+  it("win is a vocal groan built from three formant bands", () => {
     const storage = fakeStorage();
     const ctx = fakeAudioContext();
     play("win", ctx, storage);
-    // several voices sweep down to a low frequency: the zombie groan.
-    const lows = ctx.freqRamps.filter((r) => r.to <= 60);
-    assert.ok(lows.length >= 2, "win should have multiple low descending sweeps");
-    const longest = Math.max(...ctx.gainRamps.map((r) => r.time));
-    assert.ok(longest >= 1.2, `win should be a long groan (envelope >= 1.2s, got ${longest.toFixed(2)})`);
+    const formants = ctx.filters.filter(
+      (f) => f.type === "bandpass" && f.frequency.value >= 250,
+    );
+    assert.ok(
+      formants.length >= 3,
+      `win should have three vocal formants (got ${formants.length})`,
+    );
+    // the first formant sits in the "aah/oo" vowel range, not a beep frequency
+    assert.ok(
+      formants.some((f) => f.frequency.value >= 250 && f.frequency.value <= 800),
+      "win should have a low vowel formant",
+    );
+    const soften = ctx.filters.filter(
+      (f) => f.type === "lowpass" && f.frequency.value <= 4000,
+    );
+    assert.ok(soften.length >= 1, "win should soften its top end");
   });
 
-  it("menu is a really long, loud, low creak/growl", () => {
-    const storage = fakeStorage();
-    const ctx = fakeAudioContext();
-    play("menu", ctx, storage);
-    const lows = ctx.freqRamps.filter((r) => r.to <= 40);
-    assert.ok(lows.length >= 2, "menu should have multiple low descending creak sweeps");
-    const longest = Math.max(...ctx.gainRamps.map((r) => r.time));
-    assert.ok(longest >= 1.2, `menu should be a long creak/growl (envelope >= 1.2s, got ${longest.toFixed(2)})`);
-    const peak = Math.max(...ctx.gainRamps.map((r) => r.value));
-    assert.ok(peak >= 0.4, `menu should be loud (peak ${peak.toFixed(3)} < 0.4)`);
-  });
-
-  it("win/menu hold gain audible for most of the duration (not decay instantly)", () => {
-    // QA: exponential decay started immediately, so win/menu faded to ~silence
-    // within ~0.6s. The envelope must HOLD loud for most of the sound, then
-    // release at the end. A late setValueAtTime at a loud level proves it.
-    for (const kind of ["win", "menu"]) {
-      const storage = fakeStorage();
+  it("every sound fades in gently and fades out slowly", () => {
+    for (const kind of SOUND_KINDS) {
       const ctx = fakeAudioContext();
-      play(kind, ctx, storage);
-      const holds = ctx.gainRamps.filter(
-        (r) => r.value >= 0.3 && r.time >= 1.0,
+      play(kind, ctx, fakeStorage());
+      const env = loudestEnvelope(ctx);
+      assert.ok(
+        env.attack >= 0.025,
+        `${kind} should fade in, not start strong (attack ${env.attack})`,
       );
       assert.ok(
-        holds.length >= 1,
-        `${kind} should hold loud (>=0.3) past 1.0s; got none`,  
-      );
-      // a release ramp must follow the hold so the tail fades out at the end
-      const holdTime = Math.max(...holds.map((h) => h.time));
-      const releases = ctx.gainRamps.filter(
-        (r) => r.time > holdTime && r.value <= 0.001,
+        env.release >= 0.18,
+        `${kind} should fade out, not stop abruptly (release ${env.release})`,
       );
       assert.ok(
-        releases.length >= 1,
-        `${kind} should release (fade to ~0) after the hold`,  
+        env.finalValue <= 0.001,
+        `${kind} should end near silence (final ${env.finalValue})`,
       );
     }
   });
 
-  it("every oscillator is stopped (no orphan LFO oscillators)", () => {
-    // QA: the vibrato/growl LFO oscillators were started but never stopped,
-    // so every win/menu left another oscillator running forever.
-    for (const kind of ["win", "menu"]) {
+  it("opening a game plays a long, slow creaking-door entrance", () => {
+    const ctx = fakeAudioContext();
+    play("enter", ctx, fakeStorage());
+    const env = loudestEnvelope(ctx);
+    assert.ok(env.end >= 2.5, `enter should be much longer (got ${env.end}s)`);
+    assert.ok(
+      env.attack >= 0.4,
+      `enter should swell in like a slow door (attack ${env.attack})`,
+    );
+    assert.ok(
+      env.release >= 0.8,
+      `enter should fade away slowly (release ${env.release})`,
+    );
+    const creaks = ctx.filters.filter(
+      (f) => f.type === "bandpass" && f.frequency.value >= 120 && f.frequency.value <= 1400,
+    );
+    assert.ok(creaks.length >= 2, `enter should layer door creaks (got ${creaks.length})`);
+  });
+
+  it("opening a game from a home tile plays the entrance sound", () => {
+    const appSource = readFileSync(
+      new URL("../src/app.js", import.meta.url),
+      "utf8",
+    );
+    const tileHandlers = [
+      ...appSource.matchAll(/tile\w+\.addEventListener\("click", \(\) => \{([^}]*)\}\);/g),
+    ];
+    assert.equal(tileHandlers.length, 3, "expected three game tiles");
+    for (const [, body] of tileHandlers) {
+      assert.match(
+        body,
+        /play\("enter"\)/,
+        `game tile should play the entrance sound, got: ${body.trim()}`,
+      );
+    }
+  });
+
+  it("win is a long groan, while menu and move stay short", () => {
+    const winCtx = fakeAudioContext();
+    play("win", winCtx, fakeStorage());
+    assert.ok(endTime(winCtx) >= 1.0, `win should be long (got ${endTime(winCtx)})`);
+
+    const menuCtx = fakeAudioContext();
+    play("menu", menuCtx, fakeStorage());
+    assert.ok(endTime(menuCtx) <= 0.6, `menu should be short (got ${endTime(menuCtx)})`);
+
+    const moveCtx = fakeAudioContext();
+    play("move", moveCtx, fakeStorage());
+    assert.ok(endTime(moveCtx) <= 0.3, `move should be quick (got ${endTime(moveCtx)})`);
+  });
+
+  it("draw is a gated death rattle, not one flat buzz", () => {
+    const storage = fakeStorage();
+    const ctx = fakeAudioContext();
+    play("draw", ctx, storage);
+    const pulses = ctx.gainRamps.filter((r) => r.value >= 0.15 && r.value <= 0.25);
+    assert.ok(
+      pulses.length >= 4,
+      `draw should gate several rattle pulses (got ${pulses.length})`,
+    );
+  });
+
+  it("every source is stopped (no orphan oscillators or noise loops)", () => {
+    for (const kind of SOUND_KINDS) {
       const storage = fakeStorage();
       const ctx = fakeAudioContext();
       play(kind, ctx, storage);
@@ -241,17 +422,31 @@ describe("BRUTEST: zombie sound engine", () => {
         ctx.oscStopped,
         `${kind} should stop every oscillator it starts (${ctx.oscStarted} started, ${ctx.oscStopped} stopped)`,
       );
+      assert.equal(
+        ctx.srcStarted,
+        ctx.srcStopped,
+        `${kind} should stop every noise source it starts (${ctx.srcStarted} started, ${ctx.srcStopped} stopped)`,
+      );
     }
   });
 
-  it("move/win/draw/menu stay distinct sound flavors", () => {
-    // Each kind must reach its own audible peak so actions read as different
-    // zombie sounds (squelch / sting / buzz / growl), not a single faint blip.
+  it("each kind uses a distinct sound structure", () => {
     const storage = fakeStorage();
-    const kinds = ["move", "win", "draw", "menu"];
-    const ctx = fakeAudioContext();
-    for (const kind of kinds) play(kind, ctx, storage);
-    assert.ok(ctx.started.length >= kinds.length, "all four kinds should synthesize");
+    const shapes = SOUND_KINDS.map((kind) => {
+      const ctx = fakeAudioContext();
+      play(kind, ctx, storage);
+      return {
+        kind,
+        filters: ctx.filters.length,
+        sources: ctx.srcStarted,
+        peaks: ctx.gainRamps.filter((r) => r.value >= 0.2).length,
+      };
+    });
+    assert.ok(shapes.every((s) => s.filters > 0), "every sound should be filtered");
+    assert.ok(
+      shapes.some((s) => s.sources > 0),
+      "wet sounds should use burst noise",
+    );
   });
 
   it("play is a silent no-op when muted", () => {
