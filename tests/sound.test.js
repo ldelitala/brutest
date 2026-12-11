@@ -34,22 +34,30 @@ function chainable() {
   return { connect: () => chainable() };
 }
 
-// A fake Web Audio context that records every oscillator/bufferSource start and
-// every target gain value, so tests can prove mute silences synthesis and that
-// each sound kind is clearly audible (loud, not a barely-there whisper).
+// A fake Web Audio context that records every oscillator/bufferSource start,
+// plus every frequency/gain ramp (value + time), so tests can prove mute
+// silences synthesis, each sound is loud, and win/menu are long low groans.
 function fakeAudioContext() {
   const started = [];
-  const gains = [];
+  const gainRamps = [];
+  const freqRamps = [];
   return {
     currentTime: 0,
     sampleRate: 44100,
     destination: {},
     started,
-    gains,
+    gainRamps,
+    freqRamps,
     createOscillator() {
+      const state = { type: "sine", startFreq: 0 };
       return {
-        type: "sine",
-        frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        type: state.type,
+        frequency: {
+          setValueAtTime(v) { state.startFreq = v; },
+          exponentialRampToValueAtTime(v, t) {
+            freqRamps.push({ from: state.startFreq, to: v, time: t });
+          },
+        },
         detune: { value: 0 },
         connect: () => chainable(),
         start: (t) => { started.push("osc"); },
@@ -59,8 +67,8 @@ function fakeAudioContext() {
     createGain() {
       return {
         gain: {
-          setValueAtTime() {},
-          exponentialRampToValueAtTime: (v) => { gains.push(v); },
+          setValueAtTime(v, t) { gainRamps.push({ value: v, time: t }); },
+          exponentialRampToValueAtTime(v, t) { gainRamps.push({ value: v, time: t }); },
         },
         connect: () => chainable(),
       };
@@ -156,12 +164,35 @@ describe("BRUTEST: zombie sound engine", () => {
       const ctx = fakeAudioContext();
       play(kind, ctx, storage);
       assert.ok(ctx.started.length > 0, `${kind} should synthesize sound`);
-      const peak = Math.max(...ctx.gains);
+      const peak = Math.max(...ctx.gainRamps.map((r) => r.value));
       assert.ok(
         peak >= 0.3,
         `${kind} should be loud enough to hear (peak ${peak.toFixed(3)} < 0.3)`,
       );
     }
+  });
+
+  it("win is a long, low, zombie-like groan (not a thin sting)", () => {
+    const storage = fakeStorage();
+    const ctx = fakeAudioContext();
+    play("win", ctx, storage);
+    // several voices sweep down to a low frequency: the zombie groan.
+    const lows = ctx.freqRamps.filter((r) => r.to <= 60);
+    assert.ok(lows.length >= 2, "win should have multiple low descending sweeps");
+    const longest = Math.max(...ctx.gainRamps.map((r) => r.time));
+    assert.ok(longest >= 1.2, `win should be a long groan (envelope >= 1.2s, got ${longest.toFixed(2)})`);
+  });
+
+  it("menu is a really long, loud, low creak/growl", () => {
+    const storage = fakeStorage();
+    const ctx = fakeAudioContext();
+    play("menu", ctx, storage);
+    const lows = ctx.freqRamps.filter((r) => r.to <= 40);
+    assert.ok(lows.length >= 2, "menu should have multiple low descending creak sweeps");
+    const longest = Math.max(...ctx.gainRamps.map((r) => r.time));
+    assert.ok(longest >= 1.2, `menu should be a long creak/growl (envelope >= 1.2s, got ${longest.toFixed(2)})`);
+    const peak = Math.max(...ctx.gainRamps.map((r) => r.value));
+    assert.ok(peak >= 0.4, `menu should be loud (peak ${peak.toFixed(3)} < 0.4)`);
   });
 
   it("move/win/draw/menu stay distinct sound flavors", () => {

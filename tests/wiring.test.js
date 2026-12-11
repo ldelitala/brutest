@@ -142,8 +142,9 @@ globalThis.clearInterval = (id) => timerCbs.delete(id);
 // Load the real shell wiring once (all handlers attach at import time).
 await import("../src/app.js");
 
-// A menu sound is 1 oscillator + 1 noise source => 2 synthesized starts.
-const MENU_START_COUNT = 2;
+// A menu sound is 3 oscillators (main sweep + creak voice + growl LFO) plus
+// 1 noise source => 4 synthesized starts.
+const MENU_START_COUNT = 4;
 
 beforeEach(() => {
   resetMutedSession();

@@ -99,6 +99,18 @@ function noise(ctx, { dur, gain, freq, delay = 0, type = "lowpass" }) {
   src.start(t0);
 }
 
+// LFO helper: a low-rate sine that wobbles a target (e.g. an oscillator
+// frequency) so sustained voices get a creaky/groany zombie wobble.
+function lfo(ctx, { freq, depth, target, delay = 0 }) {
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.value = freq;
+  const g = ctx.createGain();
+  g.gain.value = depth;
+  osc.connect(g).connect(target);
+  osc.start(ctx.currentTime + delay);
+}
+
 // move: wet squelch — a loud damp noise blurt plus a low blip, so the move
 // reads as a wet zombie squish you can actually hear.
 function playMove(ctx) {
@@ -106,27 +118,38 @@ function playMove(ctx) {
   tone(ctx, { type: "sine", startFreq: 170, endFreq: 90, dur: 0.18, gain: 0.4 });
 }
 
-// win: spooky sting — detuned saws with a downward glissando plus a low
-// zombie growl, loud enough to land as a victory.
+// win: long, low zombie groan — a slow descending saw with a vibrato wobble,
+// reads as an undead "aaaaaah", loud and long. Not a thin spooky sting.
 function playWin(ctx) {
   const t0 = ctx.currentTime;
-  const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.45, t0 + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
-  g.connect(ctx.destination);
-  for (const detune of [-8, 8]) {
-    const osc = ctx.createOscillator();
-    osc.type = "sawtooth";
-    osc.frequency.setValueAtTime(520, t0);
-    osc.frequency.exponentialRampToValueAtTime(130, t0 + 0.85);
-    osc.detune.value = detune;
-    osc.connect(g);
-    osc.start(t0);
-    osc.stop(t0 + 0.95);
-  }
-  // low growl tail: a second saw that rumbles down, adding the zombie groan.
-  tone(ctx, { type: "sawtooth", startFreq: 90, endFreq: 40, dur: 0.55, gain: 0.3, delay: 0.25 });
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, t0);
+  master.gain.exponentialRampToValueAtTime(0.55, t0 + 0.03);
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+  master.connect(ctx.destination);
+
+  const groan = ctx.createOscillator();
+  groan.type = "sawtooth";
+  groan.frequency.setValueAtTime(190, t0);
+  groan.frequency.exponentialRampToValueAtTime(48, t0 + 1.4);
+  groan.connect(master);
+  groan.start(t0);
+  groan.stop(t0 + 1.55);
+
+  // detuned second voice for a thick, undead chorus.
+  const thick = ctx.createOscillator();
+  thick.type = "sawtooth";
+  thick.frequency.setValueAtTime(178, t0);
+  thick.frequency.exponentialRampToValueAtTime(44, t0 + 1.4);
+  thick.connect(master);
+  thick.start(t0);
+  thick.stop(t0 + 1.55);
+
+  // vibrato LFO gives the groan its zombie "aaaah" waver.
+  lfo(ctx, { freq: 6, depth: 5, target: groan.frequency });
+
+  // low sub rumble anchors the groan.
+  tone(ctx, { type: "sine", startFreq: 40, endFreq: 28, dur: 1.3, gain: 0.35, delay: 0.05 });
 }
 
 // draw: flat buzz — a loud dull low square drone, the zombie "dead air".
@@ -135,10 +158,37 @@ function playDraw(ctx) {
   tone(ctx, { type: "sawtooth", startFreq: 65, endFreq: 50, dur: 0.55, gain: 0.28 });
 }
 
-// menu: creak/growl — a loud slow low-frequency sweep plus a wet rumble.
+// menu: really long, really evident low creak/growl — a slow descending saw
+// sweep with a detuned creak voice and a growl wobble, plus a wet rumble.
 function playMenu(ctx) {
-  tone(ctx, { type: "sawtooth", startFreq: 75, endFreq: 32, dur: 0.4, gain: 0.42 });
-  noise(ctx, { dur: 0.35, gain: 0.3, freq: 300, type: "lowpass" });
+  const t0 = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, t0);
+  master.gain.exponentialRampToValueAtTime(0.55, t0 + 0.03);
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+  master.connect(ctx.destination);
+
+  const main = ctx.createOscillator();
+  main.type = "sawtooth";
+  main.frequency.setValueAtTime(110, t0);
+  main.frequency.exponentialRampToValueAtTime(28, t0 + 1.5);
+  main.connect(master);
+  main.start(t0);
+  main.stop(t0 + 1.65);
+
+  // detuned creak voice: a second sweep just off the main, for the creak.
+  const creak = ctx.createOscillator();
+  creak.type = "sawtooth";
+  creak.frequency.setValueAtTime(104, t0);
+  creak.frequency.exponentialRampToValueAtTime(26, t0 + 1.5);
+  creak.connect(master);
+  creak.start(t0);
+  creak.stop(t0 + 1.65);
+
+  // growl wobble LFO modulates the main sweep.
+  lfo(ctx, { freq: 7, depth: 6, target: main.frequency });
+
+  noise(ctx, { dur: 1.3, gain: 0.3, freq: 240, type: "lowpass", delay: 0.05 });
 }
 
 export function play(kind, ctx = null, storage = defaultStorage()) {
