@@ -66,8 +66,8 @@ function show(view) {
 }
 
 // ---- Menu sounds on navigation ----
-// Every navigation — game tiles, Home, History — plays the menu creak so
-// nothing in the hub is silent.
+// Controls, Home and History play the short menu creak. Opening a game uses the
+// much longer "enter" creak so stepping into a game feels like entering a place.
 function playMenu() {
   play("menu");
 }
@@ -114,9 +114,9 @@ function recordHighScore(game, result) {
   renderHighScores();
 }
 
-tileTtt.addEventListener("click", () => { playMenu("ttt"); show("ttt"); });
-tileCf4.addEventListener("click", () => { playMenu("cf4"); show("cf4"); });
-tileOth.addEventListener("click", () => { playMenu("oth"); show("oth"); });
+tileTtt.addEventListener("click", () => { play("enter"); show("ttt"); });
+tileCf4.addEventListener("click", () => { play("enter"); show("cf4"); });
+tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
 tttHomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });
 othHomeBtn.addEventListener("click", () => { playMenu("home"); show("home"); });

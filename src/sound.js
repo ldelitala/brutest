@@ -1,17 +1,21 @@
 // src/sound.js
-// Zombie sound engine: synthesized Web Audio for move|win|draw|menu, plus a
-// persistent mute flag stored in localStorage (key "brutest-muted").
+// Zombie sound engine: synthesized Web Audio for move|win|draw|menu|enter, plus
+// a persistent mute flag stored in localStorage (key "brutest-muted").
 //
 // Sounds are built from a formant-filtered voice: a sawtooth "glottal" buzz
 // runs through three bandpass formants (the throat/mouth resonances that make
 // a vowel read as a voice), with a slow wobble and a breath-noise layer. That
 // gives a real groan/moan texture instead of a flat oscillator beep.
 //
+// Every layer swells in and fades out through a shared envelope helper: short
+// fades make sounds feel slammed on; long fades make them breathe and die away.
+// "enter" is the slow, layered creak of opening a door into the arcade.
+//
 // Node-safe: play() no-ops when there is no AudioContext, and all storage
 // access is guarded so the module runs in Node tests without a browser.
 
 export const MUTE_KEY = "brutest-muted";
-export const SOUND_KINDS = ["move", "win", "draw", "menu"];
+export const SOUND_KINDS = ["move", "win", "draw", "menu", "enter"];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
 // (Node/tests or blocked browser storage). Returns null when unusable.
@@ -62,6 +66,24 @@ export function setMuted(muted, storage = defaultStorage()) {
 
 // ---- Web Audio synthesis helpers (browser only) ----
 
+// Minimum fades every voice/layer gets. An instant start reads as a click, and
+// a hard stop reads as a cut; even the shortest arcade blip should breathe.
+const MIN_ATTACK = 0.025;
+const MIN_RELEASE = 0.18;
+
+// Shape one gain node: near-silent -> swell to peak -> hold -> long fade to
+// near-silent. Exponential ramps sound natural for decay, but cannot touch 0,
+// so the floor is 0.0001. For very short sounds the hold collapses and the
+// fade takes whatever time remains after the attack.
+function fadeGain(param, t0, dur, peak, { attack = 0.04, release = 0.2 } = {}) {
+  const a = Math.min(Math.max(attack, MIN_ATTACK), dur * 0.5);
+  const r = Math.min(Math.max(release, MIN_RELEASE), dur - a);
+  param.setValueAtTime(0.0001, t0);
+  param.exponentialRampToValueAtTime(peak, t0 + a);
+  param.setValueAtTime(peak, t0 + Math.max(a, dur - r));
+  param.exponentialRampToValueAtTime(0.0001, t0 + dur);
+}
+
 // A wet noise layer: filtered white noise that sweeps between two frequencies.
 // Used for squelches, breath and creaks. Returns the voice end time.
 function noiseLayer(
@@ -74,7 +96,10 @@ function noiseLayer(
     q = 1,
     type = "bandpass",
     delay = 0,
-    attack = 0.005,
+    attack = 0.04,
+    release = 0.2,
+    rasp = 0,
+    raspRate = 7,
   },
 ) {
   const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
@@ -94,10 +119,7 @@ function noiseLayer(
 
   const g = ctx.createGain();
   const t0 = ctx.currentTime + delay;
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(gain, t0 + attack);
-  g.gain.setValueAtTime(gain, t0 + dur * 0.55);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  fadeGain(g.gain, t0, dur, gain, { attack, release });
 
   if (endFreq !== null) {
     filter.frequency.setValueAtTime(freq, t0);
@@ -107,6 +129,20 @@ function noiseLayer(
   src.connect(filter).connect(g).connect(ctx.destination);
   src.start(t0);
   if (typeof src.stop === "function") src.stop(t0 + dur + 0.05);
+
+  // Optional amplitude rasp: a low-rate triangle LFO wobbles the noise layer's
+  // gain, turning a smooth wind sweep into a stick-slip door creak.
+  if (rasp > 0) {
+    const lfo = ctx.createOscillator();
+    lfo.type = "triangle";
+    lfo.frequency.value = raspRate;
+    const depth = ctx.createGain();
+    depth.gain.value = gain * rasp;
+    lfo.connect(depth).connect(g.gain);
+    lfo.start(t0);
+    if (typeof lfo.stop === "function") lfo.stop(t0 + dur + 0.05);
+  }
+
   return t0 + dur;
 }
 
@@ -134,10 +170,7 @@ function zombieVoice(
   const t0 = ctx.currentTime + delay;
 
   const master = ctx.createGain();
-  master.gain.setValueAtTime(0.0001, t0);
-  master.gain.exponentialRampToValueAtTime(gain, t0 + attack);
-  master.gain.setValueAtTime(gain, t0 + Math.max(attack, dur - release));
-  master.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  fadeGain(master.gain, t0, dur, gain, { attack, release });
 
   // Soften the top end so the saw's harmonics do not sound like a buzzer.
   const soften = ctx.createBiquadFilter();
@@ -218,18 +251,20 @@ function zombieVoice(
 }
 
 // move: wet squelch — a short damp noise burst plus a clipped little grunt.
-// Quick and quiet enough to fire on every move.
+// Quick and quiet enough to fire on every move, but still swells in and tails
+// off instead of clicking on and off.
 function playMove(ctx) {
   noiseLayer(ctx, {
-    dur: 0.15,
+    dur: 0.24,
     gain: 0.34,
     freq: 1500,
     endFreq: 320,
     q: 1.6,
-    attack: 0.003,
+    attack: 0.03,
+    release: 0.18,
   });
   zombieVoice(ctx, {
-    dur: 0.17,
+    dur: 0.28,
     gain: 0.3,
     pitch: [
       [0, 145],
@@ -239,8 +274,8 @@ function playMove(ctx) {
     formants: [480, 850, 2200],
     breath: 0.1,
     wobble: 5,
-    attack: 0.01,
-    release: 0.08,
+    attack: 0.03,
+    release: 0.18,
   });
 }
 
@@ -261,6 +296,8 @@ function playWin(ctx) {
     breath: 0.09,
     vibrato: 5.8,
     wobble: 4,
+    attack: 0.06,
+    release: 0.4,
     echo: 0.14,
   });
 }
@@ -281,7 +318,8 @@ function playDraw(ctx) {
     breath: 0.12,
     vibrato: 6.6,
     wobble: 4,
-    release: 0.3,
+    attack: 0.05,
+    release: 0.32,
   });
 
   const steps = 8;
@@ -304,24 +342,102 @@ function playDraw(ctx) {
     g.gain.setValueAtTime(i % 2 === 0 ? 0.2 : 0.03, t0 + i * step);
   }
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + steps * step);
-  src.connect(filter).connect(g).connect(ctx.destination);
+  // Wrap the rattle in a swell/fade so even the gated pulses start and stop
+  // gently instead of snapping in with the first gate.
+  const rattleMaster = ctx.createGain();
+  fadeGain(rattleMaster.gain, t0, steps * step, 0.45, {
+    attack: 0.05,
+    release: 0.22,
+  });
+  src.connect(filter).connect(g).connect(rattleMaster).connect(ctx.destination);
   src.start(t0);
   if (typeof src.stop === "function") src.stop(t0 + steps * step + 0.05);
 }
 
+// enter: opening a game is entering a place. A slow, swollen door creak made
+// from three long bandpassed noise sweeps, a low room rumble and a distant
+// moan underneath. Much longer and softer than the control-click menu blip.
+function playEnter(ctx) {
+  noiseLayer(ctx, {
+    dur: 3.4,
+    gain: 0.34,
+    freq: 160,
+    endFreq: 420,
+    q: 8,
+    attack: 0.65,
+    release: 1.1,
+    rasp: 0.3,
+    raspRate: 6.4,
+  });
+  noiseLayer(ctx, {
+    delay: 0.7,
+    dur: 2.4,
+    gain: 0.18,
+    freq: 520,
+    endFreq: 210,
+    q: 11,
+    attack: 0.45,
+    release: 0.9,
+    rasp: 0.35,
+    raspRate: 8.1,
+  });
+  noiseLayer(ctx, {
+    delay: 1.6,
+    dur: 1.6,
+    gain: 0.13,
+    freq: 240,
+    endFreq: 560,
+    q: 9,
+    attack: 0.35,
+    release: 0.7,
+    rasp: 0.3,
+    raspRate: 5.3,
+  });
+  noiseLayer(ctx, {
+    delay: 0.05,
+    dur: 3.5,
+    gain: 0.16,
+    freq: 110,
+    q: 0.7,
+    type: "lowpass",
+    attack: 0.8,
+    release: 1.2,
+  });
+  zombieVoice(ctx, {
+    delay: 1.0,
+    dur: 2.2,
+    gain: 0.14,
+    pitch: [
+      [0, 54],
+      [0.65, 44],
+      [1, 36],
+    ],
+    formants: [300, 680, 1950],
+    formantsEnd: [360, 740, 2050],
+    breath: 0.05,
+    vibrato: 4.1,
+    wobble: 2.2,
+    attack: 0.8,
+    release: 1,
+    echo: 0.06,
+  });
+}
+
 // menu: a short low creak — a door hinge, not an announcement. Menu sounds
-// fire on every tile/button, so this must be brief and never mask a game sound.
+// fire on every button, so this must be brief and never mask a game sound, yet
+// it still swells in and tails off rather than clicking.
 function playMenu(ctx) {
   noiseLayer(ctx, {
-    dur: 0.38,
+    dur: 0.42,
     gain: 0.26,
     freq: 880,
     endFreq: 260,
     q: 6,
-    attack: 0.02,
+    attack: 0.04,
+    release: 0.2,
   });
   zombieVoice(ctx, {
-    dur: 0.4,
+    dur: 0.5,
     gain: 0.3,
     pitch: [
       [0, 108],
@@ -333,8 +449,8 @@ function playMenu(ctx) {
     breath: 0.08,
     vibrato: 7.2,
     wobble: 3,
-    attack: 0.02,
-    release: 0.16,
+    attack: 0.04,
+    release: 0.24,
   });
 }
 
@@ -343,6 +459,7 @@ const PLAYERS = {
   win: playWin,
   draw: playDraw,
   menu: playMenu,
+  enter: playEnter,
 };
 
 // Resolve a lazily-created AudioContext for the browser session.
@@ -359,7 +476,7 @@ function getContext() {
   }
 }
 
-// play(kind): kind ∈ move|win|draw|menu. Tests may pass an explicit fake
+// play(kind): kind ∈ move|win|draw|menu|enter. Tests may pass an explicit fake
 // AudioContext (ctx) and storage; otherwise a browser AudioContext is created
 // lazily. Silently no-ops when muted or when no audio is available. Never throws.
 export function play(kind, ctx = null, storage = defaultStorage()) {

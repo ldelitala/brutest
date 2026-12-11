@@ -1,5 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   play,
   setMuted,
@@ -34,16 +35,16 @@ function chainable() {
   return { connect: () => chainable() };
 }
 
-function param(record) {
+function param(record, node = null) {
   const p = {
     value: 0,
     setValueAtTime(v, t) {
       p.value = v;
-      if (record) record.push({ value: v, time: t });
+      if (record) record.push({ value: v, time: t, node });
     },
     exponentialRampToValueAtTime(v, t) {
       p.value = v;
-      if (record) record.push({ value: v, time: t });
+      if (record) record.push({ value: v, time: t, node });
     },
   };
   return p;
@@ -57,6 +58,7 @@ function fakeAudioContext() {
   const gainRamps = [];
   const freqRamps = [];
   const filters = [];
+  let gainNodes = 0;
   let oscStarted = 0;
   let oscStopped = 0;
   let srcStarted = 0;
@@ -84,8 +86,9 @@ function fakeAudioContext() {
       };
     },
     createGain() {
+      const id = ++gainNodes;
       return {
-        gain: param(gainRamps),
+        gain: param(gainRamps, id),
         connect: () => chainable(),
       };
     },
@@ -119,6 +122,29 @@ function peakGain(ctx) {
 
 function endTime(ctx) {
   return Math.max(...ctx.gainRamps.map((r) => r.time));
+}
+
+// Envelope of the loudest gain node in a sound, so fades can be checked per
+// voice/layer instead of across every overlapping layer.
+function loudestEnvelope(ctx) {
+  const groups = new Map();
+  for (const ramp of ctx.gainRamps) {
+    const key = ramp.node ?? 0;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(ramp);
+  }
+  let best = null;
+  for (const ramps of groups.values()) {
+    const peak = Math.max(...ramps.map((r) => r.value));
+    if (!best || peak > best.peak) best = { peak, ramps };
+  }
+  const ramps = [...best.ramps].sort((a, b) => a.time - b.time);
+  const atPeak = ramps.filter((r) => r.value >= best.peak * 0.99);
+  const attack = Math.min(...atPeak.map((r) => r.time));
+  const releaseStart = Math.max(...atPeak.map((r) => r.time));
+  const end = Math.max(...ramps.map((r) => r.time));
+  const finalValue = ramps.filter((r) => r.time === end).at(-1).value;
+  return { peak: best.peak, attack, release: end - releaseStart, end, finalValue };
 }
 
 describe("BRUTEST: zombie sound engine", () => {
@@ -161,6 +187,13 @@ describe("BRUTEST: zombie sound engine", () => {
   it("mute applies for the session even when storage is unavailable", () => {
     setMuted(true, null);
     assert.equal(isMuted(null), true);
+  });
+
+  it("includes a dedicated game-open entrance sound", () => {
+    assert.ok(
+      SOUND_KINDS.includes("enter"),
+      `expected an enter sound in [${SOUND_KINDS.join(", ")}]`,
+    );
   });
 
   it("play maps every sound kind without throwing (Node has no AudioContext)", () => {
@@ -222,6 +255,63 @@ describe("BRUTEST: zombie sound engine", () => {
       (f) => f.type === "lowpass" && f.frequency.value <= 4000,
     );
     assert.ok(soften.length >= 1, "win should soften its top end");
+  });
+
+  it("every sound fades in gently and fades out slowly", () => {
+    for (const kind of SOUND_KINDS) {
+      const ctx = fakeAudioContext();
+      play(kind, ctx, fakeStorage());
+      const env = loudestEnvelope(ctx);
+      assert.ok(
+        env.attack >= 0.025,
+        `${kind} should fade in, not start strong (attack ${env.attack})`,
+      );
+      assert.ok(
+        env.release >= 0.18,
+        `${kind} should fade out, not stop abruptly (release ${env.release})`,
+      );
+      assert.ok(
+        env.finalValue <= 0.001,
+        `${kind} should end near silence (final ${env.finalValue})`,
+      );
+    }
+  });
+
+  it("opening a game plays a long, slow creaking-door entrance", () => {
+    const ctx = fakeAudioContext();
+    play("enter", ctx, fakeStorage());
+    const env = loudestEnvelope(ctx);
+    assert.ok(env.end >= 2.5, `enter should be much longer (got ${env.end}s)`);
+    assert.ok(
+      env.attack >= 0.4,
+      `enter should swell in like a slow door (attack ${env.attack})`,
+    );
+    assert.ok(
+      env.release >= 0.8,
+      `enter should fade away slowly (release ${env.release})`,
+    );
+    const creaks = ctx.filters.filter(
+      (f) => f.type === "bandpass" && f.frequency.value >= 120 && f.frequency.value <= 1400,
+    );
+    assert.ok(creaks.length >= 2, `enter should layer door creaks (got ${creaks.length})`);
+  });
+
+  it("opening a game from a home tile plays the entrance sound", () => {
+    const appSource = readFileSync(
+      new URL("../src/app.js", import.meta.url),
+      "utf8",
+    );
+    const tileHandlers = [
+      ...appSource.matchAll(/tile\w+\.addEventListener\("click", \(\) => \{([^}]*)\}\);/g),
+    ];
+    assert.equal(tileHandlers.length, 3, "expected three game tiles");
+    for (const [, body] of tileHandlers) {
+      assert.match(
+        body,
+        /play\("enter"\)/,
+        `game tile should play the entrance sound, got: ${body.trim()}`,
+      );
+    }
   });
 
   it("win is a long groan, while menu and move stay short", () => {
