@@ -5,6 +5,7 @@ import {
   recordOutcome,
   bestScore,
   leadingPlayer,
+  hasPlayed,
 } from "../src/highscore.js";
 
 describe("BRUTEST local-session high scores", () => {
@@ -44,6 +45,23 @@ describe("BRUTEST local-session high scores", () => {
     assert.equal(leadingPlayer(high, "ttt"), "X");
     high = recordOutcome(high, "ttt", "O");
     assert.equal(leadingPlayer(high, "ttt"), null);
+  });
+
+  it("hasPlayed is false for an unplayed game", () => {
+    assert.equal(hasPlayed(createHighScores(), "ttt"), false);
+  });
+
+  it("hasPlayed is true for a draw-only game (zero wins, but rounds were played)", () => {
+    let high = createHighScores();
+    high = recordOutcome(high, "ttt", "draw");
+    high = recordOutcome(high, "ttt", "draw");
+    assert.equal(hasPlayed(high, "ttt"), true);
+  });
+
+  it("hasPlayed is true after a win", () => {
+    let high = createHighScores();
+    high = recordOutcome(high, "cf4", "X");
+    assert.equal(hasPlayed(high, "cf4"), true);
   });
 
   it("is local-session only: a fresh store starts at zero (no persistence)", () => {

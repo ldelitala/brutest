@@ -13,8 +13,8 @@ npm run serve   # serves the app on http://localhost:4173
 
 - **Home hub:** BRUTEST marquee + zombie logo, 3 game tiles (Tic-Tac-Toe, Connect Four, Othello) plus a "more coming" slot, a local-session high-score table, and History + mute buttons.
 - **Hub + pages shell:** Home is the default hub; each game is its own page reached from a Home tile; History is its own page with Back to Home. Adding a future game = one tile + one page, no shell rework.
-- **Zombie sound engine:** synthesized Web Audio for move/win/draw/menu; mute persists across reloads (localStorage `brutest-muted`).
-- **Local-session high scores:** best score + leading player per game, in-memory only (no persistence — identity is a later idea).
+- **Zombie sound engine:** synthesized Web Audio for move/win/draw/menu; menu sounds fire on every tile, page and control button (New Round, Reset, Bot, Clear History); mute persists across reloads (localStorage `brutest-muted`).
+- **Local-session high scores:** best score + leading player per game, in-memory only (no persistence — identity is a later idea). Draw-only sessions still count as played and show the draw count instead of "no scores yet".
 - **Tic-Tac-Toe:** two-player local 3×3 board (`X` / `O`), win line highlighting, draw detection, New Round, and Reset Scores.
 - **Connect Four:** two-player local drop-disc board with win streaks and an optional "Play vs Bot" easy AI.
 - **Othello (Reversi):** two-player local 8×8 board starting with four center discs. Legal moves flank opponent discs in all 8 directions; captured discs flip. A player with no legal move is skipped automatically. The round ends when neither side can move; most discs wins, equal counts are a draw. Includes New Round and Reset Scores.

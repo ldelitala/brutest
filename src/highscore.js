@@ -32,3 +32,10 @@ export function leadingPlayer(high, game) {
   if (g.X === g.O) return null;
   return g.X > g.O ? "X" : "O";
 }
+
+// True when a game has any recorded round (wins or draws) — a draw-only
+// session still counts as played, so the table never reads "no scores yet".
+export function hasPlayed(high, game) {
+  const g = high[game];
+  return g.X + g.O + g.draws > 0;
+}
