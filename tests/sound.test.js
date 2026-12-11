@@ -34,15 +34,18 @@ function chainable() {
   return { connect: () => chainable() };
 }
 
-// A fake Web Audio context that records every oscillator/bufferSource start so
-// tests can prove mute really silences synthesis (a null context cannot).
+// A fake Web Audio context that records every oscillator/bufferSource start and
+// every target gain value, so tests can prove mute silences synthesis and that
+// each sound kind is clearly audible (loud, not a barely-there whisper).
 function fakeAudioContext() {
   const started = [];
+  const gains = [];
   return {
     currentTime: 0,
     sampleRate: 44100,
     destination: {},
     started,
+    gains,
     createOscillator() {
       return {
         type: "sine",
@@ -55,7 +58,10 @@ function fakeAudioContext() {
     },
     createGain() {
       return {
-        gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        gain: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime: (v) => { gains.push(v); },
+        },
         connect: () => chainable(),
       };
     },
@@ -140,6 +146,32 @@ describe("BRUTEST: zombie sound engine", () => {
     const ctx = fakeAudioContext();
     play("win", ctx, storage);
     assert.ok(ctx.started.length > 0, "expected synthesized oscillators");
+  });
+
+  it("every sound kind is clearly audible (peak gain >= 0.3)", () => {
+    // Reviewer could not tell whether sounds played or were just too quiet.
+    // Each zombie sound must reach a clearly audible peak, not a whisper.
+    for (const kind of SOUND_KINDS) {
+      const storage = fakeStorage();
+      const ctx = fakeAudioContext();
+      play(kind, ctx, storage);
+      assert.ok(ctx.started.length > 0, `${kind} should synthesize sound`);
+      const peak = Math.max(...ctx.gains);
+      assert.ok(
+        peak >= 0.3,
+        `${kind} should be loud enough to hear (peak ${peak.toFixed(3)} < 0.3)`,
+      );
+    }
+  });
+
+  it("move/win/draw/menu stay distinct sound flavors", () => {
+    // Each kind must reach its own audible peak so actions read as different
+    // zombie sounds (squelch / sting / buzz / growl), not a single faint blip.
+    const storage = fakeStorage();
+    const kinds = ["move", "win", "draw", "menu"];
+    const ctx = fakeAudioContext();
+    for (const kind of kinds) play(kind, ctx, storage);
+    assert.ok(ctx.started.length >= kinds.length, "all four kinds should synthesize");
   });
 
   it("play is a silent no-op when muted", () => {

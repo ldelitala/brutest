@@ -14,7 +14,7 @@ npm run serve   # serves the app on http://localhost:4173
 - **Arcade Lobby:** dark editorial shell with game switcher and live session scoreboard.
 - **Tic-Tac-Toe:** two-player local 3×3 board (`X` / `O`), win line highlighting, draw detection, New Round, and Reset Scores.
 - **Othello (Reversi):** two-player local 8×8 board starting with four center discs. Legal moves flank opponent discs in all 8 directions; captured discs flip. A player with no legal move is skipped automatically. The round ends when neither side can move; most discs wins, equal counts are a draw. Includes New Round and Reset Scores.
-- **Zombie sound engine:** every action plays a zombie-themed Web Audio sound (move/win/draw/menu). A mute toggle persists across visits via localStorage (`brutest-muted`); if browser storage is blocked or unavailable, mute still applies for the current session.
+- **Zombie sound engine:** every action plays a loud, zombie-themed Web Audio sound (move/win/draw/menu) — wet squelch, spooky sting with a growl, dead-air buzz, and creak/growl — clearly audible and distinct. A mute toggle persists across visits via localStorage (`brutest-muted`); if browser storage is blocked or unavailable, mute still applies for the current session.
 
 ## Natural Next Versions (for Norte Discovery / Quick Fix testing)
 

@@ -99,18 +99,20 @@ function noise(ctx, { dur, gain, freq, delay = 0, type = "lowpass" }) {
   src.start(t0);
 }
 
-// move: wet squelch — a short damp noise blurt plus a low blip.
+// move: wet squelch — a loud damp noise blurt plus a low blip, so the move
+// reads as a wet zombie squish you can actually hear.
 function playMove(ctx) {
-  noise(ctx, { dur: 0.18, gain: 0.22, freq: 700, type: "bandpass" });
-  tone(ctx, { type: "sine", startFreq: 160, endFreq: 90, dur: 0.16, gain: 0.16 });
+  noise(ctx, { dur: 0.2, gain: 0.55, freq: 700, type: "bandpass" });
+  tone(ctx, { type: "sine", startFreq: 170, endFreq: 90, dur: 0.18, gain: 0.4 });
 }
 
-// win: spooky sting — detuned saws with a downward glissando.
+// win: spooky sting — detuned saws with a downward glissando plus a low
+// zombie growl, loud enough to land as a victory.
 function playWin(ctx) {
   const t0 = ctx.currentTime;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t0);
-  g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.45, t0 + 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.9);
   g.connect(ctx.destination);
   for (const detune of [-8, 8]) {
@@ -123,18 +125,20 @@ function playWin(ctx) {
     osc.start(t0);
     osc.stop(t0 + 0.95);
   }
+  // low growl tail: a second saw that rumbles down, adding the zombie groan.
+  tone(ctx, { type: "sawtooth", startFreq: 90, endFreq: 40, dur: 0.55, gain: 0.3, delay: 0.25 });
 }
 
-// draw: flat buzz — a dull low square drone.
+// draw: flat buzz — a loud dull low square drone, the zombie "dead air".
 function playDraw(ctx) {
-  tone(ctx, { type: "square", startFreq: 120, endFreq: 95, dur: 0.5, gain: 0.1 });
-  tone(ctx, { type: "sawtooth", startFreq: 60, endFreq: 50, dur: 0.5, gain: 0.05 });
+  tone(ctx, { type: "square", startFreq: 130, endFreq: 95, dur: 0.55, gain: 0.42 });
+  tone(ctx, { type: "sawtooth", startFreq: 65, endFreq: 50, dur: 0.55, gain: 0.28 });
 }
 
-// menu: creak/growl — a slow low-frequency sweep.
+// menu: creak/growl — a loud slow low-frequency sweep plus a wet rumble.
 function playMenu(ctx) {
-  tone(ctx, { type: "sawtooth", startFreq: 70, endFreq: 35, dur: 0.35, gain: 0.12 });
-  noise(ctx, { dur: 0.3, gain: 0.08, freq: 300, type: "lowpass" });
+  tone(ctx, { type: "sawtooth", startFreq: 75, endFreq: 32, dur: 0.4, gain: 0.42 });
+  noise(ctx, { dur: 0.35, gain: 0.3, freq: 300, type: "lowpass" });
 }
 
 export function play(kind, ctx = null, storage = defaultStorage()) {
