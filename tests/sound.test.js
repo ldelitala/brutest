@@ -41,6 +41,8 @@ function fakeAudioContext() {
   const started = [];
   const gainRamps = [];
   const freqRamps = [];
+  let oscStarted = 0;
+  let oscStopped = 0;
   return {
     currentTime: 0,
     sampleRate: 44100,
@@ -48,6 +50,8 @@ function fakeAudioContext() {
     started,
     gainRamps,
     freqRamps,
+    oscStarted,
+    oscStopped,
     createOscillator() {
       const state = { type: "sine", startFreq: 0 };
       return {
@@ -60,8 +64,8 @@ function fakeAudioContext() {
         },
         detune: { value: 0 },
         connect: () => chainable(),
-        start: (t) => { started.push("osc"); },
-        stop: () => {},
+        start: (t) => { started.push("osc"); oscStarted++; },
+        stop: () => { oscStopped++; },
       };
     },
     createGain() {
@@ -193,6 +197,48 @@ describe("BRUTEST: zombie sound engine", () => {
     assert.ok(longest >= 1.2, `menu should be a long creak/growl (envelope >= 1.2s, got ${longest.toFixed(2)})`);
     const peak = Math.max(...ctx.gainRamps.map((r) => r.value));
     assert.ok(peak >= 0.4, `menu should be loud (peak ${peak.toFixed(3)} < 0.4)`);
+  });
+
+  it("win/menu hold gain audible for most of the duration (not decay instantly)", () => {
+    // QA: exponential decay started immediately, so win/menu faded to ~silence
+    // within ~0.6s. The envelope must HOLD loud for most of the sound, then
+    // release at the end. A late setValueAtTime at a loud level proves it.
+    for (const kind of ["win", "menu"]) {
+      const storage = fakeStorage();
+      const ctx = fakeAudioContext();
+      play(kind, ctx, storage);
+      const holds = ctx.gainRamps.filter(
+        (r) => r.value >= 0.3 && r.time >= 1.0,
+      );
+      assert.ok(
+        holds.length >= 1,
+        `${kind} should hold loud (>=0.3) past 1.0s; got none`,  
+      );
+      // a release ramp must follow the hold so the tail fades out at the end
+      const holdTime = Math.max(...holds.map((h) => h.time));
+      const releases = ctx.gainRamps.filter(
+        (r) => r.time > holdTime && r.value <= 0.001,
+      );
+      assert.ok(
+        releases.length >= 1,
+        `${kind} should release (fade to ~0) after the hold`,  
+      );
+    }
+  });
+
+  it("every oscillator is stopped (no orphan LFO oscillators)", () => {
+    // QA: the vibrato/growl LFO oscillators were started but never stopped,
+    // so every win/menu left another oscillator running forever.
+    for (const kind of ["win", "menu"]) {
+      const storage = fakeStorage();
+      const ctx = fakeAudioContext();
+      play(kind, ctx, storage);
+      assert.equal(
+        ctx.oscStarted,
+        ctx.oscStopped,
+        `${kind} should stop every oscillator it starts (${ctx.oscStarted} started, ${ctx.oscStopped} stopped)`,
+      );
+    }
   });
 
   it("move/win/draw/menu stay distinct sound flavors", () => {

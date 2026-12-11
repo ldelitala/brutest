@@ -100,15 +100,18 @@ function noise(ctx, { dur, gain, freq, delay = 0, type = "lowpass" }) {
 }
 
 // LFO helper: a low-rate sine that wobbles a target (e.g. an oscillator
-// frequency) so sustained voices get a creaky/groany zombie wobble.
-function lfo(ctx, { freq, depth, target, delay = 0 }) {
+// frequency) so sustained voices get a creaky/groany zombie wobble. Stops
+// itself when its voice ends so it never leaves an orphan oscillator running.
+function lfo(ctx, { freq, depth, target, dur = 0, delay = 0 }) {
   const osc = ctx.createOscillator();
   osc.type = "sine";
   osc.frequency.value = freq;
   const g = ctx.createGain();
   g.gain.value = depth;
   osc.connect(g).connect(target);
-  osc.start(ctx.currentTime + delay);
+  const t0 = ctx.currentTime + delay;
+  osc.start(t0);
+  if (dur > 0) osc.stop(t0 + dur);
 }
 
 // move: wet squelch — a loud damp noise blurt plus a low blip, so the move
@@ -120,12 +123,15 @@ function playMove(ctx) {
 
 // win: long, low zombie groan — a slow descending saw with a vibrato wobble,
 // reads as an undead "aaaaaah", loud and long. Not a thin spooky sting.
+// Envelope HOLDS loud for most of the duration, then releases at the end, so
+// it reads as a long groan instead of fading out in the first half-second.
 function playWin(ctx) {
   const t0 = ctx.currentTime;
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.0001, t0);
   master.gain.exponentialRampToValueAtTime(0.55, t0 + 0.03);
-  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+  master.gain.setValueAtTime(0.55, t0 + 1.4); // hold loud ~1.4s
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.55); // release tail
   master.connect(ctx.destination);
 
   const groan = ctx.createOscillator();
@@ -146,7 +152,7 @@ function playWin(ctx) {
   thick.stop(t0 + 1.55);
 
   // vibrato LFO gives the groan its zombie "aaaah" waver.
-  lfo(ctx, { freq: 6, depth: 5, target: groan.frequency });
+  lfo(ctx, { freq: 6, depth: 5, target: groan.frequency, dur: 1.55 });
 
   // low sub rumble anchors the groan.
   tone(ctx, { type: "sine", startFreq: 40, endFreq: 28, dur: 1.3, gain: 0.35, delay: 0.05 });
@@ -160,12 +166,14 @@ function playDraw(ctx) {
 
 // menu: really long, really evident low creak/growl — a slow descending saw
 // sweep with a detuned creak voice and a growl wobble, plus a wet rumble.
+// Envelope HOLDS loud for most of the duration, then releases at the end.
 function playMenu(ctx) {
   const t0 = ctx.currentTime;
   const master = ctx.createGain();
   master.gain.setValueAtTime(0.0001, t0);
   master.gain.exponentialRampToValueAtTime(0.55, t0 + 0.03);
-  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.6);
+  master.gain.setValueAtTime(0.55, t0 + 1.5); // hold loud ~1.5s
+  master.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.65); // release tail
   master.connect(ctx.destination);
 
   const main = ctx.createOscillator();
@@ -186,7 +194,7 @@ function playMenu(ctx) {
   creak.stop(t0 + 1.65);
 
   // growl wobble LFO modulates the main sweep.
-  lfo(ctx, { freq: 7, depth: 6, target: main.frequency });
+  lfo(ctx, { freq: 7, depth: 6, target: main.frequency, dur: 1.65 });
 
   noise(ctx, { dur: 1.3, gain: 0.3, freq: 240, type: "lowpass", delay: 0.05 });
 }
