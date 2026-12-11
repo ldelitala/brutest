@@ -18,17 +18,17 @@ function contrast(a, b) {
 }
 
 const palette = {
-  bg: "#07070d",
-  surface: "#14101a",
-  surface2: "#1c1520",
-  text: "#f2eff6",
-  muted: "#a99ab0",
-  x: "#5dff6b",
-  o: "#ff1f3d",
-  win: "#ff3d5e",
+  bg: "#07120c",
+  surface: "#0d1f16",
+  surface2: "#123026",
+  text: "#f0fff4",
+  muted: "#a8cfb6",
+  x: "#52ff9b",
+  o: "#ff5c5c",
+  win: "#00e67a",
 };
 
-describe("BRUTEST blood palette contrast", () => {
+describe("BRUTEST horror palette contrast", () => {
   it("body text vs background >= 7:1 (AAA)", () => {
     assert.ok(contrast(palette.text, palette.bg) >= 7);
   });
@@ -37,7 +37,7 @@ describe("BRUTEST blood palette contrast", () => {
     assert.ok(contrast(palette.muted, palette.surface) >= 4.5);
   });
 
-  it("X toxic green vs board surface-2 >= 4.5:1", () => {
+  it("X green vs board surface-2 >= 4.5:1", () => {
     assert.ok(contrast(palette.x, palette.surface2) >= 4.5);
   });
 
@@ -45,12 +45,12 @@ describe("BRUTEST blood palette contrast", () => {
     assert.ok(contrast(palette.o, palette.surface2) >= 4.5);
   });
 
-  it("win bright blood vs board surface-2 >= 4.5:1", () => {
+  it("win green vs board surface-2 >= 4.5:1", () => {
     assert.ok(contrast(palette.win, palette.surface2) >= 4.5);
   });
 
-  it("primary button dark text vs win bg >= 4.5:1", () => {
-    assert.ok(contrast("#16060a", palette.win) >= 4.5);
+  it("primary button dark text vs green X bg >= 4.5:1", () => {
+    assert.ok(contrast("#0b1220", palette.x) >= 4.5);
   });
 
   it("reports computed ratios", () => {
