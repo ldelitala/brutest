@@ -132,11 +132,21 @@ body {
   filter: drop-shadow(0 0 10px rgba(255, 31, 61, 0.55)) drop-shadow(0 0 22px rgba(255, 31, 61, 0.3));
 }
 
-.logo-mark {
+.logo-mark-slot {
   /* Reserve the full pixel-art extent (64px wide x 80px tall) so the
      box-shadow drawing never overlaps the tagline or gets clipped. */
   width: 64px;
   height: 80px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+
+.logo-mark {
+  /* Pixel unit: each box-shadow entry draws one 8x8 pixel. The element
+     must stay tiny so the art resolves to clean pixels, not rectangles. */
+  width: 8px;
+  height: 8px;
   background: transparent;
   image-rendering: pixelated;
   box-shadow:
