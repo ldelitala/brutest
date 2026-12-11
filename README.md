@@ -6,10 +6,6 @@ logo, three playable games, zombie-themed sound effects, a local high-score
 table, and match history. Everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account).
 
-## Play it
-
-Live site: **<https://brutest.delit.cc>** — works on any device, no install.
-
 ## Games
 
 - **Tic-Tac-Toe** — two-player local 3×3 board.
@@ -27,14 +23,15 @@ npm run serve    # serve the app on http://localhost:4173
 ```
 
 Open http://localhost:4173 in a browser. The cabinet is fully static; `public/`
-holds the site, `src/` holds the game logic.
+holds the page shell, `src/` holds the game logic and the app entry point
+(`/src/app.js`). The site needs both trees — `public/` alone cannot build the
+running page.
 
-## How it's hosted
+## Hosting
 
-The live site is built from this repo's `public/` tree and deployed statically
-(Cloudflare Pages). Pushing to `main` triggers an automatic rebuild, so the live
-site stays in sync with the source.
+The site is designed for static hosting with no server logic. A public
+deployment and auto-deploy on push to `main` are planned but not yet live.
 
 ## Version
 
-v0.4.0 — see the git history for what shipped in each release.
+v0.4.0
