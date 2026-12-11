@@ -298,7 +298,6 @@ function startTttRound() {
 newRoundBtn.addEventListener("click", startTttRound);
 
 resetScoresBtn.addEventListener("click", () => {
-  play("menu");
   scores = createScoreboard();
   streaks = createStreak();
   startTttRound();
@@ -606,7 +605,6 @@ function startCf4Round() {
 cf4NewRoundBtn.addEventListener("click", startCf4Round);
 
 cf4ResetScoresBtn.addEventListener("click", () => {
-  play("menu");
   cf4Scores = createCf4Scoreboard();
   cf4Streaks = createStreak();
   startCf4Round();
