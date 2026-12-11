@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "serve": "node server.js"
+    "serve": "node server.js",
+    "build": "node build.mjs"
   }
 }
