@@ -9,6 +9,7 @@ import {
 } from "./connect-four.js";
 import { createStreak, recordResult } from "./streak.js";
 import { botMove } from "./bot.js";
+import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
@@ -382,6 +383,10 @@ const muteToggleEl = document.getElementById("mute-toggle");
 const streakXEl = document.getElementById("streak-x");
 const streakOEl = document.getElementById("streak-o");
 const botToggleEl = document.getElementById("bot-toggle");
+const tttDifficultyEl = document.getElementById("ttt-difficulty");
+const tttDiffBtns = document.querySelectorAll("#ttt-difficulty .diff-btn");
+const TIER_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" };
+let tttTier = getDifficulty("ttt");
 
 let game = createGame("X");
 let scores = createScoreboard();
@@ -434,6 +439,8 @@ function render() {
   const winnerCard =
     game.winner === "X" ? scoreXEl : game.winner === "O" ? scoreOEl : game.draw ? scoreDrawsEl : null;
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+
+  tttDifficultyEl.hidden = !botMode;
 }
 
 let coinTimer = null;
@@ -490,8 +497,12 @@ function tttBotTurn() {
   if (!botMode || game.winner || game.draw || game.turn !== "O" || botThinking) return;
   botThinking = true;
   render();
+  const tier = tttTier;
+  // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
+  const delay =
+    tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
   setTimeout(() => {
-    const botIdx = botMove(game);
+    const botIdx = botMove(game, tier);
     botThinking = false;
     if (botIdx !== null) {
       game = playMove(game, botIdx);
@@ -500,7 +511,7 @@ function tttBotTurn() {
       saveTtt();
     }
     render();
-  }, 900 + Math.floor(Math.random() * 1600));
+  }, delay);
 }
 
 function handleCellClick(index) {
@@ -534,7 +545,7 @@ function recordTttMatch() {
     game: "tic-tac-toe",
     result,
     moves: [...tttMoves],
-    mode: botMode ? "Easy" : "Human vs Human",
+    mode: botMode ? TIER_LABEL[tttTier] : "Human vs Human",
     sides: resolveSides(botMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -586,6 +597,23 @@ botToggleEl.addEventListener("click", () => {
   render();
 });
 
+function selectTttTier(tier) {
+  tttTier = tier;
+  setDifficulty("ttt", tier);
+  for (const btn of tttDiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of tttDiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectTttTier(btn.dataset.tier);
+  });
+}
+
+selectTttTier(tttTier);
+
 // ---- Save & Resume: Tic-Tac-Toe (DR-11 S-1/S-2) ----
 // Writes a snapshot after every move and on nav-away; a finished or fresh
 // round never leaves a slot behind.
@@ -629,7 +657,6 @@ function restoreTtt(snapshot) {
   render();
   return true;
 }
-
 // ---------- Othello ----------
 
 const othBoardEl = document.getElementById("oth-board");

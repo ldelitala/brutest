@@ -1,11 +1,28 @@
 // Shared contract: per-game difficulty store (DR-6 S-1 owner; S-2, DR-7, DR-8 consumers).
-// Inert declaration — JSDoc types only, no runtime code. Implemented in src/difficulty.js by S-1.
-// Valid plain JS so the repo build stays green on the contracts/DR-6 branch.
+// Pure, Node-testable module. Persists in localStorage under "brutest-diff-<gameKey>".
 
 /** @typedef {"easy"|"medium"|"hard"} BotTier */
 
-// Required exports (implemented by S-1 in src/difficulty.js):
-//   getDifficulty(gameKey: string): BotTier  — read remembered tier, default "easy".
-//   setDifficulty(gameKey: string, tier: BotTier): void — persist tier.
-// localStorage key: "brutest-diff-" + gameKey.
-// Game keys shared across releases: "ttt", "cf4", "oth".
+const KEY_PREFIX = "brutest-diff-";
+const TIERS = new Set(["easy", "medium", "hard"]);
+
+/** Read the remembered tier for a game, defaulting to "easy". */
+export function getDifficulty(gameKey) {
+  try {
+    const raw = localStorage.getItem(KEY_PREFIX + gameKey);
+    if (raw !== null && TIERS.has(raw)) return raw;
+  } catch {
+    // storage unavailable: fall back to the default
+  }
+  return "easy";
+}
+
+/** Persist a tier for a game. Invalid tiers are ignored. */
+export function setDifficulty(gameKey, tier) {
+  if (!TIERS.has(tier)) return;
+  try {
+    localStorage.setItem(KEY_PREFIX + gameKey, tier);
+  } catch {
+    // storage unavailable: the chosen tier still applies for the session
+  }
+}
