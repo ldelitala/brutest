@@ -9,7 +9,7 @@ import {
 } from "./connect-four.js";
 import { createStreak, recordResult } from "./streak.js";
 import { botMove } from "./bot.js";
-import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory } from "./history.js";
+import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
@@ -21,6 +21,7 @@ import {
   legalMoves,
   placeDisc,
   recordOutcome as recordOthelloOutcome,
+  flipsFor,
 } from "./othello.js";
 
 // ---------- Tic-Tac-Toe ----------
@@ -200,6 +201,7 @@ identitySaveBtn.addEventListener("click", () => {
     createdAt: identity.createdAt || new Date().toISOString(),
   });
   renderIdentity();
+  renderScoreLabels();
 });
 
 identitySkipBtn.addEventListener("click", () => {
@@ -209,6 +211,31 @@ identitySkipBtn.addEventListener("click", () => {
 });
 
 renderIdentity();
+renderScoreLabels();
+
+// ---- Name attribution (DR-9 S-3) ----
+// Status banners and score-card labels name the human side (X) from the
+// identity; the O side keeps its generic "Player O" label. History rows use
+// the attributed winnerName instead ("<name> won" vs "Rival won").
+function sideName(side) {
+  return side === "X" ? displayName(identity) : "Player O";
+}
+
+function renderScoreLabels() {
+  for (const root of [gameTtt, gameCf4, gameOth]) {
+    if (!root) continue;
+    const xScore = root.querySelector(".score-val.accent-x");
+    if (xScore) {
+      const label = xScore.closest(".score-card")?.querySelector(".score-label");
+      if (label) label.textContent = displayName(identity);
+    }
+    const oScore = root.querySelector(".score-val.accent-o");
+    if (oScore) {
+      const label = oScore.closest(".score-card")?.querySelector(".score-label");
+      if (label) label.textContent = "Player O";
+    }
+  }
+}
 
 // ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
@@ -251,13 +278,13 @@ function render() {
   });
 
   if (game.winner) {
-    statusEl.textContent = `Player ${game.winner} wins the round!`;
+    statusEl.textContent = `${sideName(game.winner)} wins the round!`;
     statusEl.dataset.tone = "win";
   } else if (game.draw) {
     statusEl.textContent = "Draw round — evenly matched.";
     statusEl.dataset.tone = "draw";
   } else {
-    statusEl.textContent = `Player ${game.turn}'s turn`;
+    statusEl.textContent = `${sideName(game.turn)}'s turn`;
     statusEl.dataset.tone = "active";
   }
 
@@ -362,14 +389,16 @@ function recordTttMatch() {
   const result = game.winner ?? (game.draw ? "draw" : null);
   if (!result) return;
   matchSeq += 1;
-  addMatch({
+  addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
     timestamp: new Date().toISOString(),
     game: "tic-tac-toe",
     result,
     moves: [...tttMoves],
     mode: botMode ? "Easy" : "Human vs Human",
-  });
+    sides: resolveSides(botMode, displayName(identity)),
+    avatar: identityAvatar,
+  }));
 }
 
 function startTttRound() {
@@ -436,6 +465,7 @@ let othStreaks = createStreak();
 let othStartingPlayer = "X";
 let othPrevBoard = null; // board before the last move, used to animate flips
 let othNote = ""; // e.g. "O has no legal move — X plays again."
+let othMoves = [];
 
 function othRender() {
   const over = othGame.winner !== null || othGame.draw;
@@ -468,13 +498,13 @@ function othRender() {
   othCountEl.textContent = `X ${x} · O ${o}`;
 
   if (othGame.winner) {
-    othStatusEl.textContent = `Player ${othGame.winner} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
+    othStatusEl.textContent = `${sideName(othGame.winner)} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
     othStatusEl.dataset.tone = "win";
   } else if (othGame.draw) {
     othStatusEl.textContent = `Draw round — ${x} discs each.`;
     othStatusEl.dataset.tone = "draw";
   } else {
-    othStatusEl.textContent = othNote || `Player ${othGame.turn}'s turn`;
+    othStatusEl.textContent = othNote || `${sideName(othGame.turn)}'s turn`;
     othStatusEl.dataset.tone = "active";
   }
 
@@ -511,11 +541,13 @@ function handleOthClick(row, col) {
   othPrevBoard = othGame.board;
   othGame = next;
   othNote = "";
+  othMoves.push(row * 8 + col);
 
   if (othGame.winner || othGame.draw) {
     othScores = recordOthelloOutcome(othScores, othGame);
     othStreaks = recordResult(othStreaks, othGame);
     recordHighScore("oth", othGame.winner ?? "draw", false);
+    recordOthMatch();
     if (othGame.winner) play("win");
     else play("draw");
   } else {
@@ -523,9 +555,25 @@ function handleOthClick(row, col) {
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
-    othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+    othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
   }
   othRender();
+}
+
+function recordOthMatch() {
+  const result = othGame.winner ?? (othGame.draw ? "draw" : null);
+  if (!result) return;
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "othello",
+    result,
+    moves: [...othMoves],
+    mode: "Human vs Human",
+    sides: resolveSides(false, displayName(identity)),
+    avatar: identityAvatar,
+  }));
 }
 
 othNewRoundBtn.addEventListener("click", () => {
@@ -534,6 +582,7 @@ othNewRoundBtn.addEventListener("click", () => {
   othGame = createOthelloGame(othStartingPlayer);
   othPrevBoard = null;
   othNote = "";
+  othMoves = [];
   othRender();
 });
 
@@ -545,6 +594,7 @@ othResetScoresBtn.addEventListener("click", () => {
   othGame = createOthelloGame("X");
   othPrevBoard = null;
   othNote = "";
+  othMoves = [];
   othRender();
 });
 
@@ -596,13 +646,13 @@ function renderCf4() {
   }
 
   if (cf4Game.winner) {
-    cf4StatusEl.textContent = `Player ${cf4Game.winner} connects four!`;
+    cf4StatusEl.textContent = `${sideName(cf4Game.winner)} connects four!`;
     cf4StatusEl.dataset.tone = "win";
   } else if (cf4Game.draw) {
     cf4StatusEl.textContent = "Draw — board full, no winner.";
     cf4StatusEl.dataset.tone = "draw";
   } else {
-    cf4StatusEl.textContent = `Player ${cf4Game.turn}'s turn`;
+    cf4StatusEl.textContent = `${sideName(cf4Game.turn)}'s turn`;
     cf4StatusEl.dataset.tone = "active";
   }
 
@@ -669,14 +719,16 @@ function recordCf4Match() {
   const result = cf4Game.winner ?? (cf4Game.draw ? "draw" : null);
   if (!result) return;
   matchSeq += 1;
-  addMatch({
+  addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
     timestamp: new Date().toISOString(),
     game: "connect-four",
     result,
     moves: [...cf4Moves],
     mode: cf4BotMode ? "Easy" : "Human vs Human",
-  });
+    sides: resolveSides(cf4BotMode, displayName(identity)),
+    avatar: identityAvatar,
+  }));
 }
 
 function startCf4Round() {
@@ -762,8 +814,16 @@ function renderHistory() {
   }
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
-    const gameLabel = match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : "Connect Four";
-    const resultLabel = match.result === "X" ? "X win" : match.result === "O" ? "O win" : "draw";
+    const gameLabel =
+      match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : match.game === "connect-four" ? "Connect Four" : "Othello";
+    // Attributed records show the winner's name ("Deli won"/"Rival won"); old
+    // records without winnerName fall back to the bare "X win"/"O win".
+    const resultLabel =
+      match.result === "X"
+        ? (match.winnerName ? `${match.winnerName} won` : "X win")
+        : match.result === "O"
+          ? (match.winnerName ? `${match.winnerName} won` : "O win")
+          : "draw";
     const time = new Date(match.timestamp).toLocaleString();
     const row = document.createElement("button");
     row.type = "button";
@@ -798,8 +858,20 @@ function replayMatch(id) {
     replayTimer = null;
   }
   const isTtt = match.game === "tic-tac-toe";
-  show(isTtt ? "ttt" : "cf4");
-  let g = isTtt ? createGame("X") : createCf4Game("X");
+  const isCf4 = match.game === "connect-four";
+  const isOth = match.game === "othello";
+  show(isTtt ? "ttt" : isCf4 ? "cf4" : "oth");
+  let g;
+  if (isOth) {
+    // Othello moves are only legal for the actual starting side, so infer the
+    // coin-flip start from the first recorded move (moves-only replay).
+    const first = match.moves[0];
+    const start =
+      flipsFor(createOthelloGame("X").board, Math.floor(first / 8), first % 8, "X").length > 0 ? "X" : "O";
+    g = createOthelloGame(start);
+  } else {
+    g = isTtt ? createGame("X") : createCf4Game("X");
+  }
   let i = 0;
   replayTimer = setInterval(() => {
     if (i >= match.moves.length) {
@@ -808,14 +880,18 @@ function replayMatch(id) {
       return;
     }
     const mv = match.moves[i];
-    g = isTtt ? playMove(g, mv) : dropDisc(g, mv);
+    if (isOth) othPrevBoard = g.board;
+    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : placeDisc(g, Math.floor(mv / 8), mv % 8);
     i++;
     if (isTtt) {
       game = g;
       render();
-    } else {
+    } else if (isCf4) {
       cf4Game = g;
       renderCf4();
+    } else {
+      othGame = g;
+      othRender();
     }
   }, 320);
 }
