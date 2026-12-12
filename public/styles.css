@@ -264,6 +264,55 @@ h2 {
   text-shadow: 0 0 8px var(--glow-r);
 }
 
+/* ---------- Daily challenge card ---------- */
+.daily-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  margin: 0 0 8px;
+}
+.daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.daily-line {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.daily-game {
+  color: var(--x);
+}
+.daily-mode {
+  color: var(--o);
+}
+.daily-state {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.daily-state[data-state="open"] {
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.daily-state[data-state="done"] {
+  color: var(--x);
+  border: 1px solid rgba(93, 255, 107, 0.4);
+  text-shadow: 0 0 8px var(--glow-g);
+}
+.daily-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* ---------- High-score table ---------- */
 .highscore {
   border: 1px solid var(--border);
