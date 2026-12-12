@@ -9,6 +9,7 @@ import {
 } from "./connect-four.js";
 import { createStreak, recordResult } from "./streak.js";
 import { botMove } from "./bot.js";
+import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory } from "./history.js";
 import { createNav, go, isActive } from "./nav.js";
@@ -150,10 +151,13 @@ let streaks = createStreak();
 let startingPlayer = "X";
 let botMode = false;
 let botThinking = false;
+let tttBotTimer = null;
 let tttMoves = [];
 let history = createHistory();
 let matchSeq = 0;
 let replayTimer = null;
+// Non-null while a bot-vs-bot demo runs: board and controls are disabled.
+let demoState = null; // { key, snapshot, signal }
 
 function render() {
   boardEl.innerHTML = "";
@@ -165,7 +169,7 @@ function render() {
     if (cell === "X") button.classList.add("cell-x");
     if (cell === "O") button.classList.add("cell-o");
     if (game.winningLine && game.winningLine.includes(idx)) button.classList.add("cell-win");
-    button.disabled = cell !== null || game.winner !== null || game.draw || botThinking;
+    button.disabled = cell !== null || game.winner !== null || game.draw || botThinking || demoState !== null;
     button.textContent = cell ?? "";
     button.addEventListener("click", () => handleCellClick(idx));
     boardEl.appendChild(button);
@@ -257,7 +261,8 @@ function tttBotTurn() {
   // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
   const delay =
     tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
-  setTimeout(() => {
+  tttBotTimer = setTimeout(() => {
+    tttBotTimer = null;
     const botIdx = botMove(game, tier);
     botThinking = false;
     if (botIdx !== null) {
@@ -270,6 +275,7 @@ function tttBotTurn() {
 }
 
 function handleCellClick(index) {
+  if (demoState) return; // board is disabled while a demo runs
   if (game.board[index] !== null || game.winner || game.draw) return;
   if (botMode && game.turn !== "X") return; // human is X; bot owns O
   game = playMove(game, index);
@@ -386,6 +392,7 @@ let othNote = ""; // e.g. "O has no legal move — X plays again."
 let othTier = getDifficulty("oth");
 let othBotMode = false;
 let othBotThinking = false;
+let othBotTimer = null;
 
 function othRender() {
   const over = othGame.winner !== null || othGame.draw;
@@ -408,7 +415,7 @@ function othRender() {
       button.classList.add("cell-flipped");
     }
     if (cell === null && hints.has(idx)) button.classList.add("cell-hint");
-    button.disabled = cell !== null || over || othBotThinking;
+    button.disabled = cell !== null || over || othBotThinking || demoState !== null;
     button.addEventListener("click", () => handleOthClick(row, col));
     othBoardEl.appendChild(button);
   });
@@ -476,6 +483,7 @@ function othPlay(row, col) {
 }
 
 function handleOthClick(row, col) {
+  if (demoState) return; // board is disabled while a demo runs
   if (othBotMode && othGame.turn !== "X") return; // human is X; bot owns O
   try {
     othPlay(row, col);
@@ -494,7 +502,8 @@ function othBotTurn() {
   // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
   const delay =
     tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
-  setTimeout(() => {
+  othBotTimer = setTimeout(() => {
+    othBotTimer = null;
     const botIdx = botMove(othGame, tier);
     othBotThinking = false;
     if (botIdx !== null) {
@@ -584,6 +593,7 @@ let cf4Scores = createCf4Scoreboard();
 let cf4Streaks = createStreak();
 let cf4StartingPlayer = "X";
 let cf4BotMode = false;
+let cf4BotTimer = null;
 let cf4Moves = [];
 
 function cellIndex(row, col) {
@@ -604,7 +614,7 @@ function renderCf4() {
       if (cell === "X") button.classList.add("cell-x");
       if (cell === "O") button.classList.add("cell-o");
       if (cf4Game.winningCells.includes(i)) button.classList.add("cell-win");
-      button.disabled = cf4Game.winner !== null || cf4Game.draw || botThinking;
+      button.disabled = cf4Game.winner !== null || cf4Game.draw || botThinking || demoState !== null;
       button.textContent = cell ?? "";
       button.addEventListener("click", () => handleCf4Drop(col));
       cf4BoardEl.appendChild(button);
@@ -665,7 +675,8 @@ function cf4BotTurn() {
   // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
   const delay =
     tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
-  setTimeout(() => {
+  cf4BotTimer = setTimeout(() => {
+    cf4BotTimer = null;
     const botCol = botMove(cf4Game, tier);
     botThinking = false;
     if (botCol !== null) {
@@ -678,6 +689,7 @@ function cf4BotTurn() {
 }
 
 function handleCf4Drop(col) {
+  if (demoState) return; // board is disabled while a demo runs
   if (cf4Game.winner || cf4Game.draw) return;
   if (cf4BotMode && cf4Game.turn !== "X") return; // human is X; bot owns O
   cf4Game = dropDisc(cf4Game, col);
@@ -751,6 +763,175 @@ for (const btn of cf4DiffBtns) {
 selectCf4Tier(cf4Tier);
 
 renderCf4();
+
+// ---- Demo mode (DR-8): watch two bots battle ----
+// Runs the shared runner on a detached instance, renders each step onto the
+// live board, then restores the player's snapshot. Read-only: never records.
+
+const DEMO_GAMES = {
+  ttt: {
+    snapshot: () => ({ game }),
+    step: (next) => {
+      game = next;
+      demoSound(next);
+      render();
+    },
+    restore: (snap) => {
+      game = snap.game;
+    },
+    render: () => render(),
+    resumeBot: () => tttBotTurn(),
+  },
+  cf4: {
+    snapshot: () => ({ game: cf4Game }),
+    step: (next) => {
+      cf4Game = next;
+      demoSound(next);
+      renderCf4();
+    },
+    restore: (snap) => {
+      cf4Game = snap.game;
+    },
+    render: () => renderCf4(),
+    resumeBot: () => cf4BotTurn(),
+  },
+  oth: {
+    snapshot: () => ({ game: othGame, prevBoard: othPrevBoard, note: othNote }),
+    step: (next, prev) => {
+      othPrevBoard = prev.board;
+      othGame = next;
+      demoSound(next);
+      if (!(next.winner || next.draw) && next.turn === prev.turn) {
+        const mover = next.turn;
+        const skipped = mover === "X" ? "O" : "X";
+        othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+      } else {
+        othNote = "";
+      }
+      othRender();
+    },
+    restore: (snap) => {
+      othGame = snap.game;
+      othPrevBoard = snap.prevBoard;
+      othNote = snap.note;
+    },
+    render: () => othRender(),
+    resumeBot: () => othBotTurn(),
+  },
+};
+
+// Move/win/draw feedback while a demo plays (read-only: no recording).
+function demoSound(game) {
+  if (game.winner) play("win");
+  else if (game.draw) play("draw");
+  else play("move");
+}
+
+function demoEls(key) {
+  return {
+    btn: document.getElementById(`${key}-demo-btn`),
+    xSel: document.getElementById(`${key}-demo-x`),
+    oSel: document.getElementById(`${key}-demo-o`),
+    status: document.getElementById(`${key}-demo-status`),
+    stop: document.getElementById(`${key}-demo-stop`),
+    section: document.getElementById(`game-${key}`),
+  };
+}
+
+function setDemoUi(key, running) {
+  const els = demoEls(key);
+  els.status.hidden = !running;
+  els.stop.hidden = !running;
+  els.btn.disabled = running;
+  els.xSel.disabled = running;
+  els.oSel.disabled = running;
+  for (const btn of els.section.querySelectorAll("button")) {
+    if (btn === els.stop || btn === els.btn) continue;
+    btn.disabled = running;
+  }
+  if (running) play("menu");
+}
+
+// Cancels a pending bot move for the demoed game so it cannot mutate the live
+// round mid-demo; the round resumes with a fresh bot turn after the demo.
+function clearPendingBotMove(key) {
+  if (key === "ttt" && tttBotTimer) {
+    clearTimeout(tttBotTimer);
+    tttBotTimer = null;
+    botThinking = false;
+  }
+  if (key === "cf4" && cf4BotTimer) {
+    clearTimeout(cf4BotTimer);
+    cf4BotTimer = null;
+    botThinking = false;
+  }
+  if (key === "oth" && othBotTimer) {
+    clearTimeout(othBotTimer);
+    othBotTimer = null;
+    othBotThinking = false;
+  }
+}
+
+async function startDemo(key) {
+  if (demoState) return; // one demo at a time
+  // A history replay mutates the live game var; cancel it so it cannot
+  // corrupt the demo's board.
+  if (replayTimer) {
+    clearInterval(replayTimer);
+    replayTimer = null;
+  }
+  const els = demoEls(key);
+  const tierX = els.xSel.value;
+  const tierO = els.oSel.value;
+  clearPendingBotMove(key);
+  const snapshot = DEMO_GAMES[key].snapshot();
+  const signal = { aborted: false };
+  demoState = { key, snapshot, signal };
+  setDemoUi(key, true);
+  await runDemo(key, tierX, tierO, {
+    delay: 700,
+    signal,
+    onStep: (next, prev) => DEMO_GAMES[key].step(next, prev),
+  });
+  // Restore only if this is still the active demo (Stop or completion).
+  if (demoState && demoState.key === key && demoState.signal === signal) {
+    endDemo(key);
+  }
+}
+
+function stopDemo(key) {
+  if (demoState && demoState.key === key) {
+    demoState.signal.aborted = true;
+  }
+}
+
+function endDemo(key) {
+  if (!demoState || demoState.key !== key) return;
+  const { snapshot } = demoState;
+  demoState = null;
+  DEMO_GAMES[key].restore(snapshot);
+  setDemoUi(key, false);
+  DEMO_GAMES[key].render();
+  DEMO_GAMES[key].resumeBot();
+}
+
+// Seed each demo's tier pickers from the game's remembered difficulty.
+for (const key of ["ttt", "cf4", "oth"]) {
+  const tier = key === "ttt" ? tttTier : key === "cf4" ? cf4Tier : othTier;
+  demoEls(key).xSel.value = tier;
+  demoEls(key).oSel.value = tier;
+}
+
+for (const key of ["ttt", "cf4", "oth"]) {
+  demoEls(key).btn.addEventListener("click", () => {
+    play("menu");
+    startDemo(key);
+  });
+  demoEls(key).stop.addEventListener("click", () => {
+    play("menu");
+    stopDemo(key);
+  });
+}
 
 // ---- Match History page navigation ----
 const historyBtn = document.getElementById("history-btn");
