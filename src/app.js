@@ -17,6 +17,13 @@ import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from ".
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
 import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel } from "./daily.js";
 import {
+  readAchievements,
+  writeAchievements,
+  evaluateMatch,
+  unlockDailyBadge,
+  BADGES,
+} from "./achievements.js";
+import {
   createGame as createOthelloGame,
   createScoreboard as createOthelloScoreboard,
   discCount,
@@ -70,6 +77,7 @@ function show(view) {
     renderHighScores();
     renderSeason();
     renderDaily();
+    renderAchievements();
   }
 }
 
@@ -146,8 +154,45 @@ function evaluateDaily(match) {
   leaderboard = grantDailyReward(leaderboard, daily, displayName(identity));
   writeDaily(daily);
   writeLeaderboard(leaderboard);
+  achievements = unlockDailyBadge(achievements);
   renderDaily();
   renderHighScores();
+  renderAchievements();
+}
+
+// ---- Achievements (DR-10 S-3) ----
+// A decorative trophy shelf: badges unlock from a first win, a three-win
+// streak, a win in each game, completing a daily challenge, and playing three
+// days straight. Purely decorative — no badge ever gates a feature (D-5).
+// Unlocked ids persist under "brutest-achievements"; evaluation state
+// (streak, won games, play-day run) survives reloads inside the same store.
+const trophyShelfEl = document.getElementById("trophy-shelf");
+let achievements = readAchievements();
+
+function renderAchievements() {
+  if (!trophyShelfEl) return;
+  trophyShelfEl.innerHTML = "";
+  for (const badge of BADGES) {
+    const earned = achievements.unlocked.includes(badge.id);
+    const el = document.createElement("div");
+    el.className = "trophy" + (earned ? " trophy-earned" : " trophy-locked");
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", earned ? `${badge.label} — unlocked` : `${badge.label} — locked`);
+    if (earned) {
+      // Inline SVG trophy mark (project rule: procedural marks only, no emoji).
+      el.innerHTML = `<svg class="trophy-icon" viewBox="0 0 24 24" aria-hidden="true"><g style="stroke: var(--x)" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h12v6a6 6 0 0 1-12 0V6Z"/><path d="M6 6H4a2.5 2.5 0 0 0 0 5h2M18 6h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M12 15v4M9.5 19h5"/></g></svg>`;
+    } else {
+      el.innerHTML = `<span class="trophy-lock">?</span>`;
+    }
+    const name = document.createElement("span");
+    name.className = "trophy-name";
+    name.textContent = badge.label;
+    const desc = document.createElement("span");
+    desc.className = "trophy-desc";
+    desc.textContent = badge.desc;
+    el.append(name, desc);
+    trophyShelfEl.appendChild(el);
+  }
 }
 
 // Player names are user input, so escape them before injecting HTML.
@@ -446,6 +491,9 @@ function addMatch(match) {
   history = recordMatch(history, match);
   persistHistory();
   evaluateDaily(match);
+  achievements = evaluateMatch(achievements, match);
+  writeAchievements(achievements);
+  renderAchievements();
   renderHistory();
 }
 
