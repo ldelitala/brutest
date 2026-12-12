@@ -506,6 +506,9 @@ const cf4ResetScoresBtn = document.getElementById("cf4-reset-scores-btn");
 const cf4StreakXEl = document.getElementById("cf4-streak-x");
 const cf4StreakOEl = document.getElementById("cf4-streak-o");
 const cf4BotToggleEl = document.getElementById("cf4-bot-toggle");
+const cf4DifficultyEl = document.getElementById("cf4-difficulty");
+const cf4DiffBtns = document.querySelectorAll("#cf4-difficulty .diff-btn");
+let cf4Tier = getDifficulty("cf4");
 
 let cf4Game = createCf4Game("X");
 let cf4Scores = createCf4Scoreboard();
@@ -569,6 +572,8 @@ function renderCf4() {
           ? cf4ScoreDrawsEl
           : null;
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+
+  cf4DifficultyEl.hidden = !cf4BotMode;
 }
 
 function settleCf4(moveGame) {
@@ -587,8 +592,12 @@ function cf4BotTurn() {
   if (!cf4BotMode || cf4Game.winner || cf4Game.draw || cf4Game.turn !== "O" || botThinking) return;
   botThinking = true;
   renderCf4();
+  const tier = cf4Tier;
+  // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
+  const delay =
+    tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
   setTimeout(() => {
-    const botCol = botMove(cf4Game);
+    const botCol = botMove(cf4Game, tier);
     botThinking = false;
     if (botCol !== null) {
       cf4Game = dropDisc(cf4Game, botCol);
@@ -596,7 +605,7 @@ function cf4BotTurn() {
       settleCf4(cf4Game);
     }
     renderCf4();
-  }, 900 + Math.floor(Math.random() * 1600));
+  }, delay);
 }
 
 function handleCf4Drop(col) {
@@ -619,7 +628,7 @@ function recordCf4Match() {
     game: "connect-four",
     result,
     moves: [...cf4Moves],
-    mode: cf4BotMode ? "Easy" : "Human vs Human",
+    mode: cf4BotMode ? TIER_LABEL[cf4Tier] : "Human vs Human",
   });
 }
 
@@ -654,6 +663,23 @@ cf4BotToggleEl.addEventListener("click", () => {
   }
   renderCf4();
 });
+
+function selectCf4Tier(tier) {
+  cf4Tier = tier;
+  setDifficulty("cf4", tier);
+  for (const btn of cf4DiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of cf4DiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectCf4Tier(btn.dataset.tier);
+  });
+}
+
+selectCf4Tier(cf4Tier);
 
 renderCf4();
 
