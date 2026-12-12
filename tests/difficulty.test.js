@@ -55,4 +55,14 @@ describe("Mini Arcade: Difficulty store", () => {
     setDifficulty("ttt", "medium");
     assert.equal(store.get("brutest-diff-ttt"), "medium");
   });
+
+  it("cf4 key is independent of ttt and uses its own storage key", () => {
+    store.clear();
+    setDifficulty("ttt", "hard");
+    setDifficulty("cf4", "medium");
+    assert.equal(getDifficulty("cf4"), "medium");
+    assert.equal(getDifficulty("ttt"), "hard");
+    assert.equal(store.get("brutest-diff-cf4"), "medium");
+    assert.equal(store.get("brutest-diff-ttt"), "hard");
+  });
 });
