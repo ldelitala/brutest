@@ -2,15 +2,23 @@
 
 BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a blood-heavy dark theme with cabinet chrome, a marquee and pixel-art
-logo, three playable games, zombie-themed sound effects, a local high-score
-table, and match history. Everything runs client-side; scores and settings live
-in your browser (localStorage only — no server, no account).
+logo, three playable games, zombie-themed sound effects, a persistent leaderboard
+that ranks you and your local pass-and-play rivals by name, and match history. Everything runs client-side; scores and settings live
+in your browser (localStorage only — no server, no account). Set a name and
+avatar once and the cabinet greets you by name across games and visits; every
+win is credited to your name on scorecards, status banners, and match history.
+The leaderboard resets each week (Monday) and crowns that week's champion.
+Each day the cabinet picks one game and mode; finish a round of that game to
+bank +1 leaderboard point. Badges unlock from a first win, a three-win streak,
+a win in each game, completing a daily challenge, or playing three days
+straight — a trophy shelf on Home shows what you've earned (decorative only,
+nothing is gated).
 
 ## Games
 
-- **Tic-Tac-Toe** — two-player local 3×3 board.
+- **Tic-Tac-Toe** — two-player local 3×3 board with an optional bot that plays Easy, Medium, or Hard.
 - **Connect Four** — two-player drop-disc board with win streaks and an optional
-  easy "Play vs Bot" AI.
+  bot that plays Easy, Medium, or Hard.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking and
   automatic pass.
 
@@ -18,7 +26,7 @@ in your browser (localStorage only — no server, no account).
 
 ```sh
 npm install      # no dependencies — just metadata
-npm test         # run the test suite (pure game logic, high-score, sound, palette)
+npm test         # run the test suite (pure game logic, leaderboard, sound, palette)
 npm run serve    # serve the app on http://localhost:4173
 ```
 
@@ -34,4 +42,4 @@ deployment and auto-deploy on push to `main` are planned but not yet live.
 
 ## Version
 
-v0.4.0
+v1.0.0
