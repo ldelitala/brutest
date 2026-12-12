@@ -13,6 +13,7 @@ import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistor
 import { createNav, go, isActive } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { createHighScores, recordOutcome as recordHighOutcome, bestScore, leadingPlayer, hasPlayed } from "./highscore.js";
+import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
 import {
   createGame as createOthelloGame,
   createScoreboard as createOthelloScoreboard,
@@ -125,6 +126,80 @@ tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+
+// ---- Player identity (name + avatar, persistent) ----
+// One local identity lives in localStorage (key "brutest-identity"). Setup is
+// optional and skippable: the prompt is a banner, never a gate, and an unset
+// identity renders the default "Player" label everywhere.
+const identityGreetingEl = document.getElementById("identity-greeting");
+const identityPromptEl = document.getElementById("identity-prompt");
+const identitySkipBtn = document.getElementById("identity-skip-btn");
+const profileAvatarEl = document.getElementById("profile-avatar");
+const profileNameEl = document.getElementById("profile-name");
+const identitySaveBtn = document.getElementById("identity-save-btn");
+const avatarOptionEls = document.querySelectorAll(".avatar-option");
+
+let identity = readIdentity();
+let identityAvatar = AVATARS.includes(identity.avatar) ? identity.avatar : "initials";
+let promptDismissed = false;
+
+// Procedural avatar marks only — initials text or inline bone/blood SVG, no
+// emoji or AI-generated imagery per project rules.
+const AVATAR_MARKS = {
+  initials: (initials) => `<span class="avatar-initials">${initials}</span>`,
+  bone: `<svg class="avatar-svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><g style="stroke: var(--o)" fill="none" stroke-width="5" stroke-linecap="round"><rect x="12" y="19" width="24" height="10" rx="4"/><circle cx="12" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><circle cx="12" cy="32" r="6"/><circle cx="36" cy="32" r="6"/></g></svg>`,
+  blood: `<svg class="avatar-svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path style="fill: var(--o)" d="M24 6 C33 18 39 26 39 33 a15 15 0 0 1 -30 0 C9 26 15 18 24 6 Z"/></svg>`,
+};
+
+function renderAvatar() {
+  if (!profileAvatarEl) return;
+  if (identityAvatar === "initials") {
+    const previewName = profileNameEl ? profileNameEl.value : identity.name;
+    profileAvatarEl.innerHTML = AVATAR_MARKS.initials(initialsOf({ name: previewName }));
+  } else {
+    profileAvatarEl.innerHTML = AVATAR_MARKS[identityAvatar];
+  }
+}
+
+function renderIdentity() {
+  const name = displayName(identity);
+  if (identityGreetingEl) identityGreetingEl.textContent = `Welcome back, ${name}`;
+  const hasIdentity = identity.name.trim() !== "";
+  if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
+  if (profileNameEl) profileNameEl.value = identity.name;
+  avatarOptionEls.forEach((btn) => {
+    const active = btn.dataset.avatar === identityAvatar;
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  renderAvatar();
+}
+
+avatarOptionEls.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    play("menu");
+    identityAvatar = btn.dataset.avatar;
+    renderIdentity();
+  });
+});
+
+identitySaveBtn.addEventListener("click", () => {
+  play("menu");
+  const name = profileNameEl.value.trim();
+  identity = writeIdentity({
+    name,
+    avatar: identityAvatar,
+    createdAt: identity.createdAt || new Date().toISOString(),
+  });
+  renderIdentity();
+});
+
+identitySkipBtn.addEventListener("click", () => {
+  play("menu");
+  promptDismissed = true;
+  renderIdentity();
+});
+
+renderIdentity();
 
 // ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
