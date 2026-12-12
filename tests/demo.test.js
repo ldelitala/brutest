@@ -15,7 +15,7 @@ import {
   placeDisc as placeOth,
 } from "../src/othello.js";
 import { createStreak } from "../src/streak.js";
-import { createHighScores } from "../src/highscore.js";
+import { createLeaderboard } from "../src/highscore.js";
 import { createHistory } from "../src/history.js";
 
 const TIER_COMBOS = [
@@ -119,7 +119,7 @@ describe("Mini Arcade: Demo runner (DR-8)", () => {
   it("writes no history, scoreboards, streaks, or high scores", async () => {
     const history = createHistory();
     const streaks = createStreak();
-    const high = createHighScores();
+    const high = createLeaderboard();
     const tttScores = createTttScoreboard();
     const cf4Scores = createCf4Scoreboard();
     const othScores = createOthScoreboard();
