@@ -714,6 +714,31 @@ h2 {
   flex-wrap: wrap;
 }
 
+.difficulty-selector {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.difficulty-selector[hidden] {
+  display: none;
+}
+.difficulty-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.diff-btn {
+  padding: 7px 12px;
+  font-size: 12px;
+}
+.diff-btn[aria-pressed="true"] {
+  background: var(--x);
+  border-color: var(--x);
+  color: #0a1a0c;
+}
+
 .cf4-board {
   display: grid;
   grid-template-columns: repeat(7, 52px);

@@ -16,7 +16,7 @@ nothing is gated).
 
 ## Games
 
-- **Tic-Tac-Toe** — two-player local 3×3 board.
+- **Tic-Tac-Toe** — two-player local 3×3 board with an optional bot that plays Easy, Medium, or Hard.
 - **Connect Four** — two-player drop-disc board with win streaks and an optional
   easy "Play vs Bot" AI.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking and
@@ -42,4 +42,4 @@ deployment and auto-deploy on push to `main` are planned but not yet live.
 
 ## Version
 
-v0.4.0
+v1.0.0
