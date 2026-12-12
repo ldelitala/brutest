@@ -15,6 +15,7 @@ import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
+import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel } from "./daily.js";
 import {
   createGame as createOthelloGame,
   createScoreboard as createOthelloScoreboard,
@@ -68,6 +69,7 @@ function show(view) {
   if (isActive(nav, "home")) {
     renderHighScores();
     renderSeason();
+    renderDaily();
   }
 }
 
@@ -108,6 +110,44 @@ if (bootRollover.rolledOver) {
 function renderSeason() {
   if (!seasonBannerEl) return;
   seasonBannerEl.textContent = seasonLabel(season);
+}
+
+// ---- Daily challenge (DR-10 S-2) ----
+// On boot, a stored daily for an older day is replaced with a fresh pick for
+// today (done resets). The pick is deterministic per date, so reloads on the
+// same day keep the same challenge. Completion is evaluated when a match is
+// recorded (addMatch) and grants one +1 leaderboard point to the identity
+// player; already-done stays done (one reward per day).
+const dailyGameEl = document.getElementById("daily-game");
+const dailyModeEl = document.getElementById("daily-mode");
+const dailyStateEl = document.getElementById("daily-state");
+let daily = readDaily();
+const bootDaily = refreshDaily(daily, new Date());
+if (bootDaily !== daily) {
+  daily = bootDaily;
+  writeDaily(daily);
+}
+
+function renderDaily() {
+  if (!dailyGameEl) return;
+  dailyGameEl.textContent = gameLabel(daily.game) || "—";
+  if (dailyModeEl) dailyModeEl.textContent = daily.mode || "—";
+  if (dailyStateEl) {
+    dailyStateEl.textContent = daily.done
+      ? "Done — +1 point banked"
+      : "Open — finish today's game to bank +1 point";
+    dailyStateEl.dataset.state = daily.done ? "done" : "open";
+  }
+}
+
+function evaluateDaily(match) {
+  if (daily.done || !match || !isDailyComplete(daily, match)) return;
+  daily = { ...daily, done: true };
+  leaderboard = grantDailyReward(leaderboard, daily, displayName(identity));
+  writeDaily(daily);
+  writeLeaderboard(leaderboard);
+  renderDaily();
+  renderHighScores();
 }
 
 // Player names are user input, so escape them before injecting HTML.
@@ -405,6 +445,7 @@ function handleCellClick(index) {
 function addMatch(match) {
   history = recordMatch(history, match);
   persistHistory();
+  evaluateDaily(match);
   renderHistory();
 }
 
