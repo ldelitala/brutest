@@ -12,7 +12,7 @@ import { botMove } from "./bot.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory } from "./history.js";
 import { createNav, go, isActive } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
-import { createHighScores, recordOutcome as recordHighOutcome, bestScore, leadingPlayer, hasPlayed } from "./highscore.js";
+import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
 import {
   createGame as createOthelloGame,
@@ -77,46 +77,55 @@ function playMenu() {
 function playNav() {
   play("nav");
 }
-// ---- High-score table (local session) ----
+// ---- Leaderboard (named, persistent) ----
 const highscoreBody = document.getElementById("highscore-body");
-let highScores = createHighScores();
+let leaderboard = readLeaderboard();
 const HIGHSCORE_GAMES = [
   { key: "ttt", label: "Tic-Tac-Toe" },
   { key: "cf4", label: "Connect Four" },
   { key: "oth", label: "Othello" },
 ];
 
+// Player names are user input, so escape them before injecting HTML.
+function escHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function renderHighScores() {
   if (!highscoreBody) return;
   highscoreBody.innerHTML = "";
   let any = false;
   for (const { key, label } of HIGHSCORE_GAMES) {
-    const best = bestScore(highScores, key);
-    const leader = leadingPlayer(highScores, key);
-    const tr = document.createElement("tr");
-    if (!hasPlayed(highScores, key)) {
-      tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-empty" colspan="2">—</td>`;
+    const rows = rankedRows(leaderboard, key);
+    if (rows.length === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-empty" colspan="4">—</td>`;
+      highscoreBody.appendChild(tr);
     } else {
       any = true;
-      if (best > 0) {
-        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-best">${best}</td><td class="hs-leader">${leader ? `Player ${leader}` : "tied"}</td>`;
-      } else {
-        // Draw-only session: no winner to crown, but rounds were recorded.
-        const draws = highScores[key].draws;
-        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-best">${draws} draw${draws === 1 ? "" : "s"}</td><td class="hs-leader">drawn</td>`;
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-rank">${row.rank}</td><td class="hs-name">${escHtml(row.name)}</td><td class="hs-wins">${row.wins}</td><td class="hs-draws">${row.draws}</td>`;
+        highscoreBody.appendChild(tr);
       }
     }
-    highscoreBody.appendChild(tr);
   }
   if (!any) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="hs-empty" colspan="3">No scores yet — finish a round to top the board.</td>`;
+    tr.innerHTML = `<td class="hs-empty" colspan="5">No scores yet — finish a round to top the board.</td>`;
     highscoreBody.appendChild(tr);
   }
 }
 
-function recordHighScore(game, result) {
-  highScores = recordHighOutcome(highScores, game, result);
+function recordHighScore(game, result, isBot) {
+  const sides = resolveSides(isBot, displayName(identity));
+  leaderboard = recordLeaderboardOutcome(leaderboard, game, result, sides);
+  writeLeaderboard(leaderboard);
   renderHighScores();
 }
 
@@ -312,7 +321,7 @@ function settleTtt(moveGame) {
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
-    recordHighScore("ttt", moveGame.winner ?? "draw");
+    recordHighScore("ttt", moveGame.winner ?? "draw", botMode);
     recordTttMatch();
   }
 }
@@ -506,7 +515,7 @@ function handleOthClick(row, col) {
   if (othGame.winner || othGame.draw) {
     othScores = recordOthelloOutcome(othScores, othGame);
     othStreaks = recordResult(othStreaks, othGame);
-    recordHighScore("oth", othGame.winner ?? "draw");
+    recordHighScore("oth", othGame.winner ?? "draw", false);
     if (othGame.winner) play("win");
     else play("draw");
   } else {
@@ -625,7 +634,7 @@ function settleCf4(moveGame) {
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
-    recordHighScore("cf4", moveGame.winner ?? "draw");
+    recordHighScore("cf4", moveGame.winner ?? "draw", cf4BotMode);
     recordCf4Match();
   }
 }
