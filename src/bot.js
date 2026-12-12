@@ -6,20 +6,27 @@ import {
   isDraw as isCf4Draw,
 } from "./connect-four.js";
 import { getWinner } from "./tic-tac-toe.js";
+import { legalMoves as othLegalMoves, discCount as othDiscCount } from "./othello.js";
 
 // Pure, Node-testable bot with difficulty tiers (DR-6).
 // Returns a legal move for the current turn player:
 //   Tic-Tac-Toe -> a cell index (0..8) chosen by the tier
 //   Connect Four -> a column (0..COLS-1) chosen by the tier
-//   null when the game is over or no legal move exists.
+//   Othello -> a cell (0..63) chosen by the tier
+//   null when the game is over or no legal move exists (Othello pass).
 // Tier: "easy" (default, random), "medium" (win/block/center), "hard"
-//   (TTT perfect play; CF4 depth-limited search).
+//   (TTT perfect play; CF4/Othello depth-limited search).
 export function botMove(game, tier = "easy") {
   if (!game || game.winner || game.draw) return null;
   const { board } = game;
 
   if (board.length === 9) {
     return tttBotMove(board, game.turn, tier);
+  }
+
+  // Othello (8x8): easy random, medium greedy by flips + position, hard depth-limited search.
+  if (board.length === 64) {
+    return othBotMove(game, tier);
   }
 
   // Connect Four (S-2 tiering: easy random, medium greedy, hard depth-limited search).
@@ -274,4 +281,119 @@ function cf4HardMove(board, mark) {
     }
   }
   return bestCol;
+}
+
+// ---------- Othello tiers (DR-7) ----------
+
+// Classic 8x8 Othello positional weights: corners and edges are valuable,
+// cells adjacent to corners are weak (easy to flip later).
+const OTH_WEIGHT = [
+  100, -20, 10, 5, 5, 10, -20, 100,
+  -20, -40, -2, -2, -2, -2, -40, -20,
+  10, -2, 2, 1, 1, 2, -2, 10,
+  5, -2, 1, 0, 0, 1, -2, 5,
+  5, -2, 1, 0, 0, 1, -2, 5,
+  10, -2, 2, 1, 1, 2, -2, 10,
+  -20, -40, -2, -2, -2, -2, -40, -20,
+  100, -20, 10, 5, 5, 10, -20, 100,
+];
+const OTH_MAX_DEPTH = 4;
+const OTH_TIME_CAP_MS = 1500;
+const OTH_MATERIAL = 10; // per-disc weight in the terminal score
+let othDeadline = 0;
+
+function othBotMove(game, tier) {
+  const moves = othLegalMoves(game.board, game.turn);
+  if (moves.length === 0) return null; // Othello pass: no legal move.
+
+  if (tier === "medium") return othMediumMove(moves);
+  if (tier === "hard") return othHardMove(game, moves);
+  // "easy" and any unknown tier: random legal move.
+  const pick = moves[Math.floor(Math.random() * moves.length)];
+  return pick.row * 8 + pick.col;
+}
+
+function othMediumMove(moves) {
+  let best = moves[0];
+  let bestFlips = best.flips.length;
+  let bestWeight = OTH_WEIGHT[best.row * 8 + best.col];
+  for (const mv of moves) {
+    const flips = mv.flips.length;
+    const weight = OTH_WEIGHT[mv.row * 8 + mv.col];
+    const better =
+      flips > bestFlips ||
+      (flips === bestFlips && weight > bestWeight);
+    if (better) {
+      best = mv;
+      bestFlips = flips;
+      bestWeight = weight;
+    }
+  }
+  return best.row * 8 + best.col;
+}
+
+// Static evaluation: positional weights plus a small material term.
+function othScoreBoard(board, mark) {
+  const opp = opponent(mark);
+  let score = 0;
+  for (let i = 0; i < board.length; i++) {
+    if (board[i] === mark) score += OTH_WEIGHT[i];
+    else if (board[i] === opp) score -= OTH_WEIGHT[i];
+  }
+  return score;
+}
+
+// Negamax with alpha-beta over the Othello move tree, depth-limited and
+// time-capped. Handles the pass rule: no moves means the opponent plays on
+// (or the round is over, scored by disc count + position).
+function othNegamax(board, mark, depth, alpha, beta) {
+  const moves = othLegalMoves(board, mark);
+  if (moves.length === 0) {
+    const opp = opponent(mark);
+    if (othLegalMoves(board, opp).length === 0) {
+      const x = othDiscCount(board, "X");
+      const o = othDiscCount(board, "O");
+      return (mark === "X" ? x - o : o - x) * OTH_MATERIAL + othScoreBoard(board, mark);
+    }
+    // Opponent passes; the mover keeps playing. Bound the pass ply too.
+    if (depth <= 1) return othScoreBoard(board, mark);
+    return -othNegamax(board, opp, depth - 1, -beta, -alpha);
+  }
+  if (depth <= 0) return othScoreBoard(board, mark);
+
+  let best = -Infinity;
+  // Move ordering: biggest flips first (cheap heuristic, helps alpha-beta).
+  const ordered = [...moves].sort((a, b) => b.flips.length - a.flips.length);
+  for (const mv of ordered) {
+    if (Date.now() > othDeadline) return best;
+    const next = [...board];
+    next[mv.row * 8 + mv.col] = mark;
+    for (const idx of mv.flips) next[idx] = mark;
+    const score = -othNegamax(next, opponent(mark), depth - 1, -beta, -alpha);
+    if (score > best) best = score;
+    if (best > alpha) alpha = best;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+
+function othHardMove(game, moves) {
+  const mark = game.turn;
+  othDeadline = Date.now() + OTH_TIME_CAP_MS;
+  let best = null;
+  let bestScore = -Infinity;
+  const ordered = [...moves].sort((a, b) => b.flips.length - a.flips.length);
+  for (const mv of ordered) {
+    const next = [...game.board];
+    next[mv.row * 8 + mv.col] = mark;
+    for (const idx of mv.flips) next[idx] = mark;
+    const score = -othNegamax(next, opponent(mark), OTH_MAX_DEPTH - 1, -Infinity, Infinity);
+    if (score > bestScore) {
+      bestScore = score;
+      best = mv;
+    }
+    if (Date.now() > othDeadline && best !== null) break;
+  }
+  // Time-cap fallback: never return an illegal cell even on a timeout.
+  return best === null ? othMediumMove(moves) : best.row * 8 + best.col;
 }
