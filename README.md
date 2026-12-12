@@ -20,9 +20,9 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
 
 - **Tic-Tac-Toe** — two-player local 3×3 board with an optional bot that plays Easy, Medium, or Hard.
 - **Connect Four** — two-player drop-disc board with win streaks and an optional
-  easy "Play vs Bot" AI.
-- **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking and
-  automatic pass.
+  bot that plays Easy, Medium, or Hard.
+- **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,
+  automatic pass, and an optional bot that plays Easy, Medium, or Hard.
 
 ## Run locally
 

@@ -669,6 +669,9 @@ const othStreakXEl = document.getElementById("oth-streak-x");
 const othStreakOEl = document.getElementById("oth-streak-o");
 const othNewRoundBtn = document.getElementById("oth-new-round-btn");
 const othResetScoresBtn = document.getElementById("oth-reset-scores-btn");
+const othBotToggleEl = document.getElementById("oth-bot-toggle");
+const othDifficultyEl = document.getElementById("oth-difficulty");
+const othDiffBtns = document.querySelectorAll("#oth-difficulty .diff-btn");
 
 let othGame = createOthelloGame("X");
 let othScores = createOthelloScoreboard();
@@ -676,6 +679,9 @@ let othStreaks = createStreak();
 let othStartingPlayer = "X";
 let othPrevBoard = null; // board before the last move, used to animate flips
 let othNote = ""; // e.g. "O has no legal move — X plays again."
+let othTier = getDifficulty("oth");
+let othBotMode = false;
+let othBotThinking = false;
 let othMoves = [];
 
 function othRender() {
@@ -699,7 +705,7 @@ function othRender() {
       button.classList.add("cell-flipped");
     }
     if (cell === null && hints.has(idx)) button.classList.add("cell-hint");
-    button.disabled = cell !== null || over;
+    button.disabled = cell !== null || over || othBotThinking;
     button.addEventListener("click", () => handleOthClick(row, col));
     othBoardEl.appendChild(button);
   });
@@ -738,17 +744,15 @@ function othRender() {
           ? othScoreDrawsEl
           : null;
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+
+  othDifficultyEl.hidden = !othBotMode;
 }
 
-function handleOthClick(row, col) {
+// Apply a legal Othello move and run the shared bookkeeping (scores, streaks,
+// high scores, sounds, pass note).
+function othPlay(row, col) {
   const mover = othGame.turn;
-  let next;
-  try {
-    next = placeDisc(othGame, row, col);
-  } catch {
-    return; // illegal placement: ignore the click
-  }
-
+  const next = placeDisc(othGame, row, col);
   othPrevBoard = othGame.board;
   othGame = next;
   othNote = "";
@@ -757,7 +761,7 @@ function handleOthClick(row, col) {
   if (othGame.winner || othGame.draw) {
     othScores = recordOthelloOutcome(othScores, othGame);
     othStreaks = recordResult(othStreaks, othGame);
-    recordHighScore("oth", othGame.winner ?? "draw", false);
+    recordHighScore("oth", othGame.winner ?? "draw", othBotMode);
     recordOthMatch();
     if (othGame.winner) play("win");
     else play("draw");
@@ -769,7 +773,39 @@ function handleOthClick(row, col) {
     othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
   }
   saveOth();
+}
+
+function handleOthClick(row, col) {
+  if (othBotMode && othGame.turn !== "X") return; // human is X; bot owns O
+  try {
+    othPlay(row, col);
+  } catch {
+    return; // illegal placement: ignore the click
+  }
+  othBotTurn();
   othRender();
+}
+
+function othBotTurn() {
+  if (!othBotMode || othGame.winner || othGame.draw || othGame.turn !== "O" || othBotThinking) return;
+  othBotThinking = true;
+  othRender();
+  const tier = othTier;
+  // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
+  const delay =
+    tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
+  setTimeout(() => {
+    const botIdx = botMove(othGame, tier);
+    othBotThinking = false;
+    if (botIdx !== null) {
+      othPlay(Math.floor(botIdx / 8), botIdx % 8);
+    }
+    othRender();
+    // Human (X) passed: turn stays O, so the bot must keep playing.
+    if (!(othGame.winner || othGame.draw) && othGame.turn === "O") {
+      othBotTurn();
+    }
+  }, delay);
 }
 
 function recordOthMatch() {
@@ -782,8 +818,8 @@ function recordOthMatch() {
     game: "othello",
     result,
     moves: [...othMoves],
-    mode: "Human vs Human",
-    sides: resolveSides(false, displayName(identity)),
+    mode: othBotMode ? TIER_LABEL[othTier] : "Human vs Human",
+    sides: resolveSides(othBotMode, displayName(identity)),
     avatar: identityAvatar,
   }));
 }
@@ -797,6 +833,8 @@ othNewRoundBtn.addEventListener("click", () => {
   othMoves = [];
   clearSlot("othello"); // a fresh round overwrites the old saved slot (D-1)
   othRender();
+  othBotTurn();
+  othRender();
 });
 
 othResetScoresBtn.addEventListener("click", () => {
@@ -809,6 +847,8 @@ othResetScoresBtn.addEventListener("click", () => {
   othNote = "";
   othMoves = [];
   clearSlot("othello"); // Reset Scores clears the slot (acceptance 3)
+  othRender();
+  othBotTurn();
   othRender();
 });
 
@@ -824,7 +864,7 @@ function saveOth() {
     moves: othMoves,
     scores: othScores,
     streaks: othStreaks,
-    botMode: false,
+    botMode: othBotMode,
     turn: othGame.turn,
     startingPlayer: othStartingPlayer,
   }));
@@ -849,6 +889,14 @@ function restoreOth(snapshot) {
     if (legalMoves(othGame.board, skipped).length === 0) {
       othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
     }
+  }
+  othBotMode = snapshot.botMode;
+  othBotThinking = false;
+  othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
+  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
+    // Bot owns O: re-arm its turn exactly like a live round.
+    othBotTurn();
   }
   othRender();
   return true;
@@ -914,6 +962,35 @@ discardOthBtn.addEventListener("click", () => {
   renderSaved();
 });
 
+othBotToggleEl.addEventListener("click", () => {
+  play("menu");
+  othBotMode = !othBotMode;
+  othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
+  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
+    // Bot opens the round as O.
+    othBotTurn();
+  }
+  othRender();
+});
+
+function selectOthTier(tier) {
+  othTier = tier;
+  setDifficulty("oth", tier);
+  for (const btn of othDiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of othDiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectOthTier(btn.dataset.tier);
+  });
+}
+
+selectOthTier(othTier);
+
 show("home");
 render();
 
@@ -928,6 +1005,9 @@ const cf4ResetScoresBtn = document.getElementById("cf4-reset-scores-btn");
 const cf4StreakXEl = document.getElementById("cf4-streak-x");
 const cf4StreakOEl = document.getElementById("cf4-streak-o");
 const cf4BotToggleEl = document.getElementById("cf4-bot-toggle");
+const cf4DifficultyEl = document.getElementById("cf4-difficulty");
+const cf4DiffBtns = document.querySelectorAll("#cf4-difficulty .diff-btn");
+let cf4Tier = getDifficulty("cf4");
 
 let cf4Game = createCf4Game("X");
 let cf4Scores = createCf4Scoreboard();
@@ -991,6 +1071,8 @@ function renderCf4() {
           ? cf4ScoreDrawsEl
           : null;
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+
+  cf4DifficultyEl.hidden = !cf4BotMode;
 }
 
 function settleCf4(moveGame) {
@@ -1009,8 +1091,12 @@ function cf4BotTurn() {
   if (!cf4BotMode || cf4Game.winner || cf4Game.draw || cf4Game.turn !== "O" || botThinking) return;
   botThinking = true;
   renderCf4();
+  const tier = cf4Tier;
+  // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
+  const delay =
+    tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
   setTimeout(() => {
-    const botCol = botMove(cf4Game);
+    const botCol = botMove(cf4Game, tier);
     botThinking = false;
     if (botCol !== null) {
       cf4Game = dropDisc(cf4Game, botCol);
@@ -1019,7 +1105,7 @@ function cf4BotTurn() {
       saveCf4();
     }
     renderCf4();
-  }, 900 + Math.floor(Math.random() * 1600));
+  }, delay);
 }
 
 function handleCf4Drop(col) {
@@ -1043,7 +1129,7 @@ function recordCf4Match() {
     game: "connect-four",
     result,
     moves: [...cf4Moves],
-    mode: cf4BotMode ? "Easy" : "Human vs Human",
+    mode: cf4BotMode ? TIER_LABEL[cf4Tier] : "Human vs Human",
     sides: resolveSides(cf4BotMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -1122,6 +1208,23 @@ function restoreCf4(snapshot) {
   renderCf4();
   return true;
 }
+
+function selectCf4Tier(tier) {
+  cf4Tier = tier;
+  setDifficulty("cf4", tier);
+  for (const btn of cf4DiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of cf4DiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectCf4Tier(btn.dataset.tier);
+  });
+}
+
+selectCf4Tier(cf4Tier);
 
 renderCf4();
 

@@ -202,6 +202,12 @@
             <button id="cf4-new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="cf4-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
             <button id="cf4-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Connect Four">Play vs Bot: Off</button>
+            <div id="cf4-difficulty" class="difficulty-selector" hidden>
+              <span class="difficulty-label">Difficulty</span>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Easy</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medium</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
+            </div>
           </div>
         </section>
       </section>
@@ -239,6 +245,13 @@
           <div class="controls">
             <button id="oth-new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="oth-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
+            <button id="oth-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Othello">Play vs Bot: Off</button>
+            <div id="oth-difficulty" class="difficulty-selector" hidden>
+              <span class="difficulty-label">Difficulty</span>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Easy</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medium</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
+            </div>
           </div>
         </section>
       </section>
