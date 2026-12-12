@@ -9,7 +9,10 @@ avatar once and the cabinet greets you by name across games and visits; every
 win is credited to your name on scorecards, status banners, and match history.
 The leaderboard resets each week (Monday) and crowns that week's champion.
 Each day the cabinet picks one game and mode; finish a round of that game to
-bank +1 leaderboard point.
+bank +1 leaderboard point. Badges unlock from a first win, a three-win streak,
+a win in each game, completing a daily challenge, or playing three days
+straight — a trophy shelf on Home shows what you've earned (decorative only,
+nothing is gated).
 
 ## Games
 

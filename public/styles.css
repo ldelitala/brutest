@@ -371,6 +371,75 @@ h2 {
   font-style: italic;
 }
 
+/* ---------- Trophy shelf (decorative badges) ---------- */
+.trophy-shelf {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  margin: 8px 0;
+}
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.trophy {
+  border-radius: 10px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  min-height: 88px;
+}
+.trophy-earned {
+  border: 1px solid rgba(93, 255, 107, 0.35);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 12px var(--glow-g);
+}
+.trophy-locked {
+  border: 1px dashed var(--border);
+  background: rgba(58, 36, 56, 0.2);
+  color: var(--muted);
+}
+.trophy-icon {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+.trophy-lock {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--muted);
+}
+.trophy-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.trophy-earned .trophy-name {
+  color: var(--x);
+}
+.trophy-desc {
+  font-size: 10px;
+  color: var(--muted);
+  font-style: italic;
+}
+.trophy-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+}
+
 .home-actions {
   display: flex;
   gap: 10px;
