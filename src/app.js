@@ -34,6 +34,25 @@ import {
   recordOutcome as recordOthelloOutcome,
   flipsFor,
 } from "./othello.js";
+import {
+  createSnapshot,
+  readSlot,
+  writeSlot,
+  clearSlot,
+  replaySnapshot,
+} from "./savegame.js";
+
+// ---- Save & Resume replay api (DR-11 S-2) ----
+// Rebuilds a saved round from its move list. Move ids are stored the way each
+// game records them: ttt cell index, cf4 column, oth row*8+col.
+const GAME_API = {
+  "tic-tac-toe": { create: createGame, move: playMove },
+  "connect-four": { create: createCf4Game, move: dropDisc },
+  "othello": {
+    create: createOthelloGame,
+    move: (g, mv) => placeDisc(g, Math.floor(mv / 8), mv % 8),
+  },
+};
 
 // ---------- Tic-Tac-Toe ----------
 
@@ -70,6 +89,11 @@ const viewEls = {
 };
 
 function show(view) {
+  // DR-11 S-1: save any in-progress multi-move round before leaving its page,
+  // so navigating Home never loses progress.
+  if (isActive(nav, "ttt")) saveTtt();
+  if (isActive(nav, "cf4")) saveCf4();
+  if (isActive(nav, "oth")) saveOth();
   nav = go(nav, view);
   for (const [id, el] of Object.entries(viewEls)) {
     el.hidden = !isActive(nav, id);
@@ -80,6 +104,7 @@ function show(view) {
     renderSeason();
     renderDaily();
     renderAchievements();
+    renderSaved();
   }
 }
 
@@ -488,6 +513,7 @@ function tttBotTurn() {
       game = playMove(game, botIdx);
       tttMoves.push(botIdx);
       settleTtt(game);
+      saveTtt();
     }
     render();
   }, delay);
@@ -501,6 +527,7 @@ function handleCellClick(index) {
   tttMoves.push(index);
   settleTtt(game);
   tttBotTurn();
+  saveTtt();
   render();
 }
 
@@ -536,6 +563,7 @@ function startTttRound() {
     startingPlayer = winner;
     game = createGame(winner);
     tttMoves = [];
+    clearSlot("tic-tac-toe"); // a fresh round overwrites the old saved slot (D-1)
     render();
     tttBotTurn();
     render();
@@ -592,6 +620,49 @@ for (const btn of tttDiffBtns) {
 
 selectTttTier(tttTier);
 
+// ---- Save & Resume: Tic-Tac-Toe (DR-11 S-1/S-2) ----
+// Writes a snapshot after every move and on nav-away; a finished or fresh
+// round never leaves a slot behind.
+function saveTtt() {
+  if (game.winner || game.draw) {
+    clearSlot("tic-tac-toe");
+    return;
+  }
+  if (tttMoves.length === 0) return; // a fresh round is not a saved game
+  writeSlot("tic-tac-toe", createSnapshot({
+    game: "tic-tac-toe",
+    moves: tttMoves,
+    scores,
+    streaks,
+    botMode,
+    turn: game.turn,
+    startingPlayer,
+  }));
+}
+
+// Rebuilds the round from the snapshot; discards the slot on replay failure.
+function restoreTtt(snapshot) {
+  const g = replaySnapshot(snapshot, GAME_API);
+  if (!g) {
+    clearSlot("tic-tac-toe");
+    return false;
+  }
+  game = g;
+  tttMoves = [...snapshot.moves];
+  scores = { X: snapshot.scores.X, O: snapshot.scores.O, draws: snapshot.scores.draws };
+  streaks = { X: snapshot.streaks.X, O: snapshot.streaks.O };
+  botMode = snapshot.botMode;
+  startingPlayer = snapshot.startingPlayer;
+  botThinking = false;
+  botToggleEl.setAttribute("aria-pressed", String(botMode));
+  botToggleEl.textContent = botMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (botMode && game.winner === null && !game.draw && game.turn === "O") {
+    // Bot owns O: re-arm its turn exactly like a live round.
+    tttBotTurn();
+  }
+  render();
+  return true;
+}
 // ---------- Othello ----------
 
 const othBoardEl = document.getElementById("oth-board");
@@ -708,6 +779,7 @@ function othPlay(row, col) {
     const skipped = mover === "X" ? "O" : "X";
     othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
   }
+  saveOth();
 }
 
 function handleOthClick(row, col) {
@@ -768,6 +840,7 @@ othNewRoundBtn.addEventListener("click", () => {
   othPrevBoard = null;
   othNote = "";
   othMoves = [];
+  clearSlot("othello"); // a fresh round overwrites the old saved slot (D-1)
   othRender();
   othBotTurn();
   othRender();
@@ -782,9 +855,120 @@ othResetScoresBtn.addEventListener("click", () => {
   othPrevBoard = null;
   othNote = "";
   othMoves = [];
+  clearSlot("othello"); // Reset Scores clears the slot (acceptance 3)
   othRender();
   othBotTurn();
   othRender();
+});
+
+// ---- Save & Resume: Othello (DR-11 S-1/S-2) ----
+function saveOth() {
+  if (othGame.winner || othGame.draw) {
+    clearSlot("othello");
+    return;
+  }
+  if (othMoves.length === 0) return; // a fresh round is not a saved game
+  writeSlot("othello", createSnapshot({
+    game: "othello",
+    moves: othMoves,
+    scores: othScores,
+    streaks: othStreaks,
+    botMode: othBotMode,
+    turn: othGame.turn,
+    startingPlayer: othStartingPlayer,
+  }));
+}
+
+function restoreOth(snapshot) {
+  const g = replaySnapshot(snapshot, GAME_API);
+  if (!g) {
+    clearSlot("othello");
+    return false;
+  }
+  othGame = g;
+  othMoves = [...snapshot.moves];
+  othScores = { X: snapshot.scores.X, O: snapshot.scores.O, draws: snapshot.scores.draws };
+  othStreaks = { X: snapshot.streaks.X, O: snapshot.streaks.O };
+  othStartingPlayer = snapshot.startingPlayer;
+  othPrevBoard = null;
+  othNote = "";
+  if (!(othGame.winner || othGame.draw)) {
+    const mover = othGame.turn;
+    const skipped = mover === "X" ? "O" : "X";
+    if (legalMoves(othGame.board, skipped).length === 0) {
+      othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
+    }
+  }
+  othBotMode = snapshot.botMode;
+  othBotThinking = false;
+  othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
+  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
+    // Bot owns O: re-arm its turn exactly like a live round.
+    othBotTurn();
+  }
+  othRender();
+  return true;
+}
+
+// ---- Save & Resume: Home Continue list (DR-11 S-2) ----
+const savedGamesEl = document.getElementById("saved-games");
+const savedTttEl = document.getElementById("saved-ttt");
+const savedCf4El = document.getElementById("saved-cf4");
+const savedOthEl = document.getElementById("saved-oth");
+const continueTttBtn = document.getElementById("continue-ttt");
+const continueCf4Btn = document.getElementById("continue-cf4");
+const continueOthBtn = document.getElementById("continue-oth");
+const discardTttBtn = document.getElementById("discard-ttt");
+const discardCf4Btn = document.getElementById("discard-cf4");
+const discardOthBtn = document.getElementById("discard-oth");
+
+function renderSaved() {
+  const hasTtt = readSlot("tic-tac-toe");
+  const hasCf4 = readSlot("connect-four");
+  const hasOth = readSlot("othello");
+  if (savedGamesEl) savedGamesEl.hidden = !(hasTtt || hasCf4 || hasOth);
+  if (savedTttEl) savedTttEl.hidden = !hasTtt;
+  if (savedCf4El) savedCf4El.hidden = !hasCf4;
+  if (savedOthEl) savedOthEl.hidden = !hasOth;
+}
+
+continueTttBtn.addEventListener("click", () => {
+  const slot = readSlot("tic-tac-toe");
+  if (!slot) return;
+  play("enter");
+  show("ttt");
+  restoreTtt(slot);
+});
+continueCf4Btn.addEventListener("click", () => {
+  const slot = readSlot("connect-four");
+  if (!slot) return;
+  play("enter");
+  show("cf4");
+  restoreCf4(slot);
+});
+continueOthBtn.addEventListener("click", () => {
+  const slot = readSlot("othello");
+  if (!slot) return;
+  play("enter");
+  show("oth");
+  restoreOth(slot);
+});
+
+discardTttBtn.addEventListener("click", () => {
+  play("menu");
+  clearSlot("tic-tac-toe");
+  renderSaved();
+});
+discardCf4Btn.addEventListener("click", () => {
+  play("menu");
+  clearSlot("connect-four");
+  renderSaved();
+});
+discardOthBtn.addEventListener("click", () => {
+  play("menu");
+  clearSlot("othello");
+  renderSaved();
 });
 
 othBotToggleEl.addEventListener("click", () => {
@@ -929,6 +1113,7 @@ function cf4BotTurn() {
       cf4Game = dropDisc(cf4Game, botCol);
       cf4Moves.push(botCol);
       settleCf4(cf4Game);
+      saveCf4();
     }
     renderCf4();
   }, delay);
@@ -942,6 +1127,7 @@ function handleCf4Drop(col) {
   cf4Moves.push(col);
   settleCf4(cf4Game);
   cf4BotTurn();
+  saveCf4();
   renderCf4();
 }
 
@@ -967,6 +1153,7 @@ function startCf4Round() {
     cf4StartingPlayer = winner;
     cf4Game = createCf4Game(winner);
     cf4Moves = [];
+    clearSlot("connect-four"); // a fresh round overwrites the old saved slot (D-1)
     renderCf4();
     cf4BotTurn();
     renderCf4();
@@ -992,6 +1179,47 @@ cf4BotToggleEl.addEventListener("click", () => {
   }
   renderCf4();
 });
+
+// ---- Save & Resume: Connect Four (DR-11 S-1/S-2) ----
+function saveCf4() {
+  if (cf4Game.winner || cf4Game.draw) {
+    clearSlot("connect-four");
+    return;
+  }
+  if (cf4Moves.length === 0) return; // a fresh round is not a saved game
+  writeSlot("connect-four", createSnapshot({
+    game: "connect-four",
+    moves: cf4Moves,
+    scores: cf4Scores,
+    streaks: cf4Streaks,
+    botMode: cf4BotMode,
+    turn: cf4Game.turn,
+    startingPlayer: cf4StartingPlayer,
+  }));
+}
+
+function restoreCf4(snapshot) {
+  const g = replaySnapshot(snapshot, GAME_API);
+  if (!g) {
+    clearSlot("connect-four");
+    return false;
+  }
+  cf4Game = g;
+  cf4Moves = [...snapshot.moves];
+  cf4Scores = { X: snapshot.scores.X, O: snapshot.scores.O, draws: snapshot.scores.draws };
+  cf4Streaks = { X: snapshot.streaks.X, O: snapshot.streaks.O };
+  cf4BotMode = snapshot.botMode;
+  cf4StartingPlayer = snapshot.startingPlayer;
+  botThinking = false;
+  cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
+  cf4BotToggleEl.textContent = cf4BotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
+    // Bot owns O: re-arm its turn exactly like a live round.
+    cf4BotTurn();
+  }
+  renderCf4();
+  return true;
+}
 
 function selectCf4Tier(tier) {
   cf4Tier = tier;
