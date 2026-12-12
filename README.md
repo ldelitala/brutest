@@ -2,8 +2,8 @@
 
 BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a blood-heavy dark theme with cabinet chrome, a marquee and pixel-art
-logo, three playable games, zombie-themed sound effects, a local high-score
-table, and match history. Everything runs client-side; scores and settings live
+logo, three playable games, zombie-themed sound effects, a persistent leaderboard
+that ranks you and your local pass-and-play rivals by name, and match history. Everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
 avatar once and the cabinet greets you by name across games and visits.
 
@@ -19,7 +19,7 @@ avatar once and the cabinet greets you by name across games and visits.
 
 ```sh
 npm install      # no dependencies — just metadata
-npm test         # run the test suite (pure game logic, high-score, sound, palette)
+npm test         # run the test suite (pure game logic, leaderboard, sound, palette)
 npm run serve    # serve the app on http://localhost:4173
 ```
 
