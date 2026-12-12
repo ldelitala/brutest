@@ -253,6 +253,66 @@ h2 {
   box-shadow: none;
 }
 
+/* ---------- Season banner (weekly champion) ---------- */
+.season-banner {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--x);
+  text-shadow: 0 0 8px var(--glow-r);
+}
+
+/* ---------- Daily challenge card ---------- */
+.daily-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  margin: 0 0 8px;
+}
+.daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.daily-line {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.daily-game {
+  color: var(--x);
+}
+.daily-mode {
+  color: var(--o);
+}
+.daily-state {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.daily-state[data-state="open"] {
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.daily-state[data-state="done"] {
+  color: var(--x);
+  border: 1px solid rgba(93, 255, 107, 0.4);
+  text-shadow: 0 0 8px var(--glow-g);
+}
+.daily-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* ---------- High-score table ---------- */
 .highscore {
   border: 1px solid var(--border);
@@ -292,14 +352,90 @@ h2 {
 .highscore-table .hs-game {
   font-weight: 700;
 }
-.highscore-table .hs-best {
+.highscore-table .hs-rank {
   color: var(--x);
   font-weight: 800;
 }
-.highscore-table .hs-leader {
+.highscore-table .hs-name {
   color: var(--o);
+  font-weight: 700;
+}
+.highscore-table .hs-wins {
+  color: var(--x);
+}
+.highscore-table .hs-draws {
+  color: var(--muted);
 }
 .highscore-table .hs-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* ---------- Trophy shelf (decorative badges) ---------- */
+.trophy-shelf {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  margin: 8px 0;
+}
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.trophy {
+  border-radius: 10px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  min-height: 88px;
+}
+.trophy-earned {
+  border: 1px solid rgba(93, 255, 107, 0.35);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 12px var(--glow-g);
+}
+.trophy-locked {
+  border: 1px dashed var(--border);
+  background: rgba(58, 36, 56, 0.2);
+  color: var(--muted);
+}
+.trophy-icon {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+.trophy-lock {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--muted);
+}
+.trophy-name {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.trophy-earned .trophy-name {
+  color: var(--x);
+}
+.trophy-desc {
+  font-size: 10px;
+  color: var(--muted);
+  font-style: italic;
+}
+.trophy-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
   color: var(--muted);
   font-style: italic;
 }
@@ -311,6 +447,122 @@ h2 {
 
 .sound-toggle[aria-pressed="true"] {
   color: var(--muted);
+}
+
+/* ---------- Player identity (name + avatar) ---------- */
+.greeting {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--o);
+  text-shadow: 0 0 8px var(--glow-r);
+}
+.setup-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 61, 94, 0.5);
+  border-radius: 12px;
+  background: rgba(255, 31, 61, 0.1);
+  font-size: 12px;
+}
+.setup-prompt p {
+  margin: 0;
+}
+.profile-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.profile-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.5);
+}
+.avatar-initials {
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  color: var(--x);
+}
+.avatar-svg {
+  display: block;
+}
+.profile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profile-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+}
+.profile-fields {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.profile-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.profile-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+#profile-name {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 7px 10px;
+  font-size: 13px;
+  width: 160px;
+}
+.profile-avatars {
+  display: flex;
+  gap: 6px;
+}
+.avatar-option {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.avatar-option[aria-pressed="true"] {
+  border-color: var(--win);
+  color: var(--win);
+  box-shadow: 0 0 0 2px rgba(255, 61, 94, 0.25);
 }
 
 /* ---------- Game pages ---------- */

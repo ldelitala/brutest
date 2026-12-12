@@ -1,0 +1,16 @@
+// Contract: attributed match record (DR-9). Inert schema — types only, no runtime code.
+// Extends the existing history record (src/history.js). Old records without
+// players/winnerName must still render (back-compat).
+// Shared by S-3 (writes names) and S-2 (reads outcome names for ranking).
+
+/**
+ * @typedef {Object} AttributedMatch
+ * @property {string} id        - Unique id (Date.now().toString(36) + seq).
+ * @property {string} timestamp - ISO timestamp.
+ * @property {"tic-tac-toe"|"connect-four"|"othello"} game
+ * @property {"X"|"O"|"draw"} result
+ * @property {number[]} moves   - Played moves in order (replay source of truth).
+ * @property {string} mode      - "Easy" | "Human vs Human".
+ * @property {Array<{side:"X"|"O", name:string, avatar?:string}>} players
+ * @property {string} winnerName - Identity name of the winner, or "Rival"; "draw" → "".
+ */
