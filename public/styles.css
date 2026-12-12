@@ -292,12 +292,19 @@ h2 {
 .highscore-table .hs-game {
   font-weight: 700;
 }
-.highscore-table .hs-best {
+.highscore-table .hs-rank {
   color: var(--x);
   font-weight: 800;
 }
-.highscore-table .hs-leader {
+.highscore-table .hs-name {
   color: var(--o);
+  font-weight: 700;
+}
+.highscore-table .hs-wins {
+  color: var(--x);
+}
+.highscore-table .hs-draws {
+  color: var(--muted);
 }
 .highscore-table .hs-empty {
   color: var(--muted);
