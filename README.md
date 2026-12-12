@@ -5,7 +5,8 @@ arcade: a blood-heavy dark theme with cabinet chrome, a marquee and pixel-art
 logo, three playable games, zombie-themed sound effects, a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. Everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
-avatar once and the cabinet greets you by name across games and visits.
+avatar once and the cabinet greets you by name across games and visits; every
+win is credited to your name on scorecards, status banners, and match history.
 
 ## Games
 
