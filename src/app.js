@@ -10,10 +10,20 @@ import {
 import { createStreak, recordResult } from "./streak.js";
 import { botMove } from "./bot.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
-import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory } from "./history.js";
+import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
-import { createHighScores, recordOutcome as recordHighOutcome, bestScore, leadingPlayer, hasPlayed } from "./highscore.js";
+import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
+import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
+import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
+import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel } from "./daily.js";
+import {
+  readAchievements,
+  writeAchievements,
+  evaluateMatch,
+  unlockDailyBadge,
+  BADGES,
+} from "./achievements.js";
 import {
   createGame as createOthelloGame,
   createScoreboard as createOthelloScoreboard,
@@ -21,6 +31,7 @@ import {
   legalMoves,
   placeDisc,
   recordOutcome as recordOthelloOutcome,
+  flipsFor,
 } from "./othello.js";
 
 // ---------- Tic-Tac-Toe ----------
@@ -63,7 +74,12 @@ function show(view) {
     el.hidden = !isActive(nav, id);
   }
   if (isActive(nav, "history")) renderHistory();
-  if (isActive(nav, "home")) renderHighScores();
+  if (isActive(nav, "home")) {
+    renderHighScores();
+    renderSeason();
+    renderDaily();
+    renderAchievements();
+  }
 }
 
 // ---- Menu sounds on navigation ----
@@ -77,46 +93,149 @@ function playMenu() {
 function playNav() {
   play("nav");
 }
-// ---- High-score table (local session) ----
+// ---- Leaderboard (named, persistent) ----
 const highscoreBody = document.getElementById("highscore-body");
-let highScores = createHighScores();
+let leaderboard = readLeaderboard();
 const HIGHSCORE_GAMES = [
   { key: "ttt", label: "Tic-Tac-Toe" },
   { key: "cf4", label: "Connect Four" },
   { key: "oth", label: "Othello" },
 ];
 
+// ---- Season loop (DR-10 S-1) ----
+// On boot, if the ISO week rolled over, the finished week's leaderboard
+// champion is crowned and the leaderboard resets for the new season. A
+// first-run user enters a fresh season with no champion.
+const seasonBannerEl = document.getElementById("season-banner");
+let season = readSeason();
+const bootRollover = applySeasonRollover(season, seasonIdFromDate(new Date()), leaderboard);
+season = bootRollover.season;
+leaderboard = bootRollover.leaderboard;
+if (bootRollover.rolledOver) {
+  writeSeason(season);
+  writeLeaderboard(leaderboard);
+}
+
+function renderSeason() {
+  if (!seasonBannerEl) return;
+  seasonBannerEl.textContent = seasonLabel(season);
+}
+
+// ---- Daily challenge (DR-10 S-2) ----
+// On boot, a stored daily for an older day is replaced with a fresh pick for
+// today (done resets). The pick is deterministic per date, so reloads on the
+// same day keep the same challenge. Completion is evaluated when a match is
+// recorded (addMatch) and grants one +1 leaderboard point to the identity
+// player; already-done stays done (one reward per day).
+const dailyGameEl = document.getElementById("daily-game");
+const dailyModeEl = document.getElementById("daily-mode");
+const dailyStateEl = document.getElementById("daily-state");
+let daily = readDaily();
+const bootDaily = refreshDaily(daily, new Date());
+if (bootDaily !== daily) {
+  daily = bootDaily;
+  writeDaily(daily);
+}
+
+function renderDaily() {
+  if (!dailyGameEl) return;
+  dailyGameEl.textContent = gameLabel(daily.game) || "—";
+  if (dailyModeEl) dailyModeEl.textContent = daily.mode || "—";
+  if (dailyStateEl) {
+    dailyStateEl.textContent = daily.done
+      ? "Done — +1 point banked"
+      : "Open — finish today's game to bank +1 point";
+    dailyStateEl.dataset.state = daily.done ? "done" : "open";
+  }
+}
+
+function evaluateDaily(match) {
+  if (daily.done || !match || !isDailyComplete(daily, match)) return;
+  daily = { ...daily, done: true };
+  leaderboard = grantDailyReward(leaderboard, daily, displayName(identity));
+  writeDaily(daily);
+  writeLeaderboard(leaderboard);
+  achievements = unlockDailyBadge(achievements);
+  renderDaily();
+  renderHighScores();
+  renderAchievements();
+}
+
+// ---- Achievements (DR-10 S-3) ----
+// A decorative trophy shelf: badges unlock from a first win, a three-win
+// streak, a win in each game, completing a daily challenge, and playing three
+// days straight. Purely decorative — no badge ever gates a feature (D-5).
+// Unlocked ids persist under "brutest-achievements"; evaluation state
+// (streak, won games, play-day run) survives reloads inside the same store.
+const trophyShelfEl = document.getElementById("trophy-shelf");
+let achievements = readAchievements();
+
+function renderAchievements() {
+  if (!trophyShelfEl) return;
+  trophyShelfEl.innerHTML = "";
+  for (const badge of BADGES) {
+    const earned = achievements.unlocked.includes(badge.id);
+    const el = document.createElement("div");
+    el.className = "trophy" + (earned ? " trophy-earned" : " trophy-locked");
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", earned ? `${badge.label} — unlocked` : `${badge.label} — locked`);
+    if (earned) {
+      // Inline SVG trophy mark (project rule: procedural marks only, no emoji).
+      el.innerHTML = `<svg class="trophy-icon" viewBox="0 0 24 24" aria-hidden="true"><g style="stroke: var(--x)" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h12v6a6 6 0 0 1-12 0V6Z"/><path d="M6 6H4a2.5 2.5 0 0 0 0 5h2M18 6h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M12 15v4M9.5 19h5"/></g></svg>`;
+    } else {
+      el.innerHTML = `<span class="trophy-lock">?</span>`;
+    }
+    const name = document.createElement("span");
+    name.className = "trophy-name";
+    name.textContent = badge.label;
+    const desc = document.createElement("span");
+    desc.className = "trophy-desc";
+    desc.textContent = badge.desc;
+    el.append(name, desc);
+    trophyShelfEl.appendChild(el);
+  }
+}
+
+// Player names are user input, so escape them before injecting HTML.
+function escHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function renderHighScores() {
   if (!highscoreBody) return;
   highscoreBody.innerHTML = "";
   let any = false;
   for (const { key, label } of HIGHSCORE_GAMES) {
-    const best = bestScore(highScores, key);
-    const leader = leadingPlayer(highScores, key);
-    const tr = document.createElement("tr");
-    if (!hasPlayed(highScores, key)) {
-      tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-empty" colspan="2">—</td>`;
+    const rows = rankedRows(leaderboard, key);
+    if (rows.length === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-empty" colspan="4">—</td>`;
+      highscoreBody.appendChild(tr);
     } else {
       any = true;
-      if (best > 0) {
-        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-best">${best}</td><td class="hs-leader">${leader ? `Player ${leader}` : "tied"}</td>`;
-      } else {
-        // Draw-only session: no winner to crown, but rounds were recorded.
-        const draws = highScores[key].draws;
-        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-best">${draws} draw${draws === 1 ? "" : "s"}</td><td class="hs-leader">drawn</td>`;
+      for (const row of rows) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-rank">${row.rank}</td><td class="hs-name">${escHtml(row.name)}</td><td class="hs-wins">${row.wins}</td><td class="hs-draws">${row.draws}</td>`;
+        highscoreBody.appendChild(tr);
       }
     }
-    highscoreBody.appendChild(tr);
   }
   if (!any) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="hs-empty" colspan="3">No scores yet — finish a round to top the board.</td>`;
+    tr.innerHTML = `<td class="hs-empty" colspan="5">No scores yet — finish a round to top the board.</td>`;
     highscoreBody.appendChild(tr);
   }
 }
 
-function recordHighScore(game, result) {
-  highScores = recordHighOutcome(highScores, game, result);
+function recordHighScore(game, result, isBot) {
+  const sides = resolveSides(isBot, displayName(identity));
+  leaderboard = recordLeaderboardOutcome(leaderboard, game, result, sides);
+  writeLeaderboard(leaderboard);
   renderHighScores();
 }
 
@@ -126,6 +245,106 @@ tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+
+// ---- Player identity (name + avatar, persistent) ----
+// One local identity lives in localStorage (key "brutest-identity"). Setup is
+// optional and skippable: the prompt is a banner, never a gate, and an unset
+// identity renders the default "Player" label everywhere.
+const identityGreetingEl = document.getElementById("identity-greeting");
+const identityPromptEl = document.getElementById("identity-prompt");
+const identitySkipBtn = document.getElementById("identity-skip-btn");
+const profileAvatarEl = document.getElementById("profile-avatar");
+const profileNameEl = document.getElementById("profile-name");
+const identitySaveBtn = document.getElementById("identity-save-btn");
+const avatarOptionEls = document.querySelectorAll(".avatar-option");
+
+let identity = readIdentity();
+let identityAvatar = AVATARS.includes(identity.avatar) ? identity.avatar : "initials";
+let promptDismissed = false;
+
+// Procedural avatar marks only — initials text or inline bone/blood SVG, no
+// emoji or AI-generated imagery per project rules.
+const AVATAR_MARKS = {
+  initials: (initials) => `<span class="avatar-initials">${initials}</span>`,
+  bone: `<svg class="avatar-svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><g style="stroke: var(--o)" fill="none" stroke-width="5" stroke-linecap="round"><rect x="12" y="19" width="24" height="10" rx="4"/><circle cx="12" cy="16" r="6"/><circle cx="36" cy="16" r="6"/><circle cx="12" cy="32" r="6"/><circle cx="36" cy="32" r="6"/></g></svg>`,
+  blood: `<svg class="avatar-svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path style="fill: var(--o)" d="M24 6 C33 18 39 26 39 33 a15 15 0 0 1 -30 0 C9 26 15 18 24 6 Z"/></svg>`,
+};
+
+function renderAvatar() {
+  if (!profileAvatarEl) return;
+  if (identityAvatar === "initials") {
+    const previewName = profileNameEl ? profileNameEl.value : identity.name;
+    profileAvatarEl.innerHTML = AVATAR_MARKS.initials(initialsOf({ name: previewName }));
+  } else {
+    profileAvatarEl.innerHTML = AVATAR_MARKS[identityAvatar];
+  }
+}
+
+function renderIdentity() {
+  const name = displayName(identity);
+  if (identityGreetingEl) identityGreetingEl.textContent = `Welcome back, ${name}`;
+  const hasIdentity = identity.name.trim() !== "";
+  if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
+  if (profileNameEl) profileNameEl.value = identity.name;
+  avatarOptionEls.forEach((btn) => {
+    const active = btn.dataset.avatar === identityAvatar;
+    btn.setAttribute("aria-pressed", String(active));
+  });
+  renderAvatar();
+}
+
+avatarOptionEls.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    play("menu");
+    identityAvatar = btn.dataset.avatar;
+    renderIdentity();
+  });
+});
+
+identitySaveBtn.addEventListener("click", () => {
+  play("menu");
+  const name = profileNameEl.value.trim();
+  identity = writeIdentity({
+    name,
+    avatar: identityAvatar,
+    createdAt: identity.createdAt || new Date().toISOString(),
+  });
+  renderIdentity();
+  renderScoreLabels();
+});
+
+identitySkipBtn.addEventListener("click", () => {
+  play("menu");
+  promptDismissed = true;
+  renderIdentity();
+});
+
+renderIdentity();
+renderScoreLabels();
+
+// ---- Name attribution (DR-9 S-3) ----
+// Status banners and score-card labels name the human side (X) from the
+// identity; the O side keeps its generic "Player O" label. History rows use
+// the attributed winnerName instead ("<name> won" vs "Rival won").
+function sideName(side) {
+  return side === "X" ? displayName(identity) : "Player O";
+}
+
+function renderScoreLabels() {
+  for (const root of [gameTtt, gameCf4, gameOth]) {
+    if (!root) continue;
+    const xScore = root.querySelector(".score-val.accent-x");
+    if (xScore) {
+      const label = xScore.closest(".score-card")?.querySelector(".score-label");
+      if (label) label.textContent = displayName(identity);
+    }
+    const oScore = root.querySelector(".score-val.accent-o");
+    if (oScore) {
+      const label = oScore.closest(".score-card")?.querySelector(".score-label");
+      if (label) label.textContent = "Player O";
+    }
+  }
+}
 
 // ---- Tic-Tac-Toe ----
 const boardEl = document.getElementById("ttt-board");
@@ -172,13 +391,13 @@ function render() {
   });
 
   if (game.winner) {
-    statusEl.textContent = `Player ${game.winner} wins the round!`;
+    statusEl.textContent = `${sideName(game.winner)} wins the round!`;
     statusEl.dataset.tone = "win";
   } else if (game.draw) {
     statusEl.textContent = "Draw round — evenly matched.";
     statusEl.dataset.tone = "draw";
   } else {
-    statusEl.textContent = `Player ${game.turn}'s turn`;
+    statusEl.textContent = `${sideName(game.turn)}'s turn`;
     statusEl.dataset.tone = "active";
   }
 
@@ -244,7 +463,7 @@ function settleTtt(moveGame) {
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
-    recordHighScore("ttt", moveGame.winner ?? "draw");
+    recordHighScore("ttt", moveGame.winner ?? "draw", botMode);
     recordTttMatch();
   }
 }
@@ -282,6 +501,10 @@ function handleCellClick(index) {
 function addMatch(match) {
   history = recordMatch(history, match);
   persistHistory();
+  evaluateDaily(match);
+  achievements = evaluateMatch(achievements, match);
+  writeAchievements(achievements);
+  renderAchievements();
   renderHistory();
 }
 
@@ -289,14 +512,16 @@ function recordTttMatch() {
   const result = game.winner ?? (game.draw ? "draw" : null);
   if (!result) return;
   matchSeq += 1;
-  addMatch({
+  addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
     timestamp: new Date().toISOString(),
     game: "tic-tac-toe",
     result,
     moves: [...tttMoves],
     mode: botMode ? TIER_LABEL[tttTier] : "Human vs Human",
-  });
+    sides: resolveSides(botMode, displayName(identity)),
+    avatar: identityAvatar,
+  }));
 }
 
 function startTttRound() {
@@ -380,6 +605,7 @@ let othStreaks = createStreak();
 let othStartingPlayer = "X";
 let othPrevBoard = null; // board before the last move, used to animate flips
 let othNote = ""; // e.g. "O has no legal move — X plays again."
+let othMoves = [];
 
 function othRender() {
   const over = othGame.winner !== null || othGame.draw;
@@ -412,13 +638,13 @@ function othRender() {
   othCountEl.textContent = `X ${x} · O ${o}`;
 
   if (othGame.winner) {
-    othStatusEl.textContent = `Player ${othGame.winner} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
+    othStatusEl.textContent = `${sideName(othGame.winner)} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
     othStatusEl.dataset.tone = "win";
   } else if (othGame.draw) {
     othStatusEl.textContent = `Draw round — ${x} discs each.`;
     othStatusEl.dataset.tone = "draw";
   } else {
-    othStatusEl.textContent = othNote || `Player ${othGame.turn}'s turn`;
+    othStatusEl.textContent = othNote || `${sideName(othGame.turn)}'s turn`;
     othStatusEl.dataset.tone = "active";
   }
 
@@ -455,11 +681,13 @@ function handleOthClick(row, col) {
   othPrevBoard = othGame.board;
   othGame = next;
   othNote = "";
+  othMoves.push(row * 8 + col);
 
   if (othGame.winner || othGame.draw) {
     othScores = recordOthelloOutcome(othScores, othGame);
     othStreaks = recordResult(othStreaks, othGame);
-    recordHighScore("oth", othGame.winner ?? "draw");
+    recordHighScore("oth", othGame.winner ?? "draw", false);
+    recordOthMatch();
     if (othGame.winner) play("win");
     else play("draw");
   } else {
@@ -467,9 +695,25 @@ function handleOthClick(row, col) {
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
-    othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+    othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
   }
   othRender();
+}
+
+function recordOthMatch() {
+  const result = othGame.winner ?? (othGame.draw ? "draw" : null);
+  if (!result) return;
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "othello",
+    result,
+    moves: [...othMoves],
+    mode: "Human vs Human",
+    sides: resolveSides(false, displayName(identity)),
+    avatar: identityAvatar,
+  }));
 }
 
 othNewRoundBtn.addEventListener("click", () => {
@@ -478,6 +722,7 @@ othNewRoundBtn.addEventListener("click", () => {
   othGame = createOthelloGame(othStartingPlayer);
   othPrevBoard = null;
   othNote = "";
+  othMoves = [];
   othRender();
 });
 
@@ -489,6 +734,7 @@ othResetScoresBtn.addEventListener("click", () => {
   othGame = createOthelloGame("X");
   othPrevBoard = null;
   othNote = "";
+  othMoves = [];
   othRender();
 });
 
@@ -540,13 +786,13 @@ function renderCf4() {
   }
 
   if (cf4Game.winner) {
-    cf4StatusEl.textContent = `Player ${cf4Game.winner} connects four!`;
+    cf4StatusEl.textContent = `${sideName(cf4Game.winner)} connects four!`;
     cf4StatusEl.dataset.tone = "win";
   } else if (cf4Game.draw) {
     cf4StatusEl.textContent = "Draw — board full, no winner.";
     cf4StatusEl.dataset.tone = "draw";
   } else {
-    cf4StatusEl.textContent = `Player ${cf4Game.turn}'s turn`;
+    cf4StatusEl.textContent = `${sideName(cf4Game.turn)}'s turn`;
     cf4StatusEl.dataset.tone = "active";
   }
 
@@ -578,7 +824,7 @@ function settleCf4(moveGame) {
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
-    recordHighScore("cf4", moveGame.winner ?? "draw");
+    recordHighScore("cf4", moveGame.winner ?? "draw", cf4BotMode);
     recordCf4Match();
   }
 }
@@ -613,14 +859,16 @@ function recordCf4Match() {
   const result = cf4Game.winner ?? (cf4Game.draw ? "draw" : null);
   if (!result) return;
   matchSeq += 1;
-  addMatch({
+  addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
     timestamp: new Date().toISOString(),
     game: "connect-four",
     result,
     moves: [...cf4Moves],
     mode: cf4BotMode ? "Easy" : "Human vs Human",
-  });
+    sides: resolveSides(cf4BotMode, displayName(identity)),
+    avatar: identityAvatar,
+  }));
 }
 
 function startCf4Round() {
@@ -706,8 +954,16 @@ function renderHistory() {
   }
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
-    const gameLabel = match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : "Connect Four";
-    const resultLabel = match.result === "X" ? "X win" : match.result === "O" ? "O win" : "draw";
+    const gameLabel =
+      match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : match.game === "connect-four" ? "Connect Four" : "Othello";
+    // Attributed records show the winner's name ("Deli won"/"Rival won"); old
+    // records without winnerName fall back to the bare "X win"/"O win".
+    const resultLabel =
+      match.result === "X"
+        ? (match.winnerName ? `${match.winnerName} won` : "X win")
+        : match.result === "O"
+          ? (match.winnerName ? `${match.winnerName} won` : "O win")
+          : "draw";
     const time = new Date(match.timestamp).toLocaleString();
     const row = document.createElement("button");
     row.type = "button";
@@ -742,8 +998,20 @@ function replayMatch(id) {
     replayTimer = null;
   }
   const isTtt = match.game === "tic-tac-toe";
-  show(isTtt ? "ttt" : "cf4");
-  let g = isTtt ? createGame("X") : createCf4Game("X");
+  const isCf4 = match.game === "connect-four";
+  const isOth = match.game === "othello";
+  show(isTtt ? "ttt" : isCf4 ? "cf4" : "oth");
+  let g;
+  if (isOth) {
+    // Othello moves are only legal for the actual starting side, so infer the
+    // coin-flip start from the first recorded move (moves-only replay).
+    const first = match.moves[0];
+    const start =
+      flipsFor(createOthelloGame("X").board, Math.floor(first / 8), first % 8, "X").length > 0 ? "X" : "O";
+    g = createOthelloGame(start);
+  } else {
+    g = isTtt ? createGame("X") : createCf4Game("X");
+  }
   let i = 0;
   replayTimer = setInterval(() => {
     if (i >= match.moves.length) {
@@ -752,14 +1020,18 @@ function replayMatch(id) {
       return;
     }
     const mv = match.moves[i];
-    g = isTtt ? playMove(g, mv) : dropDisc(g, mv);
+    if (isOth) othPrevBoard = g.board;
+    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : placeDisc(g, Math.floor(mv / 8), mv % 8);
     i++;
     if (isTtt) {
       game = g;
       render();
-    } else {
+    } else if (isCf4) {
       cf4Game = g;
       renderCf4();
+    } else {
+      othGame = g;
+      othRender();
     }
   }, 320);
 }
