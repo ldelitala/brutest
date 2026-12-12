@@ -598,6 +598,9 @@ const othStreakXEl = document.getElementById("oth-streak-x");
 const othStreakOEl = document.getElementById("oth-streak-o");
 const othNewRoundBtn = document.getElementById("oth-new-round-btn");
 const othResetScoresBtn = document.getElementById("oth-reset-scores-btn");
+const othBotToggleEl = document.getElementById("oth-bot-toggle");
+const othDifficultyEl = document.getElementById("oth-difficulty");
+const othDiffBtns = document.querySelectorAll("#oth-difficulty .diff-btn");
 
 let othGame = createOthelloGame("X");
 let othScores = createOthelloScoreboard();
@@ -605,6 +608,9 @@ let othStreaks = createStreak();
 let othStartingPlayer = "X";
 let othPrevBoard = null; // board before the last move, used to animate flips
 let othNote = ""; // e.g. "O has no legal move — X plays again."
+let othTier = getDifficulty("oth");
+let othBotMode = false;
+let othBotThinking = false;
 let othMoves = [];
 
 function othRender() {
@@ -628,7 +634,7 @@ function othRender() {
       button.classList.add("cell-flipped");
     }
     if (cell === null && hints.has(idx)) button.classList.add("cell-hint");
-    button.disabled = cell !== null || over;
+    button.disabled = cell !== null || over || othBotThinking;
     button.addEventListener("click", () => handleOthClick(row, col));
     othBoardEl.appendChild(button);
   });
@@ -667,17 +673,15 @@ function othRender() {
           ? othScoreDrawsEl
           : null;
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
+
+  othDifficultyEl.hidden = !othBotMode;
 }
 
-function handleOthClick(row, col) {
+// Apply a legal Othello move and run the shared bookkeeping (scores, streaks,
+// high scores, sounds, pass note).
+function othPlay(row, col) {
   const mover = othGame.turn;
-  let next;
-  try {
-    next = placeDisc(othGame, row, col);
-  } catch {
-    return; // illegal placement: ignore the click
-  }
-
+  const next = placeDisc(othGame, row, col);
   othPrevBoard = othGame.board;
   othGame = next;
   othNote = "";
@@ -686,7 +690,7 @@ function handleOthClick(row, col) {
   if (othGame.winner || othGame.draw) {
     othScores = recordOthelloOutcome(othScores, othGame);
     othStreaks = recordResult(othStreaks, othGame);
-    recordHighScore("oth", othGame.winner ?? "draw", false);
+    recordHighScore("oth", othGame.winner ?? "draw", othBotMode);
     recordOthMatch();
     if (othGame.winner) play("win");
     else play("draw");
@@ -697,7 +701,39 @@ function handleOthClick(row, col) {
     const skipped = mover === "X" ? "O" : "X";
     othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
   }
+}
+
+function handleOthClick(row, col) {
+  if (othBotMode && othGame.turn !== "X") return; // human is X; bot owns O
+  try {
+    othPlay(row, col);
+  } catch {
+    return; // illegal placement: ignore the click
+  }
+  othBotTurn();
   othRender();
+}
+
+function othBotTurn() {
+  if (!othBotMode || othGame.winner || othGame.draw || othGame.turn !== "O" || othBotThinking) return;
+  othBotThinking = true;
+  othRender();
+  const tier = othTier;
+  // Hard thinks ~800-1600ms; Easy/Medium keep the existing random 900-2500ms pace.
+  const delay =
+    tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
+  setTimeout(() => {
+    const botIdx = botMove(othGame, tier);
+    othBotThinking = false;
+    if (botIdx !== null) {
+      othPlay(Math.floor(botIdx / 8), botIdx % 8);
+    }
+    othRender();
+    // Human (X) passed: turn stays O, so the bot must keep playing.
+    if (!(othGame.winner || othGame.draw) && othGame.turn === "O") {
+      othBotTurn();
+    }
+  }, delay);
 }
 
 function recordOthMatch() {
@@ -710,8 +746,8 @@ function recordOthMatch() {
     game: "othello",
     result,
     moves: [...othMoves],
-    mode: "Human vs Human",
-    sides: resolveSides(false, displayName(identity)),
+    mode: othBotMode ? TIER_LABEL[othTier] : "Human vs Human",
+    sides: resolveSides(othBotMode, displayName(identity)),
     avatar: identityAvatar,
   }));
 }
@@ -723,6 +759,8 @@ othNewRoundBtn.addEventListener("click", () => {
   othPrevBoard = null;
   othNote = "";
   othMoves = [];
+  othRender();
+  othBotTurn();
   othRender();
 });
 
@@ -736,7 +774,38 @@ othResetScoresBtn.addEventListener("click", () => {
   othNote = "";
   othMoves = [];
   othRender();
+  othBotTurn();
+  othRender();
 });
+
+othBotToggleEl.addEventListener("click", () => {
+  play("menu");
+  othBotMode = !othBotMode;
+  othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
+  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
+    // Bot opens the round as O.
+    othBotTurn();
+  }
+  othRender();
+});
+
+function selectOthTier(tier) {
+  othTier = tier;
+  setDifficulty("oth", tier);
+  for (const btn of othDiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of othDiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectOthTier(btn.dataset.tier);
+  });
+}
+
+selectOthTier(othTier);
 
 show("home");
 render();
