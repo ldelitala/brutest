@@ -18,7 +18,35 @@
             <div class="logo-mark"></div>
           </div>
           <p class="tagline">brutto test — the blood keeps coming</p>
+          <p id="identity-greeting" class="greeting" role="status"></p>
         </div>
+
+        <div id="identity-prompt" class="setup-prompt" aria-label="Set up your player identity">
+          <p>Set your name and avatar once — the cabinet greets you by name across games and visits.</p>
+          <button id="identity-skip-btn" type="button" class="btn btn-secondary">Skip</button>
+        </div>
+
+        <section class="profile-card" aria-label="Player profile">
+          <div class="profile-head">
+            <div id="profile-avatar" class="profile-avatar" aria-hidden="true"></div>
+            <div class="profile-copy">
+              <h2 class="panel-title">Player Profile</h2>
+              <p class="profile-hint">Your name and mark follow you across games and visits.</p>
+            </div>
+          </div>
+          <div class="profile-fields">
+            <label class="profile-field" for="profile-name">
+              <span class="profile-label">Name</span>
+              <input id="profile-name" type="text" maxlength="24" placeholder="Player" autocomplete="off" />
+            </label>
+            <div class="profile-avatars" role="group" aria-label="Avatar mark">
+              <button type="button" class="avatar-option" data-avatar="initials" aria-pressed="true">Initials</button>
+              <button type="button" class="avatar-option" data-avatar="bone" aria-pressed="false">Bone</button>
+              <button type="button" class="avatar-option" data-avatar="blood" aria-pressed="false">Blood</button>
+            </div>
+            <button id="identity-save-btn" type="button" class="btn btn-primary">Save</button>
+          </div>
+        </section>
 
         <div class="game-tiles" role="list" aria-label="Game selection">
           <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">
@@ -39,11 +67,22 @@
           </div>
         </div>
 
-        <section class="highscore" aria-label="Local-session high scores">
-          <h2 class="panel-title">High Scores</h2>
+        <p id="season-banner" class="season-banner" aria-label="Current season"></p>
+
+        <section class="daily-card" aria-label="Today's daily challenge">
+          <div class="daily-head">
+            <h2 class="panel-title">Daily Challenge</h2>
+            <span id="daily-state" class="daily-state" data-state="open" role="status"></span>
+          </div>
+          <p class="daily-line"><strong id="daily-game" class="daily-game"></strong> · <span id="daily-mode" class="daily-mode"></span></p>
+          <p class="daily-hint">Finish a round of today's game to bank +1 leaderboard point. A new pick lands every day.</p>
+        </section>
+
+        <section class="highscore" aria-label="Leaderboard">
+          <h2 class="panel-title">Leaderboard</h2>
           <table class="highscore-table">
             <thead>
-              <tr><th>Game</th><th>Best</th><th>Leader</th></tr>
+              <tr><th>Game</th><th>Rank</th><th>Name</th><th>Wins</th><th>Draws</th></tr>
             </thead>
             <tbody id="highscore-body"></tbody>
           </table>
