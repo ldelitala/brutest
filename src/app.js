@@ -14,6 +14,7 @@ import { createNav, go, isActive } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
+import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
 import {
   createGame as createOthelloGame,
   createScoreboard as createOthelloScoreboard,
@@ -64,7 +65,10 @@ function show(view) {
     el.hidden = !isActive(nav, id);
   }
   if (isActive(nav, "history")) renderHistory();
-  if (isActive(nav, "home")) renderHighScores();
+  if (isActive(nav, "home")) {
+    renderHighScores();
+    renderSeason();
+  }
 }
 
 // ---- Menu sounds on navigation ----
@@ -86,6 +90,25 @@ const HIGHSCORE_GAMES = [
   { key: "cf4", label: "Connect Four" },
   { key: "oth", label: "Othello" },
 ];
+
+// ---- Season loop (DR-10 S-1) ----
+// On boot, if the ISO week rolled over, the finished week's leaderboard
+// champion is crowned and the leaderboard resets for the new season. A
+// first-run user enters a fresh season with no champion.
+const seasonBannerEl = document.getElementById("season-banner");
+let season = readSeason();
+const bootRollover = applySeasonRollover(season, seasonIdFromDate(new Date()), leaderboard);
+season = bootRollover.season;
+leaderboard = bootRollover.leaderboard;
+if (bootRollover.rolledOver) {
+  writeSeason(season);
+  writeLeaderboard(leaderboard);
+}
+
+function renderSeason() {
+  if (!seasonBannerEl) return;
+  seasonBannerEl.textContent = seasonLabel(season);
+}
 
 // Player names are user input, so escape them before injecting HTML.
 function escHtml(value) {
