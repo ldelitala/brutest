@@ -7,6 +7,8 @@
 // Data contract (DR-9): { players: { name: { ttt: {wins,draws}, cf4, oth } } }.
 // Human X = identity name; human O = the fixed local "Rival"; bot mode ranks
 // only the human (the bot never gets a row).
+// DR-10 S-1 adds an optional "seasonId" field stamped on a season reset; old
+// rows without it still parse.
 
 export const LEADERBOARD_KEY = "brutest-leaderboard";
 export const RIVAL_NAME = "Rival";
@@ -27,6 +29,12 @@ function defaultStorage() {
 // A fresh leaderboard: no players ranked yet.
 export function createLeaderboard() {
   return { players: {} };
+}
+
+// A fresh leaderboard for a new season (DR-10 S-1): no players ranked yet,
+// stamped with the season id. Old boards without a seasonId still parse.
+export function resetLeaderboard(seasonId) {
+  return { players: {}, seasonId };
 }
 
 // Resolve the owning sides that rank for a round.
@@ -139,7 +147,9 @@ export function sanitizeLeaderboard(value) {
       players[name] = per;
     }
   }
-  return { players };
+  const seasonId =
+    value && typeof value === "object" && typeof value.seasonId === "string" ? value.seasonId : "";
+  return seasonId ? { players, seasonId } : { players };
 }
 
 export function serializeLeaderboard(board) {

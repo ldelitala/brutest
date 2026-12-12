@@ -253,6 +253,17 @@ h2 {
   box-shadow: none;
 }
 
+/* ---------- Season banner (weekly champion) ---------- */
+.season-banner {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--x);
+  text-shadow: 0 0 8px var(--glow-r);
+}
+
 /* ---------- High-score table ---------- */
 .highscore {
   border: 1px solid var(--border);

@@ -7,6 +7,7 @@ that ranks you and your local pass-and-play rivals by name, and match history. E
 in your browser (localStorage only — no server, no account). Set a name and
 avatar once and the cabinet greets you by name across games and visits; every
 win is credited to your name on scorecards, status banners, and match history.
+The leaderboard resets each week (Monday) and crowns that week's champion.
 
 ## Games
 
