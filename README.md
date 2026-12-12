@@ -22,6 +22,10 @@ nothing is gated).
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
 
+Every game also has a **Demo** button: pick a tier for the X side and the O side
+and watch two bots duel the round on its own. Demos are watch-only — they never
+record scores, streaks, high scores, or match history.
+
 ## Run locally
 
 ```sh
