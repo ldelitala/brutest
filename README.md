@@ -12,7 +12,9 @@ Each day the cabinet picks one game and mode; finish a round of that game to
 bank +1 leaderboard point. Badges unlock from a first win, a three-win streak,
 a win in each game, completing a daily challenge, or playing three days
 straight — a trophy shelf on Home shows what you've earned (decorative only,
-nothing is gated).
+nothing is gated). A multi-move round (Tic-Tac-Toe, Connect Four, Othello)
+that you leave mid-way is saved automatically — Home lists a Continue button
+to pick up exactly where you stopped, and a Discard control drops the slot.
 
 ## Games
 
