@@ -89,6 +89,10 @@ const viewEls = {
 };
 
 function show(view) {
+  // A history replay is a preview that swaps the live round frame-by-frame;
+  // put the real round back before saving so a nav-away never persists replay
+  // frames or clears a real saved slot (DR-11 "no lost progress").
+  restoreReplayHold();
   // DR-11 S-1: save any in-progress multi-move round before leaving its page,
   // so navigating Home never loses progress.
   if (isActive(nav, "ttt")) saveTtt();
@@ -663,6 +667,7 @@ function restoreTtt(snapshot) {
   render();
   return true;
 }
+
 // ---------- Othello ----------
 
 const othBoardEl = document.getElementById("oth-board");
@@ -1418,6 +1423,7 @@ function openHistoryPage() {
     clearInterval(replayTimer);
     replayTimer = null;
   }
+  restoreReplayHold();
   playNav();
   show("history");
 }
@@ -1425,6 +1431,46 @@ function openHistoryPage() {
 function closeHistoryPage() {
   playNav();
   show("home");
+}
+
+// A history replay is a preview: it swaps the live round state frame-by-frame,
+// so a nav-away save could otherwise persist replay frames or clear a real
+// saved slot. Hold the real round and restore it when the preview ends.
+var replayHold = null; // var (not let): show("home") runs at boot before this line
+
+function restoreReplayHold() {
+  if (!replayHold) return;
+  const hold = replayHold;
+  replayHold = null;
+  if (hold.kind === "ttt") {
+    game = hold.state.game;
+    tttMoves = hold.state.tttMoves;
+    scores = hold.state.scores;
+    streaks = hold.state.streaks;
+    botMode = hold.state.botMode;
+    startingPlayer = hold.state.startingPlayer;
+    botThinking = hold.state.botThinking;
+    render();
+  } else if (hold.kind === "cf4") {
+    cf4Game = hold.state.cf4Game;
+    cf4Moves = hold.state.cf4Moves;
+    cf4Scores = hold.state.cf4Scores;
+    cf4Streaks = hold.state.cf4Streaks;
+    cf4BotMode = hold.state.cf4BotMode;
+    cf4StartingPlayer = hold.state.cf4StartingPlayer;
+    botThinking = hold.state.botThinking;
+    renderCf4();
+  } else {
+    othGame = hold.state.othGame;
+    othMoves = hold.state.othMoves;
+    othScores = hold.state.othScores;
+    othStreaks = hold.state.othStreaks;
+    othStartingPlayer = hold.state.othStartingPlayer;
+    othPrevBoard = hold.state.othPrevBoard;
+    othNote = hold.state.othNote;
+    botThinking = hold.state.botThinking;
+    othRender();
+  }
 }
 
 // ---- Match History ----
@@ -1505,6 +1551,12 @@ function replayMatch(id) {
   const isCf4 = match.game === "connect-four";
   const isOth = match.game === "othello";
   show(isTtt ? "ttt" : isCf4 ? "cf4" : "oth");
+  // Hold the real round so the preview frames never corrupt it (DR-11).
+  replayHold = isTtt
+    ? { kind: "ttt", state: { game, tttMoves, scores, streaks, botMode, startingPlayer, botThinking } }
+    : isCf4
+      ? { kind: "cf4", state: { cf4Game, cf4Moves, cf4Scores, cf4Streaks, cf4BotMode, cf4StartingPlayer, botThinking } }
+      : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
   if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
@@ -1521,6 +1573,7 @@ function replayMatch(id) {
     if (i >= match.moves.length) {
       clearInterval(replayTimer);
       replayTimer = null;
+      restoreReplayHold();
       return;
     }
     const mv = match.moves[i];

@@ -211,6 +211,20 @@ describe("BRUTEST: save/resume wiring", () => {
       assert.match(appSource, new RegExp(`getElementById\\(\"${id}\"\\)`), `app should wire ${id}`);
     }
   });
+
+  it("app.js isolates a history replay from the live round so a nav-away save never clears a real slot", () => {
+    const appSource = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+    assert.match(appSource, /(?:let|var) replayHold = null;/, "app should declare the replay hold");
+    assert.match(appSource, /function restoreReplayHold\(\)/, "app should restore the real round after a replay preview");
+    assert.match(appSource, /replayHold = isTtt/, "app should capture the live round before a replay");
+    const showIdx = appSource.indexOf("function show(");
+    const restoreIdx = appSource.indexOf("restoreReplayHold();");
+    const saveIdx = appSource.indexOf('if (isActive(nav, "ttt")) saveTtt();');
+    assert.ok(
+      showIdx !== -1 && restoreIdx !== -1 && saveIdx !== -1 && restoreIdx > showIdx && restoreIdx < saveIdx,
+      "show() should restore the real round before saving on nav-away",
+    );
+  });
 });
 
 describe("BRUTEST: resume replay (DR-11 S-2)", () => {
