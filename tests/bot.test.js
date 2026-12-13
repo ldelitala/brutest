@@ -2,7 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { botMove } from "../src/bot.js";
 import { createGame as createTtt, playMove } from "../src/tic-tac-toe.js";
-import { createGame as createCf4, dropDisc } from "../src/connect-four.js";
+import { createGame as createCf4, dropDisc, columnHeight } from "../src/connect-four.js";
+import {
+  createGame as createOth,
+  legalMoves as othLegalMoves,
+  placeDisc as placeOth,
+} from "../src/othello.js";
 
 describe("Mini Arcade: Easy-tier bot", () => {
   it("returns a random legal empty cell for Tic-Tac-Toe", () => {
@@ -73,6 +78,89 @@ function emptyCells(board) {
   }
   return empties;
 }
+
+// Build a CF4 game by dropping discs in order; X starts and players alternate.
+function cf4With(cols) {
+  let game = createCf4("X");
+  for (const col of cols) game = dropDisc(game, col);
+  return game;
+}
+
+function openCf4Cols(board) {
+  const open = [];
+  for (let col = 0; col < 7; col++) {
+    if (columnHeight(board, col) < 6) open.push(col);
+  }
+  return open;
+}
+
+describe("Mini Arcade: Connect Four bot tiers", () => {
+  it("easy returns a random legal open column", () => {
+    const game = createCf4("X");
+    const col = botMove(game, "easy");
+    assert.ok(col >= 0 && col <= 6, "column in range");
+    assert.ok(columnHeight(game.board, col) < 6, "column must be open");
+  });
+
+  it("medium takes an immediate winning column", () => {
+    // O has 3 stacked in column 0; turn O -> dropping 0 wins vertically.
+    const game = cf4With([1, 0, 2, 0, 1, 0, 2]);
+    assert.equal(game.turn, "O");
+    assert.equal(botMove(game, "medium"), 0);
+  });
+
+  it("medium blocks the opponent's immediate winning column", () => {
+    // X has 3 stacked in column 2; turn O must drop 2 to block X's vertical win.
+    const game = cf4With([2, 0, 2, 1, 2]);
+    assert.equal(game.turn, "O");
+    assert.equal(botMove(game, "medium"), 2);
+  });
+
+  it("medium prefers the center column on an open board", () => {
+    const game = createCf4("X");
+    assert.equal(botMove(game, "medium"), 3);
+  });
+
+  it("hard always returns a legal open column from random positions", () => {
+    for (let round = 0; round < 12; round++) {
+      let game = createCf4("X");
+      const drops = Math.floor(Math.random() * 18) + 2;
+      for (let i = 0; i < drops; i++) {
+        if (game.winner || game.draw) break;
+        const open = openCf4Cols(game.board);
+        if (open.length === 0) break;
+        game = dropDisc(game, open[Math.floor(Math.random() * open.length)]);
+      }
+      if (game.winner || game.draw) continue;
+      const col = botMove(game, "hard");
+      assert.ok(col !== null && col >= 0 && col <= 6, `hard move must be legal, got ${col}`);
+      assert.ok(columnHeight(game.board, col) < 6, "hard must pick an open column");
+    }
+  });
+
+  it("hard never makes an illegal drop and beats easy in a smoke run", () => {
+    let hardWins = 0;
+    let easyWins = 0;
+    let draws = 0;
+    const games = 6;
+    for (let round = 0; round < games; round++) {
+      const hardStarts = round % 2 === 0;
+      let game = createCf4(hardStarts ? "X" : "O");
+      while (!game.winner && !game.draw) {
+        const isHardTurn = game.turn === (hardStarts ? "X" : "O");
+        const col = isHardTurn ? botMove(game, "hard") : botMove(game, "easy");
+        assert.ok(col !== null && col >= 0 && col <= 6, "smoke move must be legal");
+        assert.ok(columnHeight(game.board, col) < 6, "smoke move must be an open column");
+        game = dropDisc(game, col);
+      }
+      const hardMark = hardStarts ? "X" : "O";
+      if (game.winner === hardMark) hardWins += 1;
+      else if (game.winner) easyWins += 1;
+      else draws += 1;
+    }
+    assert.ok(hardWins > easyWins, `Hard should beat Easy (${hardWins}W ${easyWins}L ${draws}D)`);
+  });
+});
 
 describe("Mini Arcade: Tic-Tac-Toe bot tiers", () => {
   it("easy returns a random legal empty cell", () => {
@@ -159,5 +247,126 @@ describe("Mini Arcade: Tic-Tac-Toe bot tiers", () => {
       }
       assert.notEqual(game.winner, "X", `Hard O must never lose a round`);
     }
+  });
+});
+
+// ---------- Othello (DR-7) ----------
+
+function othBoardFromRows(rows) {
+  return rows.join("").split("").map((ch) => (ch === "." ? null : ch));
+}
+
+function othGameFromRows(rows, turn = "X") {
+  return { board: othBoardFromRows(rows), turn, winner: null, draw: false, moves: 0 };
+}
+
+const OTH_EMPTY_ROWS = Array(8).fill("........");
+
+function isOthLegal(game, idx) {
+  return othLegalMoves(game.board, game.turn).some(
+    (mv) => mv.row * 8 + mv.col === idx,
+  );
+}
+
+describe("Mini Arcade: Othello bot tiers", () => {
+  it("easy returns a random legal move on a fresh board", () => {
+    const game = createOth("X");
+    const idx = botMove(game, "easy");
+    assert.ok(idx >= 0 && idx < 64, "index in range");
+    assert.ok(isOthLegal(game, idx), `easy move must be legal, got ${idx}`);
+  });
+
+  it("easy returns a legal move on random mid-game boards", () => {
+    for (let round = 0; round < 5; round++) {
+      let game = createOth("X");
+      const steps = 2 + Math.floor(Math.random() * 10);
+      for (let i = 0; i < steps; i++) {
+        if (game.winner || game.draw) break;
+        const moves = othLegalMoves(game.board, game.turn);
+        if (moves.length === 0) break;
+        const mv = moves[Math.floor(Math.random() * moves.length)];
+        game = placeOth(game, mv.row, mv.col);
+      }
+      if (game.winner || game.draw) continue;
+      const idx = botMove(game, "easy");
+      assert.ok(idx >= 0 && idx < 64, "mid-game index in range");
+      assert.ok(isOthLegal(game, idx), `easy mid-game move must be legal, got ${idx}`);
+    }
+  });
+
+  it("returns null when the round is over", () => {
+    const over = placeOth(
+      othGameFromRows([...Array(4).fill("OOOOOOOO"), ...Array(3).fill("XXXXXXXX"), "XXXXXXO."]),
+      7,
+      7,
+    );
+    assert.equal(over.draw, true);
+    assert.equal(botMove(over, "easy"), null);
+    assert.equal(botMove(over, "medium"), null);
+    assert.equal(botMove(over, "hard"), null);
+  });
+
+  it("medium prefers the move that flips the most discs", () => {
+    // O has two legal moves: (2,5) flips two discs, (5,7) flips one.
+    const game = othGameFromRows([
+      "........",
+      "........",
+      "..OXX...",
+      "........",
+      "........",
+      ".....OX.",
+      "........",
+      "........",
+    ], "O");
+    assert.equal(botMove(game, "medium"), 2 * 8 + 5);
+  });
+
+  it("medium breaks flips-count ties by positional weight", () => {
+    // Both (5,7) and (7,7) flip exactly one disc; the corner (7,7) wins.
+    const game = othGameFromRows([
+      ...OTH_EMPTY_ROWS.slice(0, 5),
+      ".....OX.",
+      "........",
+      ".....OX.",
+    ], "O");
+    assert.equal(botMove(game, "medium"), 7 * 8 + 7);
+  });
+
+  it("hard always returns a legal move and beats easy in a smoke run", () => {
+    let hardWins = 0;
+    let easyWins = 0;
+    let draws = 0;
+    const games = 6;
+    for (let round = 0; round < games; round++) {
+      const hardStarts = round % 2 === 0;
+      let game = createOth(hardStarts ? "O" : "X");
+      while (!game.winner && !game.draw) {
+        const isHardTurn = game.turn === (hardStarts ? "O" : "X");
+        const idx = isHardTurn ? botMove(game, "hard") : botMove(game, "easy");
+        assert.ok(idx !== null && idx >= 0 && idx < 64, "smoke move must be legal");
+        assert.ok(isOthLegal(game, idx), `smoke move must be legal, got ${idx}`);
+        const mv = othLegalMoves(game.board, game.turn).find((m) => m.row * 8 + m.col === idx);
+        game = placeOth(game, mv.row, mv.col);
+      }
+      const hardMark = hardStarts ? "O" : "X";
+      if (game.winner === hardMark) hardWins += 1;
+      else if (game.winner) easyWins += 1;
+      else draws += 1;
+    }
+    assert.ok(hardWins > easyWins, `Hard should beat Easy (${hardWins}W ${easyWins}L ${draws}D)`);
+  });
+
+  it("respects the pass rule: returns null when the bot side has no move", () => {
+    // O has no legal move anywhere, but X still does (at (0,2)).
+    const game = othGameFromRows([
+      "XO......",
+      "........",
+      "XO......",
+      ...OTH_EMPTY_ROWS.slice(3),
+    ], "O");
+    assert.equal(othLegalMoves(game.board, "O").length, 0);
+    assert.equal(botMove(game, "easy"), null);
+    assert.equal(botMove(game, "medium"), null);
+    assert.equal(botMove(game, "hard"), null);
   });
 });
