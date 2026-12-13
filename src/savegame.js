@@ -1,0 +1,161 @@
+// src/savegame.js
+// BRUTEST saved-game snapshots (DR-11 S-1 + S-2): one slot per multi-move
+// game (ttt, cf4, oth). A snapshot carries { game, moves, scores, streaks,
+// botMode, turn, startingPlayer } and the round is replayed from `moves` on
+// resume. Persists under guarded localStorage keys "brutest-save-ttt" /
+// "brutest-save-cf4" / "brutest-save-oth" — pure + Node-testable, mirrors
+// sound.js / highscore.js storage guarding. Slots clear on round completion,
+// Reset Scores, a fresh round (overwrite), or the Home Discard control.
+//
+// Invalidation policy: corrupt JSON, a malformed shape, a replay that lands on
+// a finished round, or a replay that misses the stored turn all resolve to
+// null/absent so a stale slot is never offered on Home (D-2 risk mitigation).
+
+export const SAVE_KEYS = {
+  "tic-tac-toe": "brutest-save-ttt",
+  "connect-four": "brutest-save-cf4",
+  "othello": "brutest-save-oth",
+};
+
+export const GAMES = ["tic-tac-toe", "connect-four", "othello"];
+
+// Resolve a storage that silently no-ops when localStorage is unavailable
+// (Node/tests or blocked browser storage). Returns null when unusable.
+function defaultStorage() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage || null;
+  } catch {
+    return null;
+  }
+}
+
+// Storage key for a game, or null for an unknown game (never throws).
+export function keyFor(game) {
+  return SAVE_KEYS[game] || null;
+}
+
+// Build a snapshot with defensive copies, so later mutation of the input
+// arrays/objects cannot corrupt what gets persisted.
+export function createSnapshot({ game, moves, scores, streaks, botMode, turn, startingPlayer }) {
+  return {
+    game,
+    moves: [...moves],
+    scores: { X: scores.X, O: scores.O, draws: scores.draws },
+    streaks: { X: streaks.X, O: streaks.O },
+    botMode: Boolean(botMode),
+    turn,
+    startingPlayer,
+  };
+}
+
+export function serializeSnapshot(snapshot) {
+  return JSON.stringify(snapshot);
+}
+
+function isSide(value) {
+  return value === "X" || value === "O";
+}
+
+function isFiniteNonNegative(value) {
+  return Number.isFinite(value) && value >= 0;
+}
+
+function isMoveArray(value) {
+  if (!Array.isArray(value)) return false;
+  return value.every((mv) => Number.isInteger(mv) && mv >= 0);
+}
+
+// Coerce a parsed value into a valid snapshot, or null when the shape is
+// corrupt (unknown game, bad sides, bad numbers, bad moves, non-boolean bot).
+function sanitizeSnapshot(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  if (!GAMES.includes(value.game)) return null;
+  if (!isSide(value.turn) || !isSide(value.startingPlayer)) return null;
+  if (!isMoveArray(value.moves)) return null;
+  const scores = value.scores;
+  const streaks = value.streaks;
+  if (
+    !scores || typeof scores !== "object" ||
+    !isFiniteNonNegative(scores.X) || !isFiniteNonNegative(scores.O) || !isFiniteNonNegative(scores.draws)
+  ) return null;
+  if (
+    !streaks || typeof streaks !== "object" ||
+    !isFiniteNonNegative(streaks.X) || !isFiniteNonNegative(streaks.O)
+  ) return null;
+  if (typeof value.botMode !== "boolean") return null;
+  return value;
+}
+
+// Parse stored JSON into a snapshot. Invalid JSON or a malformed shape returns
+// null (never throws); callers treat null as "no saved round".
+export function parseSnapshot(json) {
+  if (!json) return null;
+  try {
+    return sanitizeSnapshot(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+export function readSlot(game, storage = defaultStorage()) {
+  if (!storage) return null;
+  try {
+    return parseSnapshot(storage.getItem(keyFor(game)));
+  } catch {
+    return null;
+  }
+}
+
+// Persist a snapshot. Returns the snapshot; when storage is unavailable the
+// write is a silent no-op (caller keeps the in-memory state for the session).
+export function writeSlot(game, snapshot, storage = defaultStorage()) {
+  if (!storage) return snapshot;
+  try {
+    storage.setItem(keyFor(game), serializeSnapshot(snapshot));
+  } catch {
+    // persist failed; the in-memory state still applies for the session
+  }
+  return snapshot;
+}
+
+export function clearSlot(game, storage = defaultStorage()) {
+  if (!storage) return;
+  try {
+    storage.removeItem(keyFor(game));
+  } catch {
+    // storage blocked; nothing to clear, callers keep in-memory state
+  }
+}
+
+// All currently saved rounds, in game order, for the Home Continue list.
+export function listSlots(storage = defaultStorage()) {
+  const slots = [];
+  for (const game of GAMES) {
+    const snap = readSlot(game, storage);
+    if (snap) slots.push(snap);
+  }
+  return slots;
+}
+
+// Rebuild the game state from a snapshot by replaying `moves` through the
+// game's create/move api ({ create(startingPlayer), move(game, move) }). The
+// replay must land on the stored turn of an in-progress round; otherwise it
+// returns null and the caller discards the stale slot (documented invalidation
+// policy). Never throws.
+export function replaySnapshot(snapshot, api) {
+  if (!snapshot) return null;
+  const { game, moves, startingPlayer, turn } = snapshot;
+  const impl = api && api[game];
+  if (!impl || typeof impl.create !== "function" || typeof impl.move !== "function") return null;
+  let g;
+  try {
+    g = impl.create(startingPlayer);
+    for (const mv of moves) g = impl.move(g, mv);
+  } catch {
+    return null;
+  }
+  if (g.winner || g.draw) return null; // a saved round is always in progress
+  if (g.turn !== turn) return null; // replay must land on the saved turn
+  return g;
+}
