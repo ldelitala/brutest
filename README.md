@@ -3,7 +3,9 @@
 BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
-CRT-grain marquee, three playable games, zombie-themed sound effects, a persistent leaderboard
+sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
+logo, a bottom dock (Cabinet / Ledger / Sound), three playable games, zombie-themed
+sound effects, a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and

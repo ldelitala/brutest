@@ -193,12 +193,36 @@ function look(win, px, py) {
   }
 }
 
+// One RGB-split glitch burst on the brutalist hero logo; CSS owns the
+// keyframes, JS only re-triggers the class.
+export function zapLogo(win = typeof window !== "undefined" ? window : null) {
+  if (!win || !win.document) return;
+  const logo = win.document.getElementById("logo");
+  if (!logo || !logo.classList) return;
+  logo.classList.remove("zap");
+  void logo.offsetWidth; // restart the animation if it is already running
+  logo.classList.add("zap");
+}
+
+function wireLogoZaps(win) {
+  const logo = win.document.getElementById("logo");
+  if (!logo || typeof logo.addEventListener !== "function") return;
+  logo.addEventListener("click", () => zapLogo(win));
+  if (typeof win.setInterval === "function") {
+    win.setInterval(() => {
+      if (fxEnabled(win) && Math.random() < 0.5) zapLogo(win);
+    }, 3200);
+  }
+}
+
 // Wires the ambient shell effects once at boot: eyes in the graveyard hero
-// that track the pointer/finger. No-op under reduced motion or without DOM.
+// that track the pointer/finger, plus the logo glitch zaps (tap + random).
+// No-op under reduced motion or without DOM.
 export function initShellFx(win = typeof window !== "undefined" ? window : null) {
   if (!win || !win.document || typeof win.document.addEventListener !== "function") return;
-  if (!fxEnabled(win)) return; // reduced motion: no ambient eyes, no tracking
+  if (!fxEnabled(win)) return; // reduced motion: no ambient eyes, no tracking, no zaps
   buildEyes(win);
+  wireLogoZaps(win);
   if (!fxEnabled(win)) return;
   const onMove = (event) => look(win, event.clientX, event.clientY);
   win.document.addEventListener("pointermove", onMove, { passive: true });
