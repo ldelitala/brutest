@@ -43,6 +43,38 @@ describe("DR-12 game skins — connect four clotting skulls", () => {
     assert.ok(/@keyframes cf4-clot/.test(css), "clot keyframes exist");
     assert.match(appSource, /cf4-drop/, "app marks the dropped cell");
   });
+
+  it("the skull starts above the board and falls with acceleration", () => {
+    assert.ok(css.includes(".cf4-skull-drop"), "skull drop overlay exists");
+    assert.ok(/@keyframes cf4-skull-fall/.test(css), "skull fall keyframes exist");
+    // gravity: an ease-in style acceleration curve drives the fall
+    assert.match(css, /cf4-skull-fall[^;]*cubic-bezier/, "fall uses an accelerating curve");
+    assert.match(appSource, /--cf4-drop-from/, "app positions the skull start above the board");
+  });
+
+  it("the skull bounces just a tiny bit on landing", () => {
+    assert.ok(/@keyframes cf4-skull-bounce/.test(css), "bounce keyframes exist");
+    const bounce = css.slice(css.indexOf("@keyframes cf4-skull-bounce"));
+    const offsets = [...bounce.matchAll(/translateY\((-?\d+(?:\.\d+)?)px\)/g)].map((m) => Math.abs(Number(m[1])));
+    assert.ok(offsets.length > 0, "bounce moves the skull");
+    assert.ok(Math.max(...offsets) <= 12, "bounce stays tiny");
+  });
+
+  it("the skull leaves after landing so the X or O shows", () => {
+    assert.ok(/@keyframes cf4-skull-leave/.test(css), "skull leave keyframes exist");
+    assert.match(appSource, /cf4-skull-leave/, "app sends the skull away");
+    assert.match(appSource, /\.remove\(\)/, "the skull overlay is removed from the board");
+  });
+
+  it("the skull stops at the first free spot, not always the bottom", () => {
+    assert.match(appSource, /topmostFilledRow/, "app targets the topmost filled cell (last drop)");
+    const cf4Source = readFileSync(join(here, "..", "src", "connect-four.js"), "utf8");
+    assert.match(cf4Source, /export function topmostFilledRow/, "connect-four exposes topmostFilledRow");
+  });
+
+  it("the skull drop respects prefers-reduced-motion", () => {
+    assert.match(appSource, /fxEnabled/, "skull drop is gated by the fx switch");
+  });
 });
 
 describe("DR-12 game skins — othello flip blaze", () => {

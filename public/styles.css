@@ -1481,6 +1481,9 @@ h2 {
 }
 
 /* ---- Connect Four: clotting skull drops ---- */
+.cf4-board {
+  position: relative; /* anchor for the falling skull overlay */
+}
 .cf4-board .cell {
   position: relative;
   overflow: hidden;
@@ -1490,29 +1493,45 @@ h2 {
   border-color: var(--blood);
   box-shadow: 0 0 12px 1px var(--blood-deep), inset 0 0 8px var(--clot);
 }
+/* the cell clotting where the skull landed: a blood pulse, no travel */
 @keyframes cf4-clot {
-  0% { transform: translateY(-150px); }
-  62% { transform: translateY(6px); }
-  80% { transform: translateY(-3px); }
-  100% { transform: translateY(0); }
+  0% { box-shadow: 0 0 0 0 rgba(122, 7, 3, 0), inset 0 0 8px var(--clot); }
+  40% { box-shadow: 0 0 18px 4px var(--blood-deep), inset 0 0 12px var(--clot); }
+  100% { box-shadow: 0 0 12px 1px var(--blood-deep), inset 0 0 8px var(--clot); }
 }
-/* the skull clotting the column: procedural bone + sockets + jaw */
-.cf4-board .cell.cf4-skull::before {
-  content: "";
+/* the skull itself: procedural bone + sockets + jaw, dropped as a board-
+   anchored overlay so it can start ABOVE the board like a real insertion.
+   Gravity: accelerating fall (ease-in style curve), then a tiny bounce. */
+.cf4-skull-drop {
   position: absolute;
-  inset: 0;
-  z-index: 1;
+  z-index: 3;
+  pointer-events: none;
   background:
     radial-gradient(circle at 36% 40%, var(--bg) 0 4px, transparent 5px),
     radial-gradient(circle at 64% 40%, var(--bg) 0 4px, transparent 5px),
     radial-gradient(ellipse at 50% 36%, var(--bone) 0 11px, transparent 12px),
     radial-gradient(ellipse at 50% 66%, var(--bone) 0 5px, transparent 6px);
-  animation: cf4-skull-settle 0.5s ease-out;
+  animation:
+    cf4-skull-fall var(--cf4-fall-ms, 420ms) cubic-bezier(0.5, 0, 0.95, 0.45) forwards,
+    cf4-skull-bounce 240ms ease-out var(--cf4-fall-ms, 420ms);
 }
-@keyframes cf4-skull-settle {
-  0% { opacity: 0; transform: scale(1.6); }
-  60% { opacity: 1; transform: scale(0.92); }
-  100% { opacity: 1; transform: scale(1); }
+@keyframes cf4-skull-fall {
+  from { transform: translateY(var(--cf4-drop-from, -400px)); }
+  to { transform: translateY(0); }
+}
+@keyframes cf4-skull-bounce {
+  0% { transform: translateY(0); }
+  35% { transform: translateY(-6px); }
+  65% { transform: translateY(0); }
+  85% { transform: translateY(-2px); }
+  100% { transform: translateY(0); }
+}
+/* once it has landed and bounced, the skull leaves so the X or O shows */
+.cf4-skull-drop.cf4-skull-leave {
+  animation: cf4-skull-leave 0.28s ease-in forwards;
+}
+@keyframes cf4-skull-leave {
+  to { opacity: 0; transform: translateY(-10px) scale(0.8); }
 }
 
 /* ---- Othello: blaze-on-flip ritual + dark flare on win ---- */

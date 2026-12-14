@@ -6,6 +6,7 @@ import {
   recordOutcome as recordCf4Outcome,
   ROWS as CF4_ROWS,
   COLS as CF4_COLS,
+  topmostFilledRow,
 } from "./connect-four.js";
 import { createStreak, recordResult } from "./streak.js";
 import { botMove } from "./bot.js";
@@ -41,7 +42,7 @@ import {
   clearSlot,
   replaySnapshot,
 } from "./savegame.js";
-import { initShellFx, winMoment } from "./fx.js";
+import { initShellFx, winMoment, fxEnabled } from "./fx.js";
 
 // ---- Save & Resume replay api (DR-11 S-2) ----
 // Rebuilds a saved round from its move list. Move ids are stored the way each
@@ -1145,22 +1146,60 @@ function renderCf4() {
   renderCf4SkullDrop();
 }
 
-// DR-12 S-2: the last dropped disc clots its column — a skull settles in
-// and the cell keeps a blood clot glow. Render-side only.
+// DR-12 S-2: the last dropped disc clots its column. A skull falls in from
+// ABOVE the board (gravity + a tiny bounce), lands on the cell that just got
+// filled, then leaves so the X or O shows. Render-side only; reduced-motion
+// gated via fxEnabled (no drop animation, clot glow only).
+// Fires once per move: cf4SkullShown counts moves already animated, so a
+// re-render (bot thinking, toggles) never replays the drop.
+let cf4SkullShown = 0;
+
 function renderCf4SkullDrop() {
-  if (cf4Moves.length === 0) return;
+  if (cf4Moves.length <= cf4SkullShown) return;
+  cf4SkullShown = cf4Moves.length;
   const col = cf4Moves[cf4Moves.length - 1];
   if (typeof col !== "number" || col < 0 || col >= CF4_COLS) return;
-  for (let row = CF4_ROWS - 1; row >= 0; row--) {
-    const i = cellIndex(row, col);
-    if (cf4Game.board[i] === null) continue;
-    const cellEl = cf4BoardEl.children[i];
-    if (cellEl && cellEl.classList) {
-      cellEl.classList.add("cf4-drop");
-      cellEl.classList.add("cf4-skull");
-    }
+  // Drops stack bottom-up, so the last landed disc is the topmost filled cell
+  // — the first free spot the skull stopped at, never blindly the bottom.
+  const row = topmostFilledRow(cf4Game.board, col);
+  if (row < 0) return;
+  const cellEl = cf4BoardEl.children[cellIndex(row, col)];
+  if (!cellEl || !cellEl.classList) return;
+  cellEl.classList.add("cf4-drop");
+  spawnCf4SkullDrop(cellEl, row);
+}
+
+function spawnCf4SkullDrop(cellEl, row) {
+  const skull = document.createElement("div");
+  skull.className = "cf4-skull-drop";
+  skull.setAttribute("aria-hidden", "true");
+  skull.style.width = `${cellEl.offsetWidth}px`;
+  skull.style.height = `${cellEl.offsetHeight}px`;
+  skull.style.left = `${cellEl.offsetLeft}px`;
+  skull.style.top = `${cellEl.offsetTop}px`;
+  // Start fully above the board (a little clearance on top) so the skull
+  // reads as inserted into the board, like a real drop. Deeper rows fall
+  // longer, so the fall takes longer too.
+  skull.style.setProperty("--cf4-drop-from", `${-(cellEl.offsetTop + cellEl.offsetHeight + 18)}px`);
+  skull.style.setProperty("--cf4-fall-ms", `${300 + row * 55}ms`);
+  cf4BoardEl.appendChild(skull);
+  if (!fxEnabled()) {
+    skull.remove(); // reduced motion: clot glow only, no drop
     return;
   }
+  skull.addEventListener("animationend", (event) => {
+    if (event.animationName !== "cf4-skull-bounce") return; // wait until it rests
+    skull.classList.add("cf4-skull-leave"); // leave so the X/O shows
+    skull.addEventListener(
+      "animationend",
+      (exit) => {
+        if (exit.animationName === "cf4-skull-leave") skull.remove();
+      },
+      { once: true },
+    );
+    // Safety net if the exit animation is killed (reduced-motion mid-round).
+    setTimeout(() => skull.remove(), 600);
+  });
 }
 
 function settleCf4(moveGame) {
@@ -1231,6 +1270,7 @@ function startCf4Round() {
     cf4StartingPlayer = winner;
     cf4Game = createCf4Game(winner);
     cf4Moves = [];
+    cf4SkullShown = 0;
     clearSlot("connect-four"); // a fresh round overwrites the old saved slot (D-1)
     renderCf4();
     cf4BotTurn();
@@ -1284,6 +1324,7 @@ function restoreCf4(snapshot) {
   }
   cf4Game = g;
   cf4Moves = [...snapshot.moves];
+  cf4SkullShown = cf4Moves.length; // resumed moves never replay the skull drop
   cf4Scores = { X: snapshot.scores.X, O: snapshot.scores.O, draws: snapshot.scores.draws };
   cf4Streaks = { X: snapshot.streaks.X, O: snapshot.streaks.O };
   cf4BotMode = snapshot.botMode;
