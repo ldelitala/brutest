@@ -9,6 +9,7 @@ import {
   shake,
   winMoment,
   initShellFx,
+  zapLogo,
 } from "../src/fx.js";
 
 describe("BRUTEST DR-12 shared fx layer (src/fx.js)", () => {
@@ -23,6 +24,29 @@ describe("BRUTEST DR-12 shared fx layer (src/fx.js)", () => {
     assert.doesNotThrow(() => shake(null));
     assert.doesNotThrow(() => winMoment(null));
     assert.doesNotThrow(() => initShellFx(null));
+    assert.doesNotThrow(() => zapLogo(null));
+  });
+
+  it("zapLogo toggles the zap class on the hero logo and is motion-gated", () => {
+    // Reduced motion: initShellFx must not wire zaps at all (no logo lookup).
+    const calmWin = { matchMedia: () => ({ matches: true }), document: { getElementById: () => { throw new Error("touched DOM under reduced motion"); } } };
+    assert.doesNotThrow(() => initShellFx(calmWin));
+    // Motion on: the zap class is re-triggered on the logo element.
+    const classes = new Set();
+    const logo = {
+      classList: {
+        remove: (c) => classes.delete(c),
+        add: (c) => classes.add(c),
+      },
+      offsetWidth: 0,
+      addEventListener: () => {},
+    };
+    const win = {
+      matchMedia: () => ({ matches: false }),
+      document: { getElementById: (id) => (id === "logo" ? logo : null) },
+    };
+    zapLogo(win);
+    assert.ok(classes.has("zap"), "zap class applied to logo");
   });
 
   it("detects prefers-reduced-motion from the window matchMedia", () => {

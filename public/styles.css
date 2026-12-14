@@ -1,8 +1,8 @@
 /* ============================================================
    BRUTEST — DR-12 neo-brutal zombie-horror shell
    Design tokens first; every surface inherits. Rot green (#a3c43a)
-   is reserved for zombie skin/eyes ONLY. CRT grain is an accent:
-   marquee + win/lose moments, never the whole screen. All motion
+   is reserved for zombie skin/eyes ONLY. Film grain is a very
+   light whole-page accent plus win/lose moment flashes. All motion
    is killed by the prefers-reduced-motion block at the bottom.
    ============================================================ */
 
@@ -31,7 +31,6 @@
   /* ---- rot: zombie skin/eyes only ---- */
   --rot: #a3c43a;
   --rot-deep: #3d4a17;
-  --scan: rgba(0, 0, 0, 0.18);
   /* ---- type + motion ---- */
   --display: "Anton", "Bebas Neue", Impact, Haettenschweiler, "Arial Narrow Bold",
     "Roboto Condensed", "Arial Narrow", sans-serif;
@@ -52,10 +51,30 @@ body {
   font-family: var(--mono);
   font-size: 14px;
   line-height: 1.45;
-  display: flex;
-  justify-content: center;
-  padding: 20px 14px;
+  overflow-x: hidden;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Whole-page film grain + vignette: the mockup's very light page-level accent. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -50%;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: var(--grain);
+  background-size: 160px 160px;
+  animation: grain 0.5s steps(4) infinite;
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0, 0, 0, 0.65));
 }
 
 button {
@@ -68,18 +87,20 @@ h2 {
   margin: 0;
 }
 
-/* Cabinet slab: hard bone frame, no soft glow, no radius. */
+/* Open cabinet page: no card frame, full-bleed column (mockup layout). */
 .shell {
   position: relative;
   width: 100%;
-  max-width: 540px;
+  max-width: 720px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 16px;
-  background: var(--bg);
-  border: 2px solid var(--bone);
-  box-shadow: 10px 10px 0 var(--clot);
+  padding: 0 16px 24px;
+}
+@media (min-width: 760px) {
+  .shell {
+    border-inline: 2px solid var(--bone);
+  }
 }
 
 .kicker {
@@ -95,47 +116,72 @@ h2 {
 .home-view {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 30px;
 }
 .home-view[hidden] {
   display: none;
 }
 
-/* Marquee: the one CRT surface on Home (grain + scanlines live here only). */
-.marquee {
-  position: relative;
+/* ---------- Top bar ---------- */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--bg);
+  border-bottom: 2px solid var(--bone);
+}
+.top .tag {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+.top .tag b {
+  color: var(--blood);
+}
+.who {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding: 20px 14px 14px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.who i {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: var(--blood);
+  color: var(--bg);
+  font-style: normal;
+  font-family: var(--display);
+  font-size: 16px;
   border: 2px solid var(--bone);
-  background:
-    radial-gradient(240% 160% at 50% 0%, var(--clot) 0%, var(--bg-2) 70%);
+}
+
+/* ---------- Ticker: the blood banner ABOVE the title ---------- */
+.ticker {
   overflow: hidden;
+  background: var(--blood);
+  color: var(--bg);
+  border-bottom: 2px solid var(--bone);
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
-.marquee::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    var(--scan) 0px,
-    var(--scan) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+.ticker span {
+  display: inline-block;
+  padding: 6px 0;
+  animation: tick 42s linear infinite;
 }
-.marquee::after {
-  content: "";
-  position: absolute;
-  inset: -50%;
-  pointer-events: none;
-  opacity: 0.09;
-  background-image: var(--grain);
-  background-size: 160px 160px;
-  animation: grain 0.5s steps(4) infinite;
+@keyframes tick {
+  to { transform: translateX(-50%); }
 }
 @keyframes grain {
   0% { transform: translate(0, 0); }
@@ -144,83 +190,116 @@ h2 {
   75% { transform: translate(-2%, 5%); }
 }
 
-.logo {
+/* ---------- Hero ---------- */
+.hero {
   position: relative;
-  z-index: 1;
-  margin: 4px 0 0;
-  font-family: var(--display);
-  font-weight: 400;
-  font-size: clamp(64px, 20vw, 128px);
-  line-height: 0.82;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-  color: var(--bone);
-  text-shadow: 5px 5px 0 var(--blood-deep);
-  user-select: none;
-  cursor: default;
-}
-.logo::after {
-  content: attr(data-t);
-  position: absolute;
-  inset: 0;
-  color: var(--blood);
-  mix-blend-mode: screen;
-  opacity: 0;
-  pointer-events: none;
-  animation: logo-zap 6s steps(2) infinite;
-}
-@keyframes logo-zap {
-  0%, 93%, 100% { opacity: 0; transform: none; }
-  94% { opacity: 0.85; transform: translate(-4px, 2px); clip-path: inset(10% 0 60% 0); }
-  96% { opacity: 0.85; transform: translate(4px, -2px); clip-path: inset(55% 0 10% 0); }
-  98% { opacity: 0; }
-}
-
-/* Blood ticker strip inside the marquee. */
-.ticker {
-  position: relative;
-  z-index: 1;
-  width: calc(100% + 28px);
-  margin: 6px -14px 0;
+  padding: 22px 0 0;
   overflow: hidden;
-  background: var(--blood);
-  color: var(--bg);
-  border-block: 2px solid var(--bone);
-  font-family: var(--display);
-  font-size: 17px;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
 }
-.ticker span {
-  display: inline-block;
-  padding: 5px 0;
-  animation: tick 40s linear infinite;
-}
-@keyframes tick {
-  to { transform: translateX(-50%); }
-}
-
-.tagline {
-  position: relative;
-  z-index: 1;
-  margin: 2px 0 0;
-  font-size: 12px;
-  font-style: italic;
-  color: var(--muted);
-}
-
-/* ---------- Graveyard hero ---------- */
-.graveyard-hero {
-  position: relative;
-  overflow: hidden;
-  border: 2px solid var(--bone);
-  background: linear-gradient(180deg, var(--bg) 55%, var(--bg-2) 100%);
-  padding-top: 96px;
-}
-.graveyard-hero > * {
+.hero > *:not(.eyes) {
   position: relative;
   z-index: 2;
 }
+
+/* Two-line brutalist logo with RGB-split glitch zaps (tap + random). */
+.logo {
+  position: relative;
+  z-index: 1;
+  margin: 12px 0 6px;
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 0.78;
+  font-size: clamp(88px, 30vw, 240px);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  user-select: none;
+  cursor: pointer;
+}
+.logo .l2 {
+  color: var(--blood);
+  display: block;
+  transform: translateX(0.18em);
+}
+.logo .glitch {
+  position: relative;
+  display: inline-block;
+}
+.logo .glitch::before,
+.logo .glitch::after {
+  content: attr(data-t);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.logo.zap .glitch::before {
+  opacity: 0.9;
+  color: #0ff;
+  mix-blend-mode: screen;
+  animation: g1 0.45s steps(2) 1;
+}
+.logo.zap .glitch::after {
+  opacity: 0.9;
+  color: var(--blood);
+  mix-blend-mode: screen;
+  animation: g2 0.45s steps(2) 1;
+}
+@keyframes g1 {
+  0% { transform: translate(-6px, 2px); clip-path: inset(10% 0 60% 0); }
+  50% { transform: translate(5px, -3px); clip-path: inset(55% 0 10% 0); }
+  100% { transform: none; clip-path: inset(0); }
+}
+@keyframes g2 {
+  0% { transform: translate(6px, -2px); clip-path: inset(40% 0 30% 0); }
+  50% { transform: translate(-4px, 4px); clip-path: inset(5% 0 75% 0); }
+  100% { transform: none; clip-path: inset(0); }
+}
+
+.stamp {
+  position: absolute;
+  right: 4px;
+  top: 30px;
+  transform: rotate(9deg);
+  border: 2px solid var(--blood);
+  color: var(--blood);
+  font-family: var(--display);
+  font-size: 15px;
+  padding: 4px 8px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  line-height: 1;
+  z-index: 3;
+}
+.stamp small {
+  display: block;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+}
+
+.tagline {
+  margin: 2px 0 0;
+  max-width: 34ch;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Section headers: huge display type, no boxes ---------- */
+.sec-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.sec-h small {
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Graveyard hero (lives inside .hero, no box frame) ---------- */
 .eyes {
   position: absolute;
   inset: 0;
@@ -262,17 +341,18 @@ h2 {
 }
 .horde-count {
   position: absolute;
-  top: 10px;
-  right: 12px;
-  z-index: 3;
-  font-size: 10px;
-  letter-spacing: 0.22em;
+  right: 16px;
+  bottom: 44px;
+  z-index: 4;
+  font-size: 9px;
+  letter-spacing: 0.25em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--rot);
 }
 .graveyard {
   position: relative;
   height: 130px;
+  margin: 18px -16px 0;
   overflow: hidden;
 }
 .graveyard::after {
@@ -383,9 +463,6 @@ h2 {
   margin: 0;
 }
 .profile-card {
-  border: 2px solid var(--bone);
-  padding: 12px 14px;
-  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -424,10 +501,10 @@ h2 {
   margin: 0;
   font-family: var(--display);
   font-weight: 400;
-  font-size: 22px;
-  letter-spacing: 0.04em;
+  font-size: 40px;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
-  line-height: 0.95;
+  line-height: 0.9;
 }
 .profile-hint {
   margin: 0;
@@ -487,59 +564,69 @@ h2 {
   background: var(--bg-2);
 }
 
-/* ---------- Game tiles ---------- */
+/* ---------- Game tiles: numbered mockup cards ---------- */
 .game-tiles {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
+  grid-template-columns: 1fr;
+  gap: 18px;
 }
 .game-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  position: relative;
+  display: block;
+  text-align: left;
   border: 2px solid var(--bone);
   background: var(--bg-2);
   color: var(--text);
-  padding: 14px 12px;
+  padding: 14px;
+  min-height: 130px;
   cursor: pointer;
-  text-align: left;
-  box-shadow: 4px 4px 0 var(--clot);
-  transition: transform 0.12s var(--ease), box-shadow 0.12s;
+  overflow: hidden;
+  box-shadow: 6px 6px 0 var(--blood);
+  transition: transform 0.18s var(--ease), box-shadow 0.18s;
 }
-.game-tile:hover {
-  border-color: var(--blood);
-  box-shadow: 4px 4px 0 var(--blood);
+.game-tile:nth-child(2) {
+  transform: rotate(0.8deg);
 }
 .game-tile:active {
-  transform: translate(4px, 4px);
-  box-shadow: 0 0 0 var(--clot);
+  transform: translate(6px, 6px) rotate(-0.6deg);
+  box-shadow: 0 0 0 var(--blood);
+}
+.game-tile .no {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  font-family: var(--display);
+  font-size: 72px;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--bone-dim);
+  opacity: 0.5;
+}
+.tile-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 100px;
 }
 .tile-title {
   font-family: var(--display);
   font-weight: 400;
-  font-size: 24px;
-  letter-spacing: 0.02em;
+  font-size: 44px;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
-  line-height: 0.95;
+  line-height: 0.85;
+}
+.tile-title em {
+  font-style: normal;
+  color: var(--blood);
 }
 .tile-sub {
-  font-size: 11px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
   color: var(--muted);
-  font-style: italic;
-}
-.tile-soon {
-  cursor: default;
-  border-style: dashed;
-  border-color: var(--border);
-  color: var(--muted);
-  box-shadow: none;
-}
-.tile-soon:hover,
-.tile-soon:active {
-  border-color: var(--border);
-  box-shadow: none;
-  transform: none;
 }
 
 /* ---------- Season banner ---------- */
@@ -556,18 +643,9 @@ h2 {
 
 /* ---------- Saved games ---------- */
 .saved-games {
-  border: 2px solid var(--bone);
-  padding: 12px 14px;
-  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-.saved-hint {
-  margin: 0;
-  font-size: 11px;
-  color: var(--muted);
-  font-style: italic;
 }
 .saved-row {
   display: flex;
@@ -737,15 +815,45 @@ h2 {
   font-style: italic;
 }
 
-/* ---------- Home actions / sound toggle ---------- */
-.home-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
+/* ---------- Bottom dock: fixed cabinet chrome ---------- */
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--bg);
+  border-top: 2px solid var(--bone);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.dock-btn {
+  padding: 12px 0 10px;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.dock-btn svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.4;
+}
+.dock-btn.on {
+  color: var(--bg);
+  background: var(--blood);
 }
 .sound-toggle[aria-pressed="true"] {
-  color: var(--muted);
-  border-style: dashed;
+  color: var(--blood);
 }
 
 /* ---------- Buttons: neo-brutal slabs ---------- */

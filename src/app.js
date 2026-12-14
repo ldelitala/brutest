@@ -288,6 +288,8 @@ const profileAvatarEl = document.getElementById("profile-avatar");
 const profileNameEl = document.getElementById("profile-name");
 const identitySaveBtn = document.getElementById("identity-save-btn");
 const avatarOptionEls = document.querySelectorAll(".avatar-option");
+const topNameEl = document.getElementById("top-name");
+const topAvatarEl = document.getElementById("top-avatar");
 
 let identity = readIdentity();
 let identityAvatar = AVATARS.includes(identity.avatar) ? identity.avatar : "initials";
@@ -314,6 +316,8 @@ function renderAvatar() {
 function renderIdentity() {
   const name = displayName(identity);
   if (identityGreetingEl) identityGreetingEl.textContent = `Welcome back, ${name}`;
+  if (topNameEl) topNameEl.textContent = name;
+  if (topAvatarEl) topAvatarEl.textContent = initialsOf({ name });
   const hasIdentity = identity.name.trim() !== "";
   if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
   if (profileNameEl) profileNameEl.value = identity.name;
@@ -594,14 +598,18 @@ muteToggleEl.addEventListener("click", () => {
   const muted = !isMuted();
   setMuted(muted);
   muteToggleEl.setAttribute("aria-pressed", String(muted));
-  muteToggleEl.textContent = muted ? "Sound: Off" : "Sound: On";
+  const muteLabelEl = document.getElementById("mute-label");
+  if (muteLabelEl) muteLabelEl.textContent = muted ? "Muted" : "Sound";
   if (!muted) play("menu"); // confirmation blip when sound comes back on
 });
 
 // ---- Initial mute state from persisted storage ----
 const initiallyMuted = isMuted();
 muteToggleEl.setAttribute("aria-pressed", String(initiallyMuted));
-muteToggleEl.textContent = initiallyMuted ? "Sound: Off" : "Sound: On";
+{
+  const muteLabelEl = document.getElementById("mute-label");
+  if (muteLabelEl) muteLabelEl.textContent = initiallyMuted ? "Muted" : "Sound";
+}
 
 botToggleEl.addEventListener("click", () => {
   play("menu");
@@ -1626,6 +1634,27 @@ clearHistoryBtn.addEventListener("click", () => {
 
 historyBtn.addEventListener("click", openHistoryPage);
 historyBackBtn.addEventListener("click", closeHistoryPage);
+
+// Dock: "Cabinet" returns to home from whatever page is open, else scrolls up.
+const dockHomeBtn = document.getElementById("dock-home");
+if (dockHomeBtn) {
+  dockHomeBtn.addEventListener("click", () => {
+    const backTargets = [
+      ["history-page", "history-back-btn"],
+      ["game-ttt", "ttt-home-btn"],
+      ["game-cf4", "cf4-home-btn"],
+      ["game-oth", "oth-home-btn"],
+    ];
+    for (const [pageId, btnId] of backTargets) {
+      const page = document.getElementById(pageId);
+      if (page && !page.hidden) {
+        document.getElementById(btnId)?.click();
+        return;
+      }
+    }
+    window.scrollTo({ top: 0 });
+  });
+}
 
 loadHistory();
 renderHistory();

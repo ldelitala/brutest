@@ -21,10 +21,42 @@ describe("BRUTEST DR-12 zombie shell markup", () => {
     assert.match(appSource, /initShellFx/, "app initializes the shell fx (eyes follow pointer)");
   });
 
-  it("marquee gets CRT treatment and a ticker", () => {
-    assert.ok(html.includes("ticker"), "ticker strip exists");
+  it("sticky top bar sits above the ticker, which sits above the hero title", () => {
+    assert.match(html, /class="top"/, "sticky top bar exists");
+    const topAt = html.indexOf('class="top"');
+    const tickerAt = html.indexOf('class="ticker"');
+    const logoAt = html.indexOf('class="logo"');
+    assert.ok(topAt >= 0 && tickerAt >= 0 && logoAt >= 0, "top bar, ticker and logo all present");
+    assert.ok(topAt < tickerAt, "ticker comes after the top bar");
+    assert.ok(tickerAt < logoAt, "ticker (text banner) sits ABOVE the hero title");
     assert.ok(css.includes(".ticker"), "ticker is styled");
-    assert.ok(css.includes("grain") || css.includes("scan"), "CRT grain/scanline treatment exists");
+  });
+
+  it("hero title animates: two-line brutalist glitch logo with zap bursts", () => {
+    assert.match(html, /class="glitch"/, "logo lines are glitch spans");
+    assert.match(html, /data-t="BRU"/, "first line BRU is a glitch target");
+    assert.match(html, /data-t="TEST"/, "second line TEST is a glitch target");
+    assert.match(html, /class="l2/, "second logo line is styled as the red slab");
+    assert.ok(css.includes(".logo.zap"), "zap state is styled");
+    assert.ok(css.includes("@keyframes g1") && css.includes("@keyframes g2"), "rgb-split zap keyframes exist");
+    assert.match(css + appSource, /zap/, "zap is referenced by the app");
+  });
+
+  it("layout is unboxed: the shell is not a bordered card", () => {
+    const shellBlock = css.match(/\.shell\s*\{[^}]*\}/);
+    assert.ok(shellBlock, ".shell block exists");
+    assert.doesNotMatch(shellBlock[0], /border\s*:/, ".shell has no border frame");
+    assert.doesNotMatch(shellBlock[0], /box-shadow/, ".shell has no card shadow");
+  });
+
+  it("the whole page carries light film grain + vignette accents", () => {
+    assert.match(css, /body::before/, "page grain overlay exists");
+    assert.match(css, /body::after/, "page vignette overlay exists");
+  });
+
+  it("bottom dock anchors the app chrome", () => {
+    assert.match(html, /class="dock"/, "dock nav exists");
+    assert.ok(css.includes(".dock"), "dock is styled");
   });
 
   it("page footer carries the logo mark and a single GitHub contact link", () => {
