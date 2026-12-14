@@ -1320,6 +1320,223 @@ h2 {
   mix-blend-mode: screen;
 }
 
+/* ============================================================
+   DR-12 S-2: Game skins (zombie pass from the approved mockup)
+   Tic-tac-toe: infection meter, zombie bot avatar, INFECTED loss
+   band + hand grab, brain trophy. Connect four: clotting skull
+   drops. Othello: blaze-on-flip ritual, dark flare on win.
+   Rot green stays in zombie contexts; every animation here dies
+   in the reduced-motion block at the bottom of this file.
+   ============================================================ */
+
+/* ---- Tic-tac-toe: the infection meter ---- */
+.zombie-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 10px;
+  max-width: 320px;
+}
+.zombie-meter-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rot);
+  text-shadow: 0 0 6px rgba(163, 196, 58, 0.5);
+}
+.zombie-meter-track {
+  flex: 1;
+  height: 10px;
+  border: 2px solid var(--bone);
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.zombie-meter-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--rot) 0 6px,
+    var(--rot-deep) 6px 12px
+  );
+  box-shadow: 0 0 8px var(--rot);
+  transition: width 0.5s ease-out;
+}
+
+/* ---- Tic-tac-toe: zombie bot avatar ---- */
+.zombie-avatar {
+  width: 30px;
+  height: 22px;
+  margin-left: 6px;
+  vertical-align: middle;
+  fill: var(--rot);
+  filter: drop-shadow(0 0 4px rgba(163, 196, 58, 0.6));
+}
+.zombie-avatar .zhead-eye {
+  fill: var(--blood);
+}
+.zombie-avatar .zhead-stitch {
+  stroke: var(--bone);
+}
+
+/* ---- Tic-tac-toe: brain trophy (win) ---- */
+#game-ttt .arena {
+  position: relative;
+}
+.zombie-brain {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 18px;
+  background: rgba(11, 9, 8, 0.9);
+  border: 3px solid var(--rot);
+  box-shadow: 0 0 22px rgba(163, 196, 58, 0.45), 6px 6px 0 var(--rot-deep);
+  animation: zombie-brain-pop 0.6s var(--ease);
+  pointer-events: none;
+}
+.zombie-brain svg {
+  width: 72px;
+  height: 58px;
+  fill: var(--rot);
+  filter: drop-shadow(0 0 8px rgba(163, 196, 58, 0.7));
+}
+.zombie-brain .brain-fold {
+  stroke: var(--rot-deep);
+}
+.zombie-brain span {
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rot);
+}
+@keyframes zombie-brain-pop {
+  0% { transform: translate(-50%, -50%) scale(0.2) rotate(-8deg); opacity: 0; }
+  60% { transform: translate(-50%, -50%) scale(1.12) rotate(3deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+}
+
+/* ---- Tic-tac-toe: INFECTED band + hand grab (loss) ---- */
+.zombie-infected {
+  position: absolute;
+  top: 42%;
+  left: -8px;
+  right: -8px;
+  z-index: 6;
+  padding: 8px 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 40px;
+  line-height: 1;
+  letter-spacing: 0.24em;
+  color: var(--bg);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--rot) 0 18px,
+    var(--rot-deep) 18px 36px
+  );
+  border-block: 3px solid var(--bone);
+  box-shadow: 0 0 26px rgba(163, 196, 58, 0.5);
+  text-shadow: 2px 2px 0 var(--rot-deep);
+  animation: zombie-infected-slam 0.45s var(--ease);
+  pointer-events: none;
+}
+@keyframes zombie-infected-slam {
+  0% { transform: scaleY(0.1); opacity: 0; }
+  70% { transform: scaleY(1.15); opacity: 1; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+.zombie-grab {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.zombie-grab .zhand {
+  position: absolute;
+  bottom: -92px;
+  width: 50px;
+  height: 90px;
+  fill: var(--rot-deep);
+  filter: drop-shadow(0 0 3px var(--rot));
+  animation: zombie-grab-rise 0.9s ease-out forwards;
+}
+.zombie-grab .zg1 { left: 12%; animation-delay: 0s; }
+.zombie-grab .zg2 { left: 46%; animation-delay: 0.18s; transform: scaleX(-1); }
+.zombie-grab .zg3 { left: 78%; animation-delay: 0.34s; }
+@keyframes zombie-grab-rise {
+  0% { bottom: -92px; }
+  55% { bottom: 6px; }
+  75% { bottom: -8px; }
+  100% { bottom: 14px; }
+}
+
+/* ---- Connect Four: clotting skull drops ---- */
+.cf4-board .cell {
+  position: relative;
+  overflow: hidden;
+}
+.cf4-board .cell.cf4-drop {
+  animation: cf4-clot 0.5s cubic-bezier(0.55, 0, 0.85, 1.35);
+  border-color: var(--blood);
+  box-shadow: 0 0 12px 1px var(--blood-deep), inset 0 0 8px var(--clot);
+}
+@keyframes cf4-clot {
+  0% { transform: translateY(-150px); }
+  62% { transform: translateY(6px); }
+  80% { transform: translateY(-3px); }
+  100% { transform: translateY(0); }
+}
+/* the skull clotting the column: procedural bone + sockets + jaw */
+.cf4-board .cell.cf4-skull::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 36% 40%, var(--bg) 0 4px, transparent 5px),
+    radial-gradient(circle at 64% 40%, var(--bg) 0 4px, transparent 5px),
+    radial-gradient(ellipse at 50% 36%, var(--bone) 0 11px, transparent 12px),
+    radial-gradient(ellipse at 50% 66%, var(--bone) 0 5px, transparent 6px);
+  animation: cf4-skull-settle 0.5s ease-out;
+}
+@keyframes cf4-skull-settle {
+  0% { opacity: 0; transform: scale(1.6); }
+  60% { opacity: 1; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* ---- Othello: blaze-on-flip ritual + dark flare on win ---- */
+.cell-oth.cell-flipped::after {
+  animation: disc-flip 0.45s ease-in-out, disc-blaze 0.65s ease-out;
+}
+@keyframes disc-blaze {
+  0% {
+    box-shadow: 0 0 4px 2px var(--x), 0 0 16px 7px rgba(227, 18, 11, 0.85);
+    filter: brightness(2.1) saturate(1.8);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(227, 18, 11, 0);
+    filter: brightness(1);
+  }
+}
+.board-othello.oth-dark-flare {
+  animation: oth-dark-flare 0.9s ease-out;
+}
+@keyframes oth-dark-flare {
+  0% { box-shadow: 8px 8px 0 var(--clot), 0 0 0 0 rgba(122, 7, 3, 0.9), inset 0 0 60px rgba(122, 7, 3, 0.9); }
+  100% { box-shadow: 8px 8px 0 var(--clot), 0 0 34px 6px rgba(122, 7, 3, 0.35), inset 0 0 26px rgba(122, 7, 3, 0.45); }
+}
+
 [hidden] {
   display: none !important;
 }

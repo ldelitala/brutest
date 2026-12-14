@@ -391,6 +391,13 @@ const streakOEl = document.getElementById("streak-o");
 const botToggleEl = document.getElementById("bot-toggle");
 const tttDifficultyEl = document.getElementById("ttt-difficulty");
 const tttDiffBtns = document.querySelectorAll("#ttt-difficulty .diff-btn");
+// DR-12 S-2 zombie skin hooks (render-side only; no game rules touched).
+const infectionFillEl = document.getElementById("zombie-infection-fill");
+const tttBrainEl = document.getElementById("ttt-brain");
+const tttInfectedEl = document.getElementById("ttt-infected");
+const tttGrabEl = document.getElementById("ttt-grab");
+const tttOLabelEl = document.getElementById("ttt-o-label");
+const tttZombieAvatarEl = document.getElementById("ttt-zombie-avatar");
 const TIER_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" };
 let tttTier = getDifficulty("ttt");
 
@@ -410,6 +417,27 @@ let demoState = null; // { key, snapshot, signal }
 // DR-12: win/lose moment gate — fires the shared fx hook only on the
 // transition into a finished round, never on every re-render.
 let tttWasOver = false;
+
+// DR-12 S-2: infection meter level — pure visual, derived from how much of
+// the board the zombie (O) holds. Never feeds scoring or game state.
+function infectionLevel(g) {
+  if (g.winner === "O") return 100;
+  const oCells = g.board.filter((cell) => cell === "O").length;
+  const pacing = g.winner === null && !g.draw && g.turn === "O" ? 8 : 0;
+  return Math.min(92, oCells * 22 + pacing);
+}
+
+function renderZombieSkin() {
+  if (infectionFillEl) infectionFillEl.style.width = `${infectionLevel(game)}%`;
+  const live = demoState === null;
+  const won = game.winner === "X" && live;
+  const infected = game.winner === "O" && live;
+  if (tttBrainEl) tttBrainEl.hidden = !won;
+  if (tttInfectedEl) tttInfectedEl.hidden = !infected;
+  if (tttGrabEl) tttGrabEl.hidden = !infected;
+  if (tttOLabelEl) tttOLabelEl.textContent = botMode ? "Zombie" : "Player O";
+  if (tttZombieAvatarEl) tttZombieAvatarEl.hidden = !botMode;
+}
 
 function render() {
   boardEl.innerHTML = "";
@@ -457,6 +485,8 @@ function render() {
   const tttOver = Boolean(game.winner);
   if (tttOver && !tttWasOver) winMoment(statusEl);
   tttWasOver = tttOver;
+
+  renderZombieSkin();
 }
 
 let coinTimer = null;
@@ -772,6 +802,9 @@ function othRender() {
   const othOver = othGame.winner !== null || othGame.draw;
   if (othOver && !othWasOver) winMoment(othStatusEl);
   othWasOver = othOver;
+
+  // DR-12 S-2: the winning round flares dark over the whole board.
+  othBoardEl.classList.toggle("oth-dark-flare", othGame.winner !== null);
 }
 
 // Apply a legal Othello move and run the shared bookkeeping (scores, streaks,
@@ -1108,6 +1141,26 @@ function renderCf4() {
   const cf4Over = Boolean(cf4Game.winner);
   if (cf4Over && !cf4WasOver) winMoment(cf4StatusEl);
   cf4WasOver = cf4Over;
+
+  renderCf4SkullDrop();
+}
+
+// DR-12 S-2: the last dropped disc clots its column — a skull settles in
+// and the cell keeps a blood clot glow. Render-side only.
+function renderCf4SkullDrop() {
+  if (cf4Moves.length === 0) return;
+  const col = cf4Moves[cf4Moves.length - 1];
+  if (typeof col !== "number" || col < 0 || col >= CF4_COLS) return;
+  for (let row = CF4_ROWS - 1; row >= 0; row--) {
+    const i = cellIndex(row, col);
+    if (cf4Game.board[i] === null) continue;
+    const cellEl = cf4BoardEl.children[i];
+    if (cellEl && cellEl.classList) {
+      cellEl.classList.add("cf4-drop");
+      cellEl.classList.add("cf4-skull");
+    }
+    return;
+  }
 }
 
 function settleCf4(moveGame) {
