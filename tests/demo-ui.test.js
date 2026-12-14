@@ -37,6 +37,18 @@ describe("Mini Arcade: demo controls placement", () => {
     }
   });
 
+  it("labels the demo button so its purpose is self-evident (owner review)", () => {
+    for (const key of GAME_KEYS) {
+      const btnHtml = html.match(new RegExp(`<button id="${key}-demo-btn"[^>]*>([^<]*)</button>`));
+      assert.ok(btnHtml, `${key} demo button found`);
+      assert.ok(!/^Demo\s*$/.test(btnHtml[1].trim()), `${key} demo button is not a bare 'Demo' label`);
+      assert.match(btnHtml[1], /bots/i, `${key} demo button says what it shows`);
+      const statusHtml = html.match(new RegExp(`<span id="${key}-demo-status"[^>]*>([^<]*)</span>`));
+      assert.ok(statusHtml, `${key} demo status found`);
+      assert.ok(!/demo/i.test(statusHtml[1]), `${key} demo status avoids jargon 'demo'`);
+    }
+  });
+
   it("styles the demo controls and running status", () => {
     assert.ok(css.includes(".demo-controls"));
     assert.ok(css.includes(".demo-pick"));
