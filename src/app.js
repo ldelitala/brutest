@@ -281,7 +281,6 @@ othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
 // optional and skippable: the prompt is a banner, never a gate, and an unset
 // identity renders the default "Player" label everywhere.
-const identityGreetingEl = document.getElementById("identity-greeting");
 const identityPromptEl = document.getElementById("identity-prompt");
 const identitySkipBtn = document.getElementById("identity-skip-btn");
 const profileAvatarEl = document.getElementById("profile-avatar");
@@ -315,7 +314,6 @@ function renderAvatar() {
 
 function renderIdentity() {
   const name = displayName(identity);
-  if (identityGreetingEl) identityGreetingEl.textContent = `Welcome back, ${name}`;
   if (topNameEl) topNameEl.textContent = name;
   if (topAvatarEl) topAvatarEl.textContent = initialsOf({ name });
   const hasIdentity = identity.name.trim() !== "";

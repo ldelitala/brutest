@@ -30,7 +30,6 @@
   --win: #ff4032;
   /* ---- rot: zombie skin/eyes only ---- */
   --rot: #a3c43a;
-  --rot-deep: #3d4a17;
   /* ---- type + motion ---- */
   --display: "Anton", "Bebas Neue", Impact, Haettenschweiler, "Arial Narrow Bold",
     "Roboto Condensed", "Arial Narrow", sans-serif;
@@ -255,13 +254,6 @@ h2 {
   100% { transform: none; clip-path: inset(0); }
 }
 
-.tagline {
-  margin: 2px 0 0;
-  max-width: 34ch;
-  font-size: 13px;
-  color: var(--muted);
-}
-
 /* ---------- Section headers: huge display type, no boxes ---------- */
 .sec-h {
   display: flex;
@@ -316,16 +308,6 @@ h2 {
 @keyframes blink {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.1); }
-}
-.horde-count {
-  position: absolute;
-  right: 16px;
-  bottom: 44px;
-  z-index: 4;
-  font-size: 9px;
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: var(--rot);
 }
 .graveyard {
   position: relative;
@@ -394,39 +376,8 @@ h2 {
 }
 .stone.s1 { left: 40%; }
 .stone.s2 { left: 86%; height: 36px; transform: rotate(6deg); }
-.hand {
-  position: absolute;
-  bottom: 18px;
-  width: 46px;
-  z-index: 4;
-  transform-origin: 50% 100%;
-  animation: claw 6s var(--ease) infinite;
-}
-.hand path {
-  fill: var(--rot-deep);
-  stroke: #050404;
-  stroke-width: 2;
-}
-.hand.h1 { left: 18%; }
-.hand.h2 { left: 68%; animation-delay: -2.5s; width: 38px; }
-@keyframes claw {
-  0%, 40% { transform: translateY(100%) rotate(-8deg); }
-  55%, 80% { transform: translateY(8%) rotate(6deg); }
-  88% { transform: translateY(12%) rotate(-4deg); }
-  100% { transform: translateY(100%); }
-}
 
 /* ---------- Identity / profile ---------- */
-.greeting {
-  position: relative;
-  z-index: 1;
-  margin: 2px 0 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--blood);
-}
 .setup-prompt {
   display: flex;
   align-items: center;

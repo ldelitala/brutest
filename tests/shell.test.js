@@ -13,7 +13,14 @@ describe("BRUTEST DR-12 zombie shell markup", () => {
   it("home carries the graveyard hero strip with horde silhouettes", () => {
     assert.ok(html.includes("graveyard"), "graveyard hero exists");
     assert.ok(html.includes('class="zed"') || html.includes("zed"), "shambling zombie silhouettes exist");
-    assert.ok(html.includes("horde-count"), "horde count exists");
+  });
+
+  it("owner-review removals: no test copy, no greeting, no tagline, no hands", () => {
+    assert.ok(!html.includes("brutto test"), "leftover test tagline removed");
+    assert.ok(!html.includes("the horde shambling in the dark"), "horde tagline removed");
+    assert.ok(!html.includes("identity-greeting"), "welcome-back greeting removed");
+    assert.ok(!/class="hand/.test(html), "graveyard hands removed");
+    assert.ok(!appSource.includes("Welcome back"), "no welcome-back copy in js");
   });
 
   it("eyes that follow the finger have a container to live in", () => {
