@@ -3,23 +3,51 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0908" />
     <title>BRUTEST — Zombie Arcade</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <!-- Shared procedural art (DR-12): zombie silhouettes, grave hand, zombie head. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <g id="zombie">
+          <path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4l-2-6c-2-5 0-9 2-11z"/>
+          <circle cx="35" cy="12" r="1.8"/>
+        </g>
+        <g id="hand">
+          <path d="M14 90l2-34-7-14c-2-3 2-5 4-3l6 9-3-27c0-3 4-4 5-1l4 24 1-30c0-3 5-3 5 0l1 30 4-24c1-3 5-2 5 1l-3 27 6-13c2-3 5-1 4 2l-8 22-2 31z"/>
+        </g>
+      </defs>
+    </svg>
     <main class="shell">
 
       <!-- ===== Home hub ===== -->
       <section id="home-page" class="home-view" aria-label="BRUTEST home">
         <div class="marquee">
-          <p class="kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-          <h1 class="logo" aria-label="BRUTEST">BRUTEST</h1>
-          <div class="logo-mark-slot" aria-hidden="true">
-            <div class="logo-mark"></div>
+          <p class="kicker">Zombie arcade / est. 2026 · v@VERSION@</p>
+          <h1 class="logo glitch" aria-label="BRUTEST" data-t="BRUTEST">BRUTEST</h1>
+          <div class="ticker" aria-hidden="true">
+            <span>THE HORDE HUNGERS · BLOOD VS BONE · NOBODY LEAVES THE CABINET · THE HORDE HUNGERS · BLOOD VS BONE · NOBODY LEAVES THE CABINET ·&nbsp;</span>
           </div>
           <p class="tagline">brutto test — the blood keeps coming</p>
           <p id="identity-greeting" class="greeting" role="status"></p>
         </div>
+
+        <section class="graveyard-hero" aria-label="The graveyard">
+          <div class="eyes" id="eyes" aria-hidden="true"></div>
+          <div class="horde-count" aria-hidden="true">the horde shambling in the dark</div>
+          <div class="graveyard" aria-hidden="true">
+            <div class="zed z1"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="zed z2"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="zed z3"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="zed z4"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="stone s1">RIP</div>
+            <div class="stone s2">RIP</div>
+            <svg class="hand h1" viewBox="0 0 50 90"><use href="#hand"/></svg>
+            <svg class="hand h2" viewBox="0 0 50 90"><use href="#hand"/></svg>
+          </div>
+        </section>
 
         <div id="identity-prompt" class="setup-prompt" aria-label="Set up your player identity">
           <p>Set your name and avatar once — the cabinet greets you by name across games and visits.</p>
@@ -326,6 +354,15 @@
         <div id="history-list" class="history-list"></div>
         <p id="history-empty" class="history-empty">No matches yet — play a round to build history.</p>
       </section>
+
+      <footer class="site-footer">
+        <p class="foot-logo">BRUT<span>E</span>ST</p>
+        <nav class="foot-links" aria-label="Contact">
+          <a href="https://github.com" rel="noopener">GitHub</a>
+        </nav>
+        <p class="foot-line">Local only · no account · no trackers · the horde runs this cabinet</p>
+        <p class="foot-line dim">© 2026 BRUTEST — made of bone, CSS and bad decisions</p>
+      </footer>
     </main>
 
     <div id="coin-overlay" class="coin-overlay" hidden>

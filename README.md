@@ -1,9 +1,11 @@
 # BRUTEST — Zombie Arcade
 
 BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
-arcade: a blood-heavy dark theme with cabinet chrome, a marquee and pixel-art
-logo, three playable games, zombie-themed sound effects, a persistent leaderboard
-that ranks you and your local pass-and-play rivals by name, and match history. Everything runs client-side; scores and settings live
+arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
+a graveyard hero strip with a shambling horde and eyes that follow your finger, a
+CRT-grain marquee, three playable games, zombie-themed sound effects, a persistent leaderboard
+that ranks you and your local pass-and-play rivals by name, and match history. All motion
+respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
 avatar once and the cabinet greets you by name across games and visits; every
 win is credited to your name on scorecards, status banners, and match history.

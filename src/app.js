@@ -41,6 +41,7 @@ import {
   clearSlot,
   replaySnapshot,
 } from "./savegame.js";
+import { initShellFx, winMoment } from "./fx.js";
 
 // ---- Save & Resume replay api (DR-11 S-2) ----
 // Rebuilds a saved round from its move list. Move ids are stored the way each
@@ -406,6 +407,9 @@ let matchSeq = 0;
 let replayTimer = null;
 // Non-null while a bot-vs-bot demo runs: board and controls are disabled.
 let demoState = null; // { key, snapshot, signal }
+// DR-12: win/lose moment gate — fires the shared fx hook only on the
+// transition into a finished round, never on every re-render.
+let tttWasOver = false;
 
 function render() {
   boardEl.innerHTML = "";
@@ -449,6 +453,10 @@ function render() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 
   tttDifficultyEl.hidden = !botMode;
+
+  const tttOver = Boolean(game.winner);
+  if (tttOver && !tttWasOver) winMoment(statusEl);
+  tttWasOver = tttOver;
 }
 
 let coinTimer = null;
@@ -693,6 +701,8 @@ let othNote = ""; // e.g. "O has no legal move — X plays again."
 let othTier = getDifficulty("oth");
 let othBotMode = false;
 let othBotThinking = false;
+// DR-12: win/lose moment gate (see tttWasOver).
+let othWasOver = false;
 let othBotTimer = null;
 let othMoves = [];
 
@@ -758,6 +768,10 @@ function othRender() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 
   othDifficultyEl.hidden = !othBotMode;
+
+  const othOver = othGame.winner !== null || othGame.draw;
+  if (othOver && !othWasOver) winMoment(othStatusEl);
+  othWasOver = othOver;
 }
 
 // Apply a legal Othello move and run the shared bookkeeping (scores, streaks,
@@ -1030,6 +1044,8 @@ let cf4StartingPlayer = "X";
 let cf4BotMode = false;
 let cf4BotTimer = null;
 let cf4Moves = [];
+// DR-12: win/lose moment gate (see tttWasOver).
+let cf4WasOver = false;
 
 function cellIndex(row, col) {
   return row * CF4_COLS + col;
@@ -1088,6 +1104,10 @@ function renderCf4() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 
   cf4DifficultyEl.hidden = !cf4BotMode;
+
+  const cf4Over = Boolean(cf4Game.winner);
+  if (cf4Over && !cf4WasOver) winMoment(cf4StatusEl);
+  cf4WasOver = cf4Over;
 }
 
 function settleCf4(moveGame) {
@@ -1611,3 +1631,6 @@ loadHistory();
 renderHistory();
 
 othRender();
+
+// DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
+initShellFx(window);
