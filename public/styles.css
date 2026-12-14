@@ -255,28 +255,6 @@ h2 {
   100% { transform: none; clip-path: inset(0); }
 }
 
-.stamp {
-  position: absolute;
-  right: 4px;
-  top: 30px;
-  transform: rotate(9deg);
-  border: 2px solid var(--blood);
-  color: var(--blood);
-  font-family: var(--display);
-  font-size: 15px;
-  padding: 4px 8px;
-  letter-spacing: 0.06em;
-  text-align: center;
-  line-height: 1;
-  z-index: 3;
-}
-.stamp small {
-  display: block;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.2em;
-}
-
 .tagline {
   margin: 2px 0 0;
   max-width: 34ch;
