@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 // Load the real stylesheet so palette changes in CSS can fail the test.
 const css = readFileSync(new URL("../public/styles.css", import.meta.url), "utf8");
 
-// Extract a --var value from the :root block of styles.css.
+// Extract a --var value from the stylesheet.
 function token(name) {
   const m = css.match(new RegExp(`--${name}\\s*:\\s*([^;]+)`));
   if (!m) throw new Error(`missing CSS token --${name}`);
@@ -18,6 +18,9 @@ const palette = {
   surface2: token("surface-2"),
   text: token("text"),
   muted: token("muted"),
+  bone: token("bone"),
+  blood: token("blood"),
+  rot: token("rot"),
   x: token("x"),
   o: token("o"),
   win: token("win"),
@@ -39,28 +42,35 @@ function contrast(a, b) {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-describe("BRUTEST blood-heavy palette (read from styles.css)", () => {
+describe("BRUTEST DR-12 neo-brutal zombie palette (read from styles.css)", () => {
   it("reads palette tokens from the stylesheet, not hardcoded", () => {
     assert.ok(css.includes("--bg"));
+    assert.ok(css.includes("--blood"));
+    assert.ok(css.includes("--bone"));
+    assert.ok(css.includes("--rot"));
     assert.ok(css.includes("--win"));
-    assert.ok(css.includes("--o"));
-    assert.ok(css.includes("--x"));
   });
 
   it("background is near-black, not green", () => {
-    assert.equal(palette.bg, "#07070d");
+    assert.equal(palette.bg, "#0b0908");
   });
 
-  it("win state is bright blood red, not emerald green", () => {
-    assert.equal(palette.win, "#ff3d5e");
+  it("blood red is the hero accent", () => {
+    assert.equal(palette.blood, "#e3120b");
   });
 
-  it("O marker is blood red", () => {
-    assert.equal(palette.o, "#ff1f3d");
+  it("bone/ivory is the display text color", () => {
+    assert.equal(palette.bone, "#efe6d6");
+    assert.equal(palette.text, palette.bone);
   });
 
-  it("X marker is toxic green", () => {
-    assert.equal(palette.x, "#5dff6b");
+  it("rot green exists with the exact zombie skin value", () => {
+    assert.equal(palette.rot, "#a3c43a");
+  });
+
+  it("X marker is blood red and O marker is bone (mockup: blood vs bone)", () => {
+    assert.equal(palette.x, "#ff4032");
+    assert.equal(palette.o, "#efe6d6");
   });
 
   it("body text vs background >= 7:1 (AAA)", () => {
@@ -71,11 +81,11 @@ describe("BRUTEST blood-heavy palette (read from styles.css)", () => {
     assert.ok(contrast(palette.muted, palette.surface) >= 4.5);
   });
 
-  it("X toxic green vs board surface-2 >= 4.5:1", () => {
+  it("X blood vs board surface-2 >= 4.5:1", () => {
     assert.ok(contrast(palette.x, palette.surface2) >= 4.5);
   });
 
-  it("O blood red vs board surface-2 >= 4.5:1", () => {
+  it("O bone vs board surface-2 >= 4.5:1", () => {
     assert.ok(contrast(palette.o, palette.surface2) >= 4.5);
   });
 
@@ -83,8 +93,13 @@ describe("BRUTEST blood-heavy palette (read from styles.css)", () => {
     assert.ok(contrast(palette.win, palette.surface2) >= 4.5);
   });
 
-  it("primary button dark text vs win bg >= 4.5:1", () => {
-    assert.ok(contrast("#16060a", palette.win) >= 4.5);
+  it("ink text on blood fills (buttons, ticker) >= 4.5:1", () => {
+    assert.ok(contrast(palette.bg, palette.win) >= 4.5);
+  });
+
+  it("bone text on deep blood >= 4.5:1", () => {
+    const clot = token("clot");
+    assert.ok(contrast(palette.bone, clot) >= 4.5);
   });
 
   it("reports computed ratios", () => {
@@ -94,6 +109,6 @@ describe("BRUTEST blood-heavy palette (read from styles.css)", () => {
     console.log("x/surface2", contrast(palette.x, palette.surface2).toFixed(2));
     console.log("o/surface2", contrast(palette.o, palette.surface2).toFixed(2));
     console.log("win/surface2", contrast(palette.win, palette.surface2).toFixed(2));
-    console.log("btn-text/win", contrast("#16060a", palette.win).toFixed(2));
+    console.log("ink/win", contrast(palette.bg, palette.win).toFixed(2));
   });
 });

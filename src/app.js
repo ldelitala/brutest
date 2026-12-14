@@ -41,6 +41,7 @@ import {
   clearSlot,
   replaySnapshot,
 } from "./savegame.js";
+import { initShellFx, winMoment } from "./fx.js";
 
 // ---- Save & Resume replay api (DR-11 S-2) ----
 // Rebuilds a saved round from its move list. Move ids are stored the way each
@@ -280,13 +281,14 @@ othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
 // optional and skippable: the prompt is a banner, never a gate, and an unset
 // identity renders the default "Player" label everywhere.
-const identityGreetingEl = document.getElementById("identity-greeting");
 const identityPromptEl = document.getElementById("identity-prompt");
 const identitySkipBtn = document.getElementById("identity-skip-btn");
 const profileAvatarEl = document.getElementById("profile-avatar");
 const profileNameEl = document.getElementById("profile-name");
 const identitySaveBtn = document.getElementById("identity-save-btn");
 const avatarOptionEls = document.querySelectorAll(".avatar-option");
+const topNameEl = document.getElementById("top-name");
+const topAvatarEl = document.getElementById("top-avatar");
 
 let identity = readIdentity();
 let identityAvatar = AVATARS.includes(identity.avatar) ? identity.avatar : "initials";
@@ -312,7 +314,8 @@ function renderAvatar() {
 
 function renderIdentity() {
   const name = displayName(identity);
-  if (identityGreetingEl) identityGreetingEl.textContent = `Welcome back, ${name}`;
+  if (topNameEl) topNameEl.textContent = name;
+  if (topAvatarEl) topAvatarEl.textContent = initialsOf({ name });
   const hasIdentity = identity.name.trim() !== "";
   if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
   if (profileNameEl) profileNameEl.value = identity.name;
@@ -406,6 +409,9 @@ let matchSeq = 0;
 let replayTimer = null;
 // Non-null while a bot-vs-bot demo runs: board and controls are disabled.
 let demoState = null; // { key, snapshot, signal }
+// DR-12: win/lose moment gate — fires the shared fx hook only on the
+// transition into a finished round, never on every re-render.
+let tttWasOver = false;
 
 function render() {
   boardEl.innerHTML = "";
@@ -449,6 +455,10 @@ function render() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 
   tttDifficultyEl.hidden = !botMode;
+
+  const tttOver = Boolean(game.winner);
+  if (tttOver && !tttWasOver) winMoment(statusEl);
+  tttWasOver = tttOver;
 }
 
 let coinTimer = null;
@@ -586,14 +596,18 @@ muteToggleEl.addEventListener("click", () => {
   const muted = !isMuted();
   setMuted(muted);
   muteToggleEl.setAttribute("aria-pressed", String(muted));
-  muteToggleEl.textContent = muted ? "Sound: Off" : "Sound: On";
+  const muteLabelEl = document.getElementById("mute-label");
+  if (muteLabelEl) muteLabelEl.textContent = muted ? "Muted" : "Sound";
   if (!muted) play("menu"); // confirmation blip when sound comes back on
 });
 
 // ---- Initial mute state from persisted storage ----
 const initiallyMuted = isMuted();
 muteToggleEl.setAttribute("aria-pressed", String(initiallyMuted));
-muteToggleEl.textContent = initiallyMuted ? "Sound: Off" : "Sound: On";
+{
+  const muteLabelEl = document.getElementById("mute-label");
+  if (muteLabelEl) muteLabelEl.textContent = initiallyMuted ? "Muted" : "Sound";
+}
 
 botToggleEl.addEventListener("click", () => {
   play("menu");
@@ -693,6 +707,8 @@ let othNote = ""; // e.g. "O has no legal move — X plays again."
 let othTier = getDifficulty("oth");
 let othBotMode = false;
 let othBotThinking = false;
+// DR-12: win/lose moment gate (see tttWasOver).
+let othWasOver = false;
 let othBotTimer = null;
 let othMoves = [];
 
@@ -758,6 +774,10 @@ function othRender() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 
   othDifficultyEl.hidden = !othBotMode;
+
+  const othOver = othGame.winner !== null || othGame.draw;
+  if (othOver && !othWasOver) winMoment(othStatusEl);
+  othWasOver = othOver;
 }
 
 // Apply a legal Othello move and run the shared bookkeeping (scores, streaks,
@@ -1030,6 +1050,8 @@ let cf4StartingPlayer = "X";
 let cf4BotMode = false;
 let cf4BotTimer = null;
 let cf4Moves = [];
+// DR-12: win/lose moment gate (see tttWasOver).
+let cf4WasOver = false;
 
 function cellIndex(row, col) {
   return row * CF4_COLS + col;
@@ -1088,6 +1110,10 @@ function renderCf4() {
   if (winnerCard) winnerCard.closest(".score-card").classList.add("winner");
 
   cf4DifficultyEl.hidden = !cf4BotMode;
+
+  const cf4Over = Boolean(cf4Game.winner);
+  if (cf4Over && !cf4WasOver) winMoment(cf4StatusEl);
+  cf4WasOver = cf4Over;
 }
 
 function settleCf4(moveGame) {
@@ -1607,7 +1633,31 @@ clearHistoryBtn.addEventListener("click", () => {
 historyBtn.addEventListener("click", openHistoryPage);
 historyBackBtn.addEventListener("click", closeHistoryPage);
 
+// Dock: "Cabinet" returns to home from whatever page is open, else scrolls up.
+const dockHomeBtn = document.getElementById("dock-home");
+if (dockHomeBtn) {
+  dockHomeBtn.addEventListener("click", () => {
+    const backTargets = [
+      ["history-page", "history-back-btn"],
+      ["game-ttt", "ttt-home-btn"],
+      ["game-cf4", "cf4-home-btn"],
+      ["game-oth", "oth-home-btn"],
+    ];
+    for (const [pageId, btnId] of backTargets) {
+      const page = document.getElementById(pageId);
+      if (page && !page.hidden) {
+        document.getElementById(btnId)?.click();
+        return;
+      }
+    }
+    window.scrollTo({ top: 0 });
+  });
+}
+
 loadHistory();
 renderHistory();
 
 othRender();
+
+// DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
+initShellFx(window);
