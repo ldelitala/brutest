@@ -35,7 +35,8 @@ watch-only — they never record scores, streaks, high scores, or match history.
 Each game wears its own zombie skin: tic-tac-toe tracks an infection meter,
 labels the bot "Zombie" with a rotting head, and ends in a brain trophy (win)
 or an INFECTED band with hands grabbing up from the grave (loss); Connect Four
-skulls clot the column as discs drop; Othello discs blaze as they flip and the
+skulls clot the column as discs drop; Othello's blood-red skull and bone-white
+bat tokens blaze as they flip and the
 board flares dark on a win. Every win lands a gore burst with a short screen
 shake — all of it still under the reduced-motion and small-particle budget.
 
