@@ -190,3 +190,24 @@ describe("Serpents app wiring — tap reducer and replay seed (QA bounce)", () =
     assert.ok(!/serpReplayGame\(/.test(appSource), "the end-state seed helper is gone");
   });
 });
+
+// QA reshoot bounce: the before/after shots were pixel-identical home-hub
+// frames. "#serp?mid" must open the game seeded mid-play with a selected
+// piece and a highlighted enemy, so the capture fix is visible at a glance.
+describe("Serpents app wiring — mid-play shot seed (QA reshoot)", () => {
+  it("applyHashDeepLink honours the ?mid suffix and seeds the shot board", () => {
+    const fn = appSource.match(/function applyHashDeepLink[\s\S]*?\n}/)[0];
+    assert.ok(fn, "applyHashDeepLink exists");
+    assert.match(fn, /\[\?&\]mid/, "the mid flag is matched on the hash");
+    assert.match(fn, /deepLinkView === "serp"/, "only the Serpents view seeds");
+    assert.match(fn, /serpSeedMidShot\(\)/, "the mid-play shot seeds");
+  });
+
+  it("serpSeedMidShot selects the piece with a ready capture and renders", () => {
+    const fn = appSource.match(/function serpSeedMidShot[\s\S]*?\n}/)[0];
+    assert.ok(fn, "serpSeedMidShot exists");
+    assert.match(fn, /serpSeedMidPlay\(/, "seeds the engine board");
+    assert.match(fn, /m\.capture !== null/, "selects the capturer");
+    assert.match(fn, /serpRender\(\)/, "renders the shot");
+  });
+});

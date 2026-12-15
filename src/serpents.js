@@ -157,3 +157,23 @@ export function replayStart(moves) {
   const boneFirst = legalMoves(createSerpentsGame()).some((m) => m.to === first);
   return { ...createSerpentsGame(), turn: boneFirst ? "bone" : "blood" };
 }
+
+// Mid-play shot seed (QA reshoot): a deterministic, hand-picked opening that
+// leaves bone to move with a diagonal-forward capture ready (bone at r4c3,
+// blood diagonally forward at r3c4), so a screenshot of "#serp?mid" shows the
+// selected piece and the highlighted enemy cell at a glance.
+const MID_PLAY_SHOT_MOVES = [
+  { from: 51, to: 43 }, // bone r6c3 -> r5c3
+  { from: 12, to: 20 }, // blood r1c4 -> r2c4
+  { from: 43, to: 35 }, // bone r5c3 -> r4c3
+  { from: 20, to: 28 }, // blood r2c4 -> r3c4
+];
+
+export function seedMidPlay() {
+  let game = createSerpentsGame();
+  for (const mv of MID_PLAY_SHOT_MOVES) {
+    const legal = legalMoves(game).find((m) => m.from === mv.from && m.to === mv.to);
+    game = applyMove(game, legal);
+  }
+  return game;
+}

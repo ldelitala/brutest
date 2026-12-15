@@ -44,6 +44,7 @@ import {
   tapAction as serpTapAction,
   replayStep as serpReplayStep,
   replayStart as serpReplayStart,
+  seedMidPlay as serpSeedMidPlay,
 } from "./serpents.js";
 import {
   createSnapshot,
@@ -2190,9 +2191,28 @@ othRender();
 // Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
 // / #cf4 / #connect-four / #history) lands straight on that page instead of
 // the home intro, so a link (or a screenshot) can show a game board directly.
+// "#serp?mid" additionally seeds the board mid-play with a selected piece
+// and a highlighted enemy, so the capture highlight is visible at a glance.
+function serpSeedMidShot() {
+  if (serpBotTimer) {
+    clearTimeout(serpBotTimer);
+    serpBotTimer = null;
+  }
+  serpGame = serpSeedMidPlay();
+  const cap = serpLegalMoves(serpGame).find((m) => m.capture !== null);
+  serpSel = cap ? cap.from : null;
+  serpMoves = [];
+  serpBotThinking = false;
+  serpWasOver = false;
+  serpRender();
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
   if (deepLinkView) show(deepLinkView);
+  if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
+    serpSeedMidShot();
+  }
 }
 applyHashDeepLink();
 // Same-page hash edits (no reload, e.g. the address bar changed in place)

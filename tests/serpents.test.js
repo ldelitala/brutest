@@ -6,6 +6,7 @@ import {
   applyMove,
   getStatus,
   other,
+  seedMidPlay,
 } from "../src/serpents.js";
 import { canonicalBoard, canonicalGame, CANONICAL_MOVES } from "./serpents.fixtures.js";
 
@@ -175,6 +176,26 @@ describe("Serpents engine: getStatus", () => {
     assert.equal(status.winner, null);
     assert.equal(status.reason, "open");
     assert.deepEqual(status.counts, { bone: 1, blood: 2 });
+  });
+});
+
+describe("Serpents engine: seedMidPlay() (mid-play shot seed)", () => {
+  it("is a mid-play position on bone's turn with a capture ready", () => {
+    const game = seedMidPlay();
+    assert.equal(game.turn, "bone");
+    const status = getStatus(game);
+    assert.equal(status.winner, null);
+    assert.deepEqual(status.counts, { bone: 16, blood: 16 });
+    const caps = legalMoves(game).filter((m) => m.capture !== null);
+    assert.ok(caps.length >= 1, "at least one enemy piece can be captured");
+    for (const cap of caps) {
+      assert.equal(game.board[cap.from], "bone");
+      assert.equal(game.board[cap.to], "blood");
+    }
+  });
+
+  it("is deterministic: the same board on every call", () => {
+    assert.deepEqual(seedMidPlay().board, seedMidPlay().board);
   });
 });
 

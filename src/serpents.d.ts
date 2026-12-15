@@ -57,6 +57,10 @@ export function tapAction(game: SerpGame, sel: number | null, idx: number, side?
 export function replayStep(game: SerpGame, to: number): SerpGame;
 export function replayStart(moves: number[]): SerpGame;
 
+// Mid-play shot seed (QA reshoot): deterministic opening, bone to move, with
+// a diagonal-forward capture ready. Used by the "#serp?mid" deep link.
+export function seedMidPlay(): SerpGame;
+
 // Bot tiers (src/bot.js). Routed when game.kind === "serp".
 export type SerpTier = "easy" | "medium" | "hard";
 export function serpBotMove(game: SerpGame, tier?: SerpTier): SerpMove | null;
