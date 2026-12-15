@@ -3,6 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import {
+  createSerpentsGame,
+  legalMoves,
+  applyMove,
+  tapAction,
+  replayStep,
+  replayStart,
+} from "../src/serpents.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
@@ -60,10 +68,125 @@ describe("Serpents cabinet — hub, page and deep link", () => {
     assert.match(appSource, /getDifficulty\("serp"\)/, "booted tier is read back");
   });
 
+
   it("the bot tier row on the hub is the only tier picker for Serpents", () => {
     // The tier lives on Home per the mockup; the game page points at it.
     assert.match(html, /The bot tier lives on Home/, "game page says where the tier lives");
     const page = html.match(/<section id="game-serp"[\s\S]*?<\/section>\s*\n\s*<!-- ===== History/)[0];
     assert.ok(!page.includes('id="serp-difficulty"'), "no duplicate tier row on the game page");
+  });
+});
+
+// Behavior tests for the tap flow (QA bounce T-81): the UI reducer the board
+// click handler runs through, exercised head-less through the pure engine.
+describe("Serpents UI taps — selection, captures and illegal taps", () => {
+  // Hand-built position: bone at r6c0 (48) can capture blood at r5c1 (41).
+  function captureSetup() {
+    const board = Array(64).fill(null);
+    board[48] = "bone";
+    board[41] = "blood";
+    return { kind: "serp", board, turn: "bone", moveNo: 10 };
+  }
+
+  it("tapping a piece selects it; tapping it again deselects", () => {
+    const g = createSerpentsGame();
+    assert.deepEqual(tapAction(g, null, 48, "bone"), { sel: 48 });
+    assert.deepEqual(tapAction(g, 48, 48, "bone"), { sel: null });
+    assert.deepEqual(tapAction(g, null, 47, "bone"), { sel: null }); // enemy tap: clear
+  });
+
+  it("tapping a highlighted empty cell applies the forward move", () => {
+    const g = createSerpentsGame();
+    const tap = tapAction(g, 48, 40, "bone");
+    assert.equal(tap.sel, null);
+    assert.deepEqual(tap.move, { from: 48, to: 40, capture: null });
+    const next = applyMove(g, tap.move);
+    assert.equal(next.board[40], "bone");
+    assert.equal(next.board[48], null);
+    assert.equal(g.board[48], "bone", "original game untouched (immutable)");
+  });
+
+  it("tapping a highlighted enemy cell captures it (QA bounce: capture clicks)", () => {
+    const g = captureSetup();
+    assert.ok(
+      legalMoves(g).some((m) => m.from === 48 && m.to === 41 && m.capture === 41),
+      "the diagonal target is a legal capture",
+    );
+    const tap = tapAction(g, 48, 41, "bone");
+    assert.notEqual(tap.move, undefined, "the enemy cell tap yields the capture move");
+    assert.deepEqual(tap.move, { from: 48, to: 41, capture: 41 });
+    assert.equal(tap.sel, null);
+    const next = applyMove(g, tap.move);
+    assert.equal(next.board[41], "bone", "capturing piece lands on the target");
+    assert.equal(next.board[48], null, "origin cleared");
+    assert.equal(next.board.filter((c) => c === "blood").length, 0, "enemy piece removed");
+    assert.equal(g.board[41], "blood", "original game untouched (immutable)");
+  });
+
+  it("an unreachable cell clears the selection without a move", () => {
+    const g = captureSetup();
+    // 32 (r4c0) is empty but two cells ahead of the bone piece at 48.
+    assert.deepEqual(tapAction(g, 48, 32, "bone"), { sel: null });
+  });
+
+  it("taps are ignored while the bot moves and after the game ends", () => {
+    const busy = captureSetup(); // bone-side tap while it is blood's turn
+    busy.turn = "blood";
+    assert.deepEqual(tapAction(busy, null, 48, "bone"), { sel: null }); // no select
+    assert.deepEqual(tapAction(busy, null, 41, "bone"), { sel: null }); // no capture
+    const done = captureSetup();
+    done.board[0] = "bone"; // bone already on the goal row
+    assert.deepEqual(tapAction(done, null, 48, "bone"), { sel: null }); // no select
+    assert.deepEqual(tapAction(done, 48, 41, "bone"), { sel: 48 }); // no capture
+  });
+});
+
+describe("Serpents history replay — fresh board and opening-side inference", () => {
+  it("replayStart returns a fresh starting board, bone first by default", () => {
+    const g = replayStart([]);
+    assert.equal(g.kind, "serp");
+    assert.equal(g.turn, "bone");
+    assert.equal(g.moveNo, 1);
+    assert.equal(g.board.filter((c) => c === "bone").length, 16);
+    assert.equal(g.board.filter((c) => c === "blood").length, 16);
+  });
+
+  it("replayStart infers the opening side from the first recorded move", () => {
+    // Bone's first destinations are row 5 (40..47); blood's are row 2 (16..23).
+    assert.equal(replayStart([44]).turn, "bone", "a row-5 opening implies bone first");
+    assert.equal(replayStart([20]).turn, "blood", "a row-2 opening implies blood first");
+  });
+
+  it("a full replay from replayStart ends in a live mid-round, not the end state", () => {
+    let g = replayStart([]);
+    for (let n = 0; n < 4; n++) {
+      const first = legalMoves(g)[0];
+      g = replayStep(g, first.to);
+    }
+    assert.equal(g.moveNo, 5, "four moves applied from the starting board");
+    assert.equal(g.turn, "bone", "fourth move was blood's; bone to move again");
+    assert.equal(g.board.filter((c) => c !== null).length, 32, "no captures yet, 32 pieces");
+  });
+
+  it("replayStep no-ops on an unreachable destination", () => {
+    const g = createSerpentsGame();
+    assert.equal(replayStep(g, 30), g, "same reference when nothing can reach the cell");
+  });
+});
+
+describe("Serpents app wiring — tap reducer and replay seed (QA bounce)", () => {
+  it("handleSerpClick routes through the engine tap reducer", () => {
+    const fn = appSource.match(/function handleSerpClick[\s\S]*?\n}/)[0];
+    assert.ok(fn, "handleSerpClick exists");
+    assert.match(fn, /serpTapAction\(/, "the handler delegates to tapAction");
+    assert.ok(
+      !fn.includes("cell === null"),
+      "the handler no longer requires an empty cell (captures were ignored)",
+    );
+  });
+
+  it("history replay seeds a fresh board, not serpReplayGame(match.moves)", () => {
+    assert.match(appSource, /g = serpReplayStart\(match\.moves\)/, "replay starts fresh");
+    assert.ok(!/serpReplayGame\(/.test(appSource), "the end-state seed helper is gone");
   });
 });

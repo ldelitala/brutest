@@ -122,3 +122,38 @@ export function getStatus(game) {
   }
   return { winner: null, reason: "open", counts };
 }
+
+// UI tap reducer (pure): what a board tap does for `side`'s human player.
+// Returns { sel, move? }: select/deselect a piece of the side, apply a legal
+// move (advance OR diagonal-forward capture — the target cell need not be
+// empty), or clear the selection on any other tap. No-op (selection kept)
+// when the game is over or the other side is to move.
+export function tapAction(game, sel, idx, side = "bone") {
+  if (getStatus(game).winner) return { sel };
+  if (game.turn !== side) return { sel };
+  if (game.board[idx] === side) return { sel: sel === idx ? null : idx };
+  if (sel !== null) {
+    const mv = legalMoves(game).find((m) => m.from === sel && m.to === idx);
+    if (mv) return { sel: null, move: mv };
+  }
+  return { sel: null };
+}
+
+// History replay helper: steps a game forward to the recorded destination
+// cell (first legal match wins). No-op when the destination is unreachable,
+// so a mismatched frame never throws mid-replay.
+export function replayStep(game, to) {
+  const mv = legalMoves(game).find((m) => m.to === to);
+  return mv ? applyMove(game, mv) : game;
+}
+
+// Fresh starting board for a replay, with the opening side inferred from the
+// first recorded destination (rematch flips the opener). Bone's first moves
+// land on row 5 (40..47); blood's on row 2 (16..23) — disjoint, so the
+// inference is unambiguous. Empty moves default to bone.
+export function replayStart(moves) {
+  const first = moves[0];
+  if (first === undefined || first === null) return createSerpentsGame();
+  const boneFirst = legalMoves(createSerpentsGame()).some((m) => m.to === first);
+  return { ...createSerpentsGame(), turn: boneFirst ? "bone" : "blood" };
+}

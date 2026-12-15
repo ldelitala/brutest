@@ -41,6 +41,9 @@ import {
   legalMoves as serpLegalMoves,
   applyMove as serpApplyMove,
   getStatus as serpGetStatus,
+  tapAction as serpTapAction,
+  replayStep as serpReplayStep,
+  replayStart as serpReplayStart,
 } from "./serpents.js";
 import {
   createSnapshot,
@@ -777,35 +780,8 @@ function saveTtt() {
   }));
 }
 
-// Serpents replay helper: steps a game forward to the recorded destination
-// cell (first legal match wins). No-op when the destination is unreachable,
-// so a mismatched frame never throws mid-replay.
-function serpReplayStep(g, to) {
-  const mv = serpLegalMoves(g).find((m) => m.to === to);
-  return mv ? serpApplyMove(g, mv) : g;
-}
-
-// Rebuilds a whole Serpents round from destination cells alone: replay from
-// both possible opening sides (rematch flips) and keep the longer prefix.
-function serpReplayGame(moves) {
-  let best = createSerpentsGame();
-  let bestLen = -1;
-  for (const start of ["bone", "blood"]) {
-    let g = { ...createSerpentsGame(), turn: start };
-    let n = 0;
-    for (const to of moves) {
-      const next = serpReplayStep(g, to);
-      if (next === g) break;
-      g = next;
-      n += 1;
-    }
-    if (n > bestLen) {
-      best = g;
-      bestLen = n;
-    }
-  }
-  return best;
-}
+// Serpents replay helpers (serpReplayStep, serpReplayStart) live in the
+// engine (src/serpents.js) so they are pure and Node-testable.
 
 // Rebuilds the round from the snapshot; discards the slot on replay failure.
 function restoreTtt(snapshot) {
@@ -1274,26 +1250,17 @@ function serpRender() {
   serpWasOver = over;
 }
 
-// Tap flow: bone piece -> select + highlight; legal cell -> move; else clear.
+// Tap flow: the pure engine reducer (serpTapAction) decides — bone piece ->
+// select/deselect; any legal destination (advance OR diagonal-forward
+// capture onto an enemy piece) -> move; other taps clear the selection.
 function handleSerpClick(idx) {
   if (demoState) return;
-  const status = serpGetStatus(serpGame);
-  if (status.winner) return;
-  if (serpGame.turn !== "bone") return; // the bot owns blood
-  const cell = serpGame.board[idx];
-  if (cell === "bone") {
-    serpSel = serpSel === idx ? null : idx;
-    serpRender();
+  const tap = serpTapAction(serpGame, serpSel, idx, "bone");
+  serpSel = tap.sel;
+  if (tap.move) {
+    serpPlay(tap.move);
     return;
   }
-  if (cell === null && serpSel !== null) {
-    const mv = serpLegalMoves(serpGame).find((m) => m.from === serpSel && m.to === idx);
-    if (mv) {
-      serpPlay(mv);
-      return;
-    }
-  }
-  serpSel = null; // illegal tap: ignore, clear the selection
   serpRender();
 }
 
@@ -2126,9 +2093,10 @@ function replayMatch(id) {
       : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
   if (isSerp) {
-    // Serpents history stores only destination cells, and the opening side
-    // alternates on rematch — replay both starts and keep the longer prefix.
-    g = serpReplayGame(match.moves);
+    // Serpents history stores only destination cells and the opening side
+    // alternates on rematch: start from a fresh board with the opening side
+    // inferred from the first move, then step forward frame by frame.
+    g = serpReplayStart(match.moves);
   } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
