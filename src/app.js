@@ -461,12 +461,14 @@ function renderScoreLabels() {
     const xScore = root.querySelector(".score-val.accent-x");
     if (xScore) {
       const label = xScore.closest(".score-card")?.querySelector(".score-label");
-      if (label) label.textContent = humanName();
+      if (label) (label.firstElementChild ?? label).textContent = humanName();
     }
     const oScore = root.querySelector(".score-val.accent-o");
     if (oScore) {
       const label = oScore.closest(".score-card")?.querySelector(".score-label");
-      if (label) label.textContent = t("score.player-o");
+      // TTT's O label wraps #ttt-o-label + the zombie avatar svg: write into
+      // the inner element so this never detaches the skin elements (DR-17 QA).
+      if (label) (label.firstElementChild ?? label).textContent = t("score.player-o");
     }
   }
 }
@@ -832,7 +834,9 @@ let othScores = createOthelloScoreboard();
 let othStreaks = createStreak();
 let othStartingPlayer = "X";
 let othPrevBoard = null; // board before the last move, used to animate flips
-let othNote = ""; // e.g. "O has no legal move — X plays again."
+// Pass-note template vars for "oth.pass" ({ a: skipped, b: mover }), resolved
+// at render time so a language switch re-translates a live mid-game note.
+let othNote = null;
 let othTier = getDifficulty("oth");
 let othBotMode = false;
 let othBotThinking = false;
@@ -884,7 +888,9 @@ function othRender() {
     othStatusEl.textContent = t("oth.status.draw", { n: x });
     othStatusEl.dataset.tone = "draw";
   } else {
-    othStatusEl.textContent = othNote || t("status.turn", { side: sideName(othGame.turn) });
+    othStatusEl.textContent = othNote
+      ? t("oth.pass", othNote)
+      : t("status.turn", { side: sideName(othGame.turn) });
     othStatusEl.dataset.tone = "active";
   }
 
@@ -925,7 +931,7 @@ function othPlay(row, col) {
   const next = placeDisc(othGame, row, col);
   othPrevBoard = othGame.board;
   othGame = next;
-  othNote = "";
+  othNote = null;
   othMoves.push(row * 8 + col);
 
   if (othGame.winner || othGame.draw) {
@@ -941,7 +947,7 @@ function othPlay(row, col) {
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
-    othNote = t("oth.pass", { a: sideName(skipped), b: sideName(mover) });
+    othNote = { a: sideName(skipped), b: sideName(mover) };
   }
   saveOth();
 }
@@ -1003,7 +1009,7 @@ othNewRoundBtn.addEventListener("click", () => {
   othStartingPlayer = othStartingPlayer === "X" ? "O" : "X";
   othGame = createOthelloGame(othStartingPlayer);
   othPrevBoard = null;
-  othNote = "";
+  othNote = null;
   othMoves = [];
   clearSlot("othello"); // a fresh round overwrites the old saved slot (D-1)
   othRender();
@@ -1019,7 +1025,7 @@ othResetScoresBtn.addEventListener("click", () => {
   othStartingPlayer = "X";
   othGame = createOthelloGame("X");
   othPrevBoard = null;
-  othNote = "";
+  othNote = null;
   othMoves = [];
   clearSlot("othello"); // Reset Scores clears the slot (acceptance 3)
   othRender();
@@ -1057,12 +1063,12 @@ function restoreOth(snapshot) {
   othStreaks = { X: snapshot.streaks.X, O: snapshot.streaks.O };
   othStartingPlayer = snapshot.startingPlayer;
   othPrevBoard = null;
-  othNote = "";
+  othNote = null;
   if (!(othGame.winner || othGame.draw)) {
     const mover = othGame.turn;
     const skipped = mover === "X" ? "O" : "X";
     if (legalMoves(othGame.board, skipped).length === 0) {
-      othNote = t("oth.pass", { a: sideName(skipped), b: sideName(mover) });
+      othNote = { a: sideName(skipped), b: sideName(mover) };
     }
   }
   othBotMode = snapshot.botMode;
@@ -1516,9 +1522,9 @@ const DEMO_GAMES = {
       if (!(next.winner || next.draw) && next.turn === prev.turn) {
         const mover = next.turn;
         const skipped = mover === "X" ? "O" : "X";
-        othNote = t("oth.pass", { a: sideName(skipped), b: sideName(mover) });
+        othNote = { a: sideName(skipped), b: sideName(mover) };
       } else {
-        othNote = "";
+        othNote = null;
       }
       othRender();
     },
