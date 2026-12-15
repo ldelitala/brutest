@@ -58,6 +58,10 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 on that page instead of the home intro — on first load and on same-page hash
 changes.
 
+The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
+Italian, everyone else in English; the `IT | EN` pill in the header switches
+instantly (no reload) and the choice is remembered locally (`brutest-lang`).
+
 ## Hosting
 
 The site is designed for static hosting with no server logic. A public

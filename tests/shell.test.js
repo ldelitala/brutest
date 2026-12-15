@@ -118,14 +118,19 @@ describe("DR-15 honest sound toggle", () => {
 
   it("the label stays Sound in both states — no Muted swap", () => {
     assert.doesNotMatch(html, /mute-label/, "mute-label id dropped");
-    assert.match(html, /<span>Sound<\/span>/, "static Sound label");
+    assert.match(html, /<span data-i18n="dock.sound">Sound<\/span>/, "static Sound label (i18n key)");
     assert.ok(!html.includes("Muted"), "no Muted copy in markup");
     assert.doesNotMatch(appSource, /\bMuted\b/, "no standalone Muted text swap in app.js");
   });
 
   it("aria-label describes the pending action in both states", () => {
-    assert.match(appSource, /"Mute sound effects"/, "mute action label set by js");
-    assert.match(appSource, /"Unmute sound effects"/, "un-mute action label set by js");
+    // DR-17: the aria copy lives in the i18n dictionaries, keyed here.
+    assert.match(appSource, /t\("dock\.sound\.aria"\)/, "mute action label set by js");
+    assert.match(appSource, /t\("dock\.sound\.aria\.on"\)/, "un-mute action label set by js");
+    assert.ok(
+      html.includes('id="mute-toggle"') && html.includes("data-i18n-aria-label=\"dock.sound.aria\""),
+      "mute button aria is keyed",
+    );
     assert.match(appSource, /aria-label/, "js updates aria-label");
     assert.match(appSource, /setMuted/, "js still calls setMuted");
     assert.match(appSource, /isMuted/, "js still reads isMuted at init");
