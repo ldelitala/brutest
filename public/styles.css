@@ -1037,3 +1037,11 @@ h2 {
     animation: none;
   }
 }
+
+.site-footer {
+  margin: 2.5rem 0 1.25rem;
+  text-align: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
