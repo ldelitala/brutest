@@ -15,6 +15,19 @@
           <path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4l-2-6c-2-5 0-9 2-11z"/>
           <circle cx="35" cy="12" r="1.8"/>
         </g>
+        <g id="hand">
+          <path d="M14 90l2-34-7-14c-2-3 2-5 4-3l6 9-3-27c0-3 4-4 5-1l4 24 1-30c0-3 5-3 5 0l1 30 4-24c1-3 5-2 5 1l-3 27 6-13c2-3 5-1 4 2l-8 22-2 31z"/>
+        </g>
+        <g id="zhead">
+          <path d="M16 18c0-9 7-15 16-15s16 6 16 15c0 6-3 10-7 12l1 6c5 1 8 4 8 8H14c0-4 3-7 8-8l1-6c-4-2-7-6-7-12z"/>
+          <circle cx="25" cy="17" r="2.4" class="zhead-eye"/>
+          <circle cx="39" cy="17" r="2.4" class="zhead-eye"/>
+          <path d="M27 27h10" stroke-width="1.6" class="zhead-stitch" fill="none"/>
+        </g>
+        <g id="brain">
+          <path d="M30 4c9 0 17 6 17 15 4 2 6 6 5 10-1 5-5 8-10 8-1 4-5 7-12 7s-11-3-12-7c-5 0-9-3-10-8-1-4 1-8 5-10C13 10 21 4 30 4z"/>
+          <path d="M30 6v36M20 12c4 2 4 6 0 8M40 12c-4 2-4 6 0 8M16 24c4-1 7 1 8 4M44 24c-4-1-7 1-8 4" stroke-width="1.8" class="brain-fold" fill="none"/>
+        </g>
       </defs>
     </svg>
     <header class="top">
@@ -170,7 +183,7 @@
             <strong id="score-draws" class="score-val">0</strong>
           </div>
           <div class="score-card">
-            <span class="score-label">Player O</span>
+            <span class="score-label"><span id="ttt-o-label">Player O</span><svg id="ttt-zombie-avatar" class="zombie-avatar" viewBox="0 0 64 44" aria-hidden="true" hidden><use href="#zhead"/></svg></span>
             <strong id="score-o" class="score-val accent-o">0</strong>
             <span id="streak-o" class="streak-badge" hidden></span>
           </div>
@@ -178,7 +191,21 @@
 
         <section class="arena">
           <div id="status-banner" class="status-banner" data-tone="active">Player X's turn</div>
+          <div class="zombie-meter" aria-hidden="true">
+            <span class="zombie-meter-label">Infection</span>
+            <span class="zombie-meter-track"><span id="zombie-infection-fill" class="zombie-meter-fill"></span></span>
+          </div>
           <div id="ttt-board" class="board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+          <div id="ttt-brain" class="zombie-brain" aria-hidden="true" hidden>
+            <svg viewBox="0 0 60 48"><use href="#brain"/></svg>
+            <span>brain claimed</span>
+          </div>
+          <div id="ttt-infected" class="zombie-infected" aria-hidden="true" hidden>INFECTED</div>
+          <div id="ttt-grab" class="zombie-grab" aria-hidden="true" hidden>
+            <svg class="zhand zg1" viewBox="0 0 50 90"><use href="#hand"/></svg>
+            <svg class="zhand zg2" viewBox="0 0 50 90"><use href="#hand"/></svg>
+            <svg class="zhand zg3" viewBox="0 0 50 90"><use href="#hand"/></svg>
+          </div>
           <div class="controls">
             <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
@@ -190,7 +217,7 @@
               <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="ttt-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Tic-Tac-Toe">Demo</button>
+              <button id="ttt-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Tic-Tac-Toe">Watch Bots Duel</button>
               <label class="demo-pick">X tier
                 <select id="ttt-demo-x" aria-label="Demo X tier">
                   <option value="easy">Easy</option>
@@ -205,7 +232,7 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              <span id="ttt-demo-status" class="demo-status" role="status" hidden>Demo running…</span>
+              <span id="ttt-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
               <button id="ttt-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
             </div>
           </div>
@@ -252,7 +279,7 @@
               <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="cf4-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Connect Four">Demo</button>
+              <button id="cf4-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Connect Four">Watch Bots Duel</button>
               <label class="demo-pick">X tier
                 <select id="cf4-demo-x" aria-label="Demo X tier">
                   <option value="easy">Easy</option>
@@ -267,7 +294,7 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              <span id="cf4-demo-status" class="demo-status" role="status" hidden>Demo running…</span>
+              <span id="cf4-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
               <button id="cf4-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
             </div>
           </div>
@@ -315,7 +342,7 @@
               <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="oth-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Othello">Demo</button>
+              <button id="oth-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Othello">Watch Bots Duel</button>
               <label class="demo-pick">X tier
                 <select id="oth-demo-x" aria-label="Demo X tier">
                   <option value="easy">Easy</option>
@@ -330,7 +357,7 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              <span id="oth-demo-status" class="demo-status" role="status" hidden>Demo running…</span>
+              <span id="oth-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
               <button id="oth-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
             </div>
           </div>

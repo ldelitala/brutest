@@ -28,9 +28,16 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
 
-Every game also has a **Demo** button: pick a tier for the X side and the O side
-and watch two bots duel the round on its own. Demos are watch-only — they never
-record scores, streaks, high scores, or match history.
+Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
+the O side and watch two bots play the round on their own. Bot duels are
+watch-only — they never record scores, streaks, high scores, or match history.
+
+Each game wears its own zombie skin: tic-tac-toe tracks an infection meter,
+labels the bot "Zombie" with a rotting head, and ends in a brain trophy (win)
+or an INFECTED band with hands grabbing up from the grave (loss); Connect Four
+skulls clot the column as discs drop; Othello discs blaze as they flip and the
+board flares dark on a win. Every win lands a gore burst with a short screen
+shake — all of it still under the reduced-motion and small-particle budget.
 
 ## Run locally
 
