@@ -31,6 +31,23 @@ function boardCells(doc) {
   return board ? board.children.filter((c) => c.classList.contains("cell")) : [];
 }
 
+// Tap a BOARD index; P&P renders the side-to-move's view (180° for Blood),
+// so the screen button differs from the board index while Blood is to move.
+function tapBoardCell(doc, boardIdx) {
+  const side = doc.getElementById("serp-chip-turn").textContent;
+  const screen = side === "Blood" ? 63 - boardIdx : boardIdx;
+  boardCells(doc)[screen].click();
+}
+
+async function waitFor(pred, ms = 3500) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (pred()) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return pred();
+}
+
 describe("boot smoke: #serp-pnp deep link lands on the Pass & Play game", () => {
   let env;
   let doc;
@@ -69,6 +86,25 @@ describe("boot smoke: #serp-pnp deep link lands on the Pass & Play game", () => 
     assert.ok(pnpBtn, "#serp-pnp-btn exists");
     assert.equal(pnpBtn.getAttribute("aria-pressed"), "true", "P&P mode engaged");
   });
+
+  it("tapping a highlighted enemy capture target applies the capture", () => {
+    // Scripted from the opening: Bone (6,0)->(5,0), Blood (1,1)->(2,1),
+    // Bone (5,0)->(4,0), Blood (2,1)->(3,1), then Bone captures (4,0)x(3,1).
+    // QA regression: the capture target holds an enemy piece — the tap must
+    // move, not merely clear the selection.
+    tapBoardCell(doc, 6 * 8 + 0); tapBoardCell(doc, 5 * 8 + 0); // bone
+    tapBoardCell(doc, 1 * 8 + 1); tapBoardCell(doc, 2 * 8 + 1); // blood
+    tapBoardCell(doc, 5 * 8 + 0); tapBoardCell(doc, 4 * 8 + 0); // bone
+    tapBoardCell(doc, 2 * 8 + 1); tapBoardCell(doc, 3 * 8 + 1); // blood
+    tapBoardCell(doc, 4 * 8 + 0); // select the capturing bone piece
+    assert.equal(doc.getElementById("serp-chip-bone").textContent, "16", "counts before capture");
+    assert.equal(doc.getElementById("serp-chip-blood").textContent, "16", "no captures yet");
+    const target = boardCells(doc)[3 * 8 + 1]; // Bone to move: identity view
+    assert.ok(target.classList.contains("cap"), "enemy cell highlighted as capture target");
+    target.click(); // tap the ENEMY piece to capture
+    assert.equal(doc.getElementById("serp-chip-blood").textContent, "15", "capture removed the blood piece");
+    assert.equal(doc.getElementById("serp-chip-turn").textContent, "Blood", "turn flipped to Blood");
+  });
 });
 
 describe("boot smoke: #serp deep link lands on the game (bot mode default)", () => {
@@ -87,6 +123,37 @@ describe("boot smoke: #serp deep link lands on the game (bot mode default)", () 
 
   it("the board renders", () => {
     assert.equal(boardCells(doc).length, 64);
+  });
+
+  it("stays in bot mode: turn band hidden, P&P not engaged", () => {
+    // QA regression: the mode store returns "bot"/"pnp" strings — a truthy
+    // "bot" must NOT run the game as Pass & Play.
+    const band = doc.getElementById("serp-turn-band");
+    assert.equal(band.hidden, true, "turn band hidden in bot mode");
+    assert.equal(
+      doc.getElementById("serp-pnp-btn").getAttribute("aria-pressed"),
+      "false", "P&P mode not engaged",
+    );
+    assert.equal(doc.getElementById("serp-chip-turn").textContent, "Bone");
+    assert.match(
+      doc.getElementById("serp-status").textContent,
+      /Bone to move — tap a piece/,
+      "bot-mode status line (not the P&P banner text)",
+    );
+  });
+
+  it("the human is bone and the bot answers a bone move on its own", async () => {
+    // Bone taps (6,0)->(5,0); no bot move would ever come in a real P&P
+    // round, so blood moving by itself proves bot mode engaged.
+    tapBoardCell(doc, 6 * 8 + 0); // select
+    assert.ok(boardCells(doc)[5 * 8 + 0].classList.contains("legal"), "destination highlighted");
+    tapBoardCell(doc, 5 * 8 + 0); // move
+    assert.equal(doc.getElementById("serp-chip-bone").textContent, "16", "bone untouched: no captures yet");
+    const replied = await waitFor(
+      () => doc.getElementById("serp-chip-turn").textContent === "Bone",
+    );
+    assert.ok(replied, "bot (Blood) completed its turn unaided");
+    assert.equal(doc.getElementById("serp-chip-blood").textContent, "16", "blood still owns all pieces");
   });
 });
 

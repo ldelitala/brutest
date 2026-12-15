@@ -1222,6 +1222,8 @@ let serpBotThinking = false;
 let serpBotTimer = null;
 // DR-18 S-2: Pass & Play. serpPnp is the persisted hub choice; serpRoundPnp
 // is the mode the running round uses (a mode change restarts the round).
+// Both are "bot" | "pnp" STRINGS: always compare with === "pnp", never test
+// truthiness — "bot" is truthy too (QA bounce, T-82).
 let serpPnp = getSerpMode();
 let serpRoundPnp = serpPnp;
 // DR-12: win/lose moment gate (see tttWasOver).
@@ -1230,7 +1232,7 @@ let serpWasOver = false;
 function serpRender() {
   const status = serpGetStatus(serpGame);
   const over = status.winner !== null;
-  const pnp = serpRoundPnp;
+  const pnp = serpRoundPnp === "pnp";
   const humanTurn = !over && (pnp || serpGame.turn === "bone") && !serpBotThinking;
   // The side whose pieces the human taps: both sides in P&P, bone vs bot.
   const mySide = pnp ? serpGame.turn : "bone";
@@ -1316,15 +1318,18 @@ function handleSerpClick(idx) {
   if (demoState) return;
   const status = serpGetStatus(serpGame);
   if (status.winner) return;
-  const mySide = serpRoundPnp ? serpGame.turn : "bone";
-  if (!serpRoundPnp && serpGame.turn !== "bone") return; // the bot owns blood
+  const mySide = serpRoundPnp === "pnp" ? serpGame.turn : "bone";
+  if (serpRoundPnp !== "pnp" && serpGame.turn !== "bone") return; // the bot owns blood
   const cell = serpGame.board[idx];
   if (cell === mySide) {
     serpSel = serpSel === idx ? null : idx;
     serpRender();
     return;
   }
-  if (cell === null && serpSel !== null) {
+  // The tapped cell may be an enemy piece (a diagonal capture target): the
+  // legal-move lookup decides. Requiring an empty cell made captures
+  // unclickable (QA bounce, T-82).
+  if (serpSel !== null && cell !== mySide) {
     const mv = serpLegalMoves(serpGame).find((m) => m.from === serpSel && m.to === idx);
     if (mv) {
       serpPlay(mv);
@@ -1350,10 +1355,10 @@ function serpPlay(mv) {
   play("move");
   const status = serpGetStatus(serpGame);
   if (status.winner) {
-    if (serpRoundPnp) serpSettlePnp(status);
+    if (serpRoundPnp === "pnp") serpSettlePnp(status);
     else serpSettle(status);
   }
-  if (!serpRoundPnp) serpBotTurn();
+  if (serpRoundPnp !== "pnp") serpBotTurn();
   serpRender();
 }
 
@@ -1397,7 +1402,7 @@ function serpSettlePnp(status) {
 }
 
 function serpBotTurn() {
-  if (serpRoundPnp) return; // Pass & Play: no bot moves
+  if (serpRoundPnp === "pnp") return; // Pass & Play: no bot moves
   const status = serpGetStatus(serpGame);
   if (status.winner || serpGame.turn !== "blood" || serpBotThinking) return;
   serpBotThinking = true;
@@ -1440,7 +1445,7 @@ function serpStartRound({ flip }) {
   serpMoves = [];
   serpBotThinking = false;
   serpWasOver = false;
-  if (!serpRoundPnp) serpBotTurn();
+  if (serpRoundPnp !== "pnp") serpBotTurn();
   serpRender();
 }
 
