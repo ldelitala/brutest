@@ -134,10 +134,12 @@ function playNav() {
 // ---- Leaderboard (named, persistent) ----
 const highscoreBody = document.getElementById("highscore-body");
 let leaderboard = readLeaderboard();
+// Game key -> dictionary key (`game.<key>`): display labels resolve via t()
+// at render time, so the home leaderboard switches language instantly.
 const HIGHSCORE_GAMES = [
-  { key: "ttt", label: "Tic-Tac-Toe" },
-  { key: "cf4", label: "Connect Four" },
-  { key: "oth", label: "Othello" },
+  { key: "ttt" },
+  { key: "cf4" },
+  { key: "oth" },
 ];
 
 // ---- Arcade high-score moment (DR-14 S-1) ----
@@ -310,7 +312,8 @@ function renderHighScores() {
   if (!highscoreBody) return;
   highscoreBody.innerHTML = "";
   let any = false;
-  for (const { key, label } of HIGHSCORE_GAMES) {
+  for (const { key } of HIGHSCORE_GAMES) {
+    const label = t("game." + key);
     const rows = rankedRows(leaderboard, key);
     if (rows.length === 0) {
       const tr = document.createElement("tr");
@@ -382,9 +385,9 @@ function renderAvatar() {
 }
 
 function renderIdentity() {
-  const name = displayName(identity);
+  const name = humanName();
   if (topNameEl) topNameEl.textContent = name;
-  if (topAvatarEl) topAvatarEl.textContent = initialsOf({ name });
+  if (topAvatarEl) topAvatarEl.textContent = initialsOf(identity);
   const hasIdentity = identity.name.trim() !== "";
   if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
   if (profileNameEl) profileNameEl.value = identity.name;
@@ -446,7 +449,7 @@ function renderScoreLabels() {
     const xScore = root.querySelector(".score-val.accent-x");
     if (xScore) {
       const label = xScore.closest(".score-card")?.querySelector(".score-label");
-      if (label) label.textContent = displayName(identity);
+      if (label) label.textContent = humanName();
     }
     const oScore = root.querySelector(".score-val.accent-o");
     if (oScore) {
@@ -1946,8 +1949,24 @@ function renderLangToggle() {
   }
 }
 
+// paintStatic paints every [data-i18n] target its default text — including
+// the bot toggles, whose static key is bot.off. Restore each label (and
+// aria-pressed) from the live mode so a lit toggle survives the repaint.
+function paintBotToggles() {
+  for (const [el, on] of [
+    [botToggleEl, botMode],
+    [othBotToggleEl, othBotMode],
+    [cf4BotToggleEl, cf4BotMode],
+  ]) {
+    if (!el) continue;
+    el.textContent = on ? t("bot.on") : t("bot.off");
+    el.setAttribute("aria-pressed", String(Boolean(on)));
+  }
+}
+
 function repaintAll() {
   paintStatic();
+  paintBotToggles();
   renderLangToggle();
   render();
   renderCf4();
