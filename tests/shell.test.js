@@ -106,3 +106,35 @@ describe("BRUTEST DR-12 zombie shell markup", () => {
     assert.match(appSource, /prefersReducedMotion|fxEnabled|initShellFx/, "js gates motion via fx layer");
   });
 });
+
+describe("DR-15 honest sound toggle", () => {
+  it("the mute button icon carries waves and slash groups", () => {
+    const btn = html.match(/<button id="mute-toggle"[\s\S]*?<\/button>/);
+    assert.ok(btn, "#mute-toggle exists");
+    assert.match(btn[0], /class="waves"/, "waves group exists");
+    assert.match(btn[0], /class="slash"/, "slash group exists");
+    assert.match(btn[0], /M17 8a5 5 0 0 1 0 8/, "speaker waves arc kept");
+  });
+
+  it("the label stays Sound in both states — no Muted swap", () => {
+    assert.doesNotMatch(html, /mute-label/, "mute-label id dropped");
+    assert.match(html, /<span>Sound<\/span>/, "static Sound label");
+    assert.ok(!html.includes("Muted"), "no Muted copy in markup");
+    assert.doesNotMatch(appSource, /\bMuted\b/, "no standalone Muted text swap in app.js");
+  });
+
+  it("aria-label describes the pending action in both states", () => {
+    assert.match(appSource, /"Mute sound effects"/, "mute action label set by js");
+    assert.match(appSource, /"Unmute sound effects"/, "un-mute action label set by js");
+    assert.match(appSource, /aria-label/, "js updates aria-label");
+    assert.match(appSource, /setMuted/, "js still calls setMuted");
+    assert.match(appSource, /isMuted/, "js still reads isMuted at init");
+  });
+
+  it("css swaps waves for the slash on the muted state", () => {
+    assert.match(css, /\.sound-toggle \.slash\s*\{\s*display:\s*none/, "slash hidden by default");
+    assert.match(css, /\.sound-toggle\[aria-pressed="true"\] \.slash\s*\{\s*display:\s*block/, "slash shown when muted");
+    assert.match(css, /\.sound-toggle\[aria-pressed="true"\] \.waves\s*\{\s*display:\s*none/, "waves hidden when muted");
+    assert.match(css, /\.sound-toggle\[aria-pressed="true"\]\s*\{\s*color:\s*var\(--blood\)/, "muted state is blood red");
+  });
+});

@@ -696,22 +696,23 @@ resetScoresBtn.addEventListener("click", () => {
   startTttRound();
 });
 
+function renderMute(muted) {
+  muteToggleEl.setAttribute("aria-pressed", String(muted));
+  muteToggleEl.setAttribute(
+    "aria-label",
+    muted ? "Unmute sound effects" : "Mute sound effects",
+  );
+}
+
 muteToggleEl.addEventListener("click", () => {
   const muted = !isMuted();
   setMuted(muted);
-  muteToggleEl.setAttribute("aria-pressed", String(muted));
-  const muteLabelEl = document.getElementById("mute-label");
-  if (muteLabelEl) muteLabelEl.textContent = muted ? "Muted" : "Sound";
+  renderMute(muted);
   if (!muted) play("menu"); // confirmation blip when sound comes back on
 });
 
 // ---- Initial mute state from persisted storage ----
-const initiallyMuted = isMuted();
-muteToggleEl.setAttribute("aria-pressed", String(initiallyMuted));
-{
-  const muteLabelEl = document.getElementById("mute-label");
-  if (muteLabelEl) muteLabelEl.textContent = initiallyMuted ? "Muted" : "Sound";
-}
+renderMute(isMuted());
 
 botToggleEl.addEventListener("click", () => {
   play("menu");
