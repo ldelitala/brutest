@@ -1914,6 +1914,7 @@ othRender();
 // toggle is a lookup change. The mockup is the visual source of truth (D7).
 const ZOM_T = {
   it: {
+    sub: "Sgonella i blocchi sicuri prima che l'infezione prenda la città.",
     inf: "Infezione",
     rumble: "Ruggine tra",
     moves: "Mosse",
@@ -1933,6 +1934,7 @@ const ZOM_T = {
     lostZom: "Hai aperto uno zombie. La città è caduta.",
   },
   en: {
+    sub: "Clear every safe block before the infection takes the city.",
     inf: "Infection",
     rumble: "Rumble in",
     moves: "Moves",
@@ -1955,6 +1957,7 @@ const ZOM_T = {
 const zomLang = "it";
 
 const zomBoardEl = document.getElementById("zom-board");
+const zomSubEl = document.getElementById("zom-sub");
 const zomBannerEl = document.getElementById("zom-banner");
 const zomBannerTitleEl = document.getElementById("zom-banner-title");
 const zomBannerTextEl = document.getElementById("zom-banner-text");
@@ -1976,6 +1979,7 @@ const ZOM_BUILDINGS = [[2, 3], [2, 2], [3, 2], [1, 4]];
 
 function zomLabels() {
   const t = ZOM_T[zomLang];
+  zomSubEl.textContent = t.sub;
   document.getElementById("zom-lbl-inf").textContent = t.inf;
   document.getElementById("zom-lbl-rumble").textContent = t.rumble;
   document.getElementById("zom-lbl-moves").textContent = t.moves;
@@ -1996,6 +2000,7 @@ function zomRender() {
   // (win or loss) surfaces the whole horde, the clicked one turning blood.
   const revealZombies = s.status !== "playing";
   zomBoardEl.style.setProperty("--zom-w", String(s.w));
+  zomBoardEl.style.setProperty("--zom-h", String(s.h));
   zomBoardEl.innerHTML = "";
   const hot = zomInfectionPct(s) >= s.cap * 0.7;
   for (let i = 0; i < s.w * s.h; i++) {

@@ -380,7 +380,8 @@
         <div class="game-head">
           <div class="page-brand">
             <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-            <h2 class="game-title">Zombie City Sweep</h2>
+            <h2 class="game-title zom-title">Zombie City <em>Sweep</em></h2>
+            <p class="zom-sub" id="zom-sub"></p>
           </div>
           <button id="zom-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
         </div>
@@ -404,6 +405,8 @@
           </div>
         </div>
 
+        <p class="zom-hint" id="zom-hint"></p>
+
         <div class="zom-board-wrap">
           <div id="zom-board" class="board board-zom" role="grid" aria-label="Zombie city board" style="--zom-w:9"></div>
           <div id="zom-banner" class="zom-banner" role="status">
@@ -412,8 +415,6 @@
             <button id="zom-retry" type="button" class="btn" aria-label="New city">↻</button>
           </div>
         </div>
-
-        <p class="zom-hint" id="zom-hint"></p>
       </section>
 
       <!-- ===== History page ===== -->

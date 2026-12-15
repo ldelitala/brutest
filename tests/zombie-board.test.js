@@ -51,10 +51,33 @@ describe("zombie board — markup and city skin", () => {
   it("the zom grid sets its own rows (no stretch from .board's 3x96px)", () => {
     const rule = css.slice(css.indexOf(".board-zom {"), css.indexOf(".board-zom .cell {"));
     assert.match(rule, /grid-template-rows:/, ".board-zom defines grid-template-rows");
+    assert.match(rule, /repeat\(\s*var\(--zom-h/, "rows follow the tier's height");
   });
 
   it("the control hint renders from the T table", () => {
     assert.match(appSource, /zomHintEl\.textContent = t\.hint/, "hint line is assigned");
+  });
+
+  it("the title matches the mockup: green 'Sweep' plus a subtitle", () => {
+    assert.match(html, /<h2 class="game-title zom-title">Zombie City <em>Sweep<\/em><\/h2>/, "title ends with an em");
+    assert.match(css, /\.zom-title em/, "em is styled");
+    const emRule = css.slice(css.indexOf(".zom-title em"));
+    assert.match(emRule.slice(0, emRule.indexOf("}")), /color: var\(--rot\)/, "em is rot green");
+    assert.ok(html.includes('id="zom-sub"'), "subtitle element exists");
+    assert.match(appSource, /sub: "Sgonella i blocchi sicuri prima che l'infezione prenda la città."/, "IT subtitle string");
+    assert.match(appSource, /sub: "Clear every safe block before the infection takes the city."/, "EN subtitle string");
+    assert.match(appSource, /zomSubEl\.textContent = t\.sub/, "subtitle renders from the T table");
+  });
+
+  it("the control hint sits above the board, visible without scrolling past it", () => {
+    const zomSection = html.slice(html.indexOf('id="game-zom"'), html.indexOf('id="history-page"'));
+    const hintAt = zomSection.indexOf('id="zom-hint"');
+    const wrapAt = zomSection.indexOf('class="zom-board-wrap"');
+    assert.ok(hintAt > -1 && wrapAt > -1, "hint and board wrap exist");
+    assert.ok(hintAt < wrapAt, "hint line precedes the board");
+    assert.match(css, /\.board-zom \{[\s\S]*?--zom-cell: min\(\s*44px,/, "cell size caps at 44px");
+    assert.match(css, /100dvh/, "cells shrink with viewport height so the board fits the fold");
+    assert.match(appSource, /--zom-h"/, "render sets the row count for the height fit");
   });
 
   it("flagged blocks show the pennant", () => {
