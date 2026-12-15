@@ -1,0 +1,444 @@
+// src/i18n.js
+// Zero-dependency i18n core (DR-17 S-1; contract: src/i18n.d.ts). EN is the
+// base dictionary (the strings the app shipped with); IT is transcreated.
+// Keys are dot-namespaced per surface. Lookup: active language -> EN fallback
+// -> the key itself (dev aid). `vars` interpolate "{name}" placeholders.
+//
+// Storage: localStorage["brutest-lang"] = "it" | "en" (explicit taps only;
+// absent/corrupt value = browser-language default). Storage is guarded so the
+// module runs in Node tests and blocked-storage browsers, mirroring identity.js.
+
+export const LANG_KEY = "brutest-lang";
+
+// ---- Dictionaries (identical key sets — parity is tested) ----
+
+const NB = "\u00a0"; // &nbsp; inside the ticker string
+
+export const STRINGS = {
+  en: {
+    // header / chrome
+    "lang.label": "Language",
+    "ticker.line1": "INSERT COIN",
+    "ticker.line":
+      `INSERT COIN ${NB}///${NB} THE HORDE HUNGERS ${NB}///${NB} BLOOD VS BONE ${NB}///${NB} NOBODY LEAVES THE CABINET ${NB}///${NB} BRAINS NOT INCLUDED ${NB}///${NB}` +
+      ` INSERT COIN ${NB}///${NB} THE HORDE HUNGERS ${NB}///${NB} BLOOD VS BONE ${NB}///${NB} NOBODY LEAVES THE CABINET ${NB}///${NB} BRAINS NOT INCLUDED ${NB}///${NB}${NB}`,
+
+    // home hub
+    "home.aria": "BRUTEST home",
+    "home.kicker": "Zombie arcade / est. 2026 · v@VERSION@",
+    "home.graveyard.aria": "The graveyard",
+    "home.rip": "RIP",
+    "hub.identity.line": "Set your name and avatar once — the cabinet greets you by name across games and visits.",
+    "hub.identity.aria": "Set up your player identity",
+    "hub.identity.skip": "Skip",
+    "hub.profile.title": "Player Profile",
+    "hub.profile.aria": "Player profile",
+    "hub.profile.hint": "Your name and mark follow you across games and visits.",
+    "hub.profile.name": "Name",
+    "hub.profile.placeholder": "Player",
+    "hub.profile.avatars": "Avatar mark",
+    "hub.profile.avatar.initials": "Initials",
+    "hub.profile.avatar.bone": "Bone",
+    "hub.profile.avatar.blood": "Blood",
+    "hub.pick": "Pick your poison",
+    "hub.pick.count": "3 games",
+    "hub.tiles.aria": "Game selection",
+    "hub.tiles.aria.ttt": "Open Tic-Tac-Toe",
+    "hub.tiles.aria.cf4": "Open Connect Four",
+    "hub.tiles.aria.oth": "Open Othello",
+    "hub.tile.ttt.title": "Tic<em>/</em>Tac Toe",
+    "hub.tile.ttt.sub": "Blood vs Bone · 3×3",
+    "hub.tile.cf4.title": "Connect <em>Four</em>",
+    "hub.tile.cf4.sub": "Skull drops · 7×6",
+    "hub.tile.oth.title": "Othel<em>lo</em>",
+    "hub.tile.oth.sub": "Light vs Dark · 8×8",
+    "hub.saved.title": "Unfinished business",
+    "hub.saved.tag": "saved",
+    "hub.saved.aria": "Continue saved games",
+    "hub.daily.title": "Daily Challenge",
+    "hub.daily.aria": "Today's daily challenge",
+    "hub.daily.hint": "Finish a round of today's game to bank +1 leaderboard point. A new pick lands every day.",
+    "hub.board.title": "Body count",
+    "hub.board.tag": "leaderboard",
+    "hub.board.aria": "Leaderboard",
+    "hub.trophy.title": "Trophy shelf",
+    "hub.trophy.tag": "badges",
+    "hub.trophy.aria": "Trophy shelf",
+    "hub.trophy.hint": "Badges unlock from wins, streaks, mastery, and daily play — decorative only, nothing is gated.",
+    "hub.scores.btn": "Scores",
+    "hub.scores.aria": "Open the high scores page",
+    "hub.season.aria": "Current season",
+    "daily.state.done": "Done — +1 point banked",
+    "daily.state.open": "Open — finish today's game to bank +1 point",
+
+    // shared labels / buttons / games
+    "game.ttt": "Tic-Tac-Toe",
+    "game.cf4": "Connect Four",
+    "game.oth": "Othello",
+    "lbl.game": "Game",
+    "lbl.rank": "Rank",
+    "lbl.name": "Name",
+    "lbl.wins": "Wins",
+    "lbl.draws": "Draws",
+    "lbl.initials": "Initials",
+    "lbl.score": "Score",
+    "btn.continue": "Continue",
+    "btn.discard": "Discard",
+    "btn.save": "Save",
+    "btn.cancel": "Cancel",
+    "btn.reset": "Reset",
+    "profile.default": "Player",
+
+    // game pages
+    "page.kicker": "BRUTEST · v@VERSION@ · Zombie Arcade",
+    "page.back": "Back to Home",
+    "page.back.return": "Return to Home",
+    "page.aria.ttt": "Tic-Tac-Toe",
+    "page.aria.cf4": "Connect Four",
+    "page.aria.oth": "Othello",
+    "board.aria.ttt": "Tic-Tac-Toe board",
+    "board.aria.cf4": "Connect Four board",
+    "board.aria.oth": "Othello board",
+    "page.scoreboard.aria.ttt": "Tic-Tac-Toe scoreboard",
+    "page.scoreboard.aria.cf4": "Connect Four scoreboard",
+    "page.scoreboard.aria.oth": "Othello scoreboard",
+    "score.player-x": "Player X",
+    "score.player-o": "Player O",
+    "score.zombie": "Zombie",
+    "status.init": "Player X's turn",
+    "status.turn": "{side}'s turn",
+    "status.win": "{side} wins the round!",
+    "status.draw": "Draw round — evenly matched.",
+    "cf4.status.win": "{side} connects four!",
+    "cf4.status.draw": "Draw — board full, no winner.",
+    "oth.status.win": "{side} wins {hi}–{lo}!",
+    "oth.status.draw": "Draw round — {n} discs each.",
+    "oth.pass": "{a} has no legal move — {b} plays again.",
+    "cell.aria": "Cell {n}",
+    "cell.aria.rc": "Cell {r},{c}",
+    "cf4.cell.aria": "Column {c}, Row {r}",
+    "streak.x": "Streak x{n}",
+    "arena.infection": "Infection",
+    "arena.brain": "brain claimed",
+    "arena.infected": "INFECTED",
+    "arena.new-round": "New Round",
+    "arena.reset-scores": "Reset Scores",
+    "bot.off": "Play vs Bot: Off",
+    "bot.on": "Play vs Bot: On",
+    "bot.aria.ttt": "Play vs bot in Tic-Tac-Toe",
+    "bot.aria.cf4": "Play vs bot in Connect Four",
+    "bot.aria.oth": "Play vs bot in Othello",
+    "difficulty.label": "Difficulty",
+    "tier.easy": "Easy",
+    "tier.medium": "Medium",
+    "tier.hard": "Hard",
+    "demo.duel": "Watch Bots Duel",
+    "demo.duel.aria.ttt": "Watch two bots battle in Tic-Tac-Toe",
+    "demo.duel.aria.cf4": "Watch two bots battle in Connect Four",
+    "demo.duel.aria.oth": "Watch two bots battle in Othello",
+    "demo.pick.x": "X tier",
+    "demo.pick.o": "O tier",
+    "demo.aria.x": "Demo X tier",
+    "demo.aria.o": "Demo O tier",
+    "demo.status": "Bots dueling…",
+    "demo.stop": "Stop",
+
+    // coin flip + high score moment
+    "coin.pick": "Picking who starts…",
+    "coin.start": "Player {p} starts!",
+    "score.moment": "New high score! {n} — type your initials:",
+    "score.initials": "Your initials",
+
+    // scores page + board
+    "scores.title": "High Scores",
+    "scores.aria": "High Scores",
+    "scores.card.aria.ttt": "Tic-Tac-Toe top scores",
+    "scores.card.aria.cf4": "Connect Four top scores",
+    "scores.card.aria.oth": "Othello top scores",
+    "scores.reset.aria.ttt": "Reset the Tic-Tac-Toe high-score table",
+    "scores.reset.aria.cf4": "Reset the Connect Four high-score table",
+    "scores.reset.aria.oth": "Reset the Othello high-score table",
+    "scores.empty": "No scores yet — play a round to start the board.",
+    "board.empty": "No scores yet — finish a round to top the board.",
+
+    // history page
+    "hist.title": "Match History",
+    "hist.aria": "Match History",
+    "hist.clear": "Clear History",
+    "hist.empty": "No matches yet — play a round to build history.",
+    "hist.won": "{name} won",
+    "hist.xwin": "X win",
+    "hist.owin": "O win",
+    "hist.draw": "draw",
+    "hist.row.aria": "Replay {game} match from {time}",
+    "hist.moves": "{n} moves",
+
+    // footer + dock
+    "foot.line1": "Local only · no account · no trackers · the horde runs this cabinet",
+    "foot.line2": "© 2026 BRUTEST — made of bone, CSS and bad decisions",
+    "foot.links.aria": "Contact",
+    "dock.aria": "Cabinet dock",
+    "dock.home": "Cabinet",
+    "dock.home.aria": "Back to the cabinet home",
+    "dock.ledger": "Ledger",
+    "dock.ledger.aria": "Open the match history page",
+    "dock.sound": "Sound",
+    "dock.sound.aria": "Mute sound effects",
+    "dock.sound.aria.on": "Unmute sound effects",
+
+    // contract fixture (S-2 high-score messages)
+    "hs.msg": "{n} skulli collected",
+  },
+
+  it: {
+    // header / chrome
+    "lang.label": "Lingua",
+    "ticker.line1": "INSERISCI MONETA",
+    "ticker.line":
+      `INSERISCI MONETA ${NB}///${NB} LA BRANCATA AFFAMA ${NB}///${NB} SANGUE VS OSSA ${NB}///${NB} NESSUN ESCE DALL'ARARIO ${NB}///${NB} CERVELLI NON INCLUSI ${NB}///${NB}` +
+      ` INSERISCI MONETA ${NB}///${NB} LA BRANCATA AFFAMA ${NB}///${NB} SANGUE VS OSSA ${NB}///${NB} NESSUN ESCE DALL'ARARIO ${NB}///${NB} CERVELLI NON INCLUSI ${NB}///${NB}${NB}`,
+
+    // home hub
+    "home.aria": "BRUTEST casa",
+    "home.kicker": "Arcade zombie / est. 2026 · v@VERSION@",
+    "home.graveyard.aria": "Il cimitero",
+    "home.rip": "RIP",
+    "hub.identity.line": "Imposta nome e avatar una volta — il cabinetto ti saluta per nome in ogni gioco e visita.",
+    "hub.identity.aria": "Configura la tua identità",
+    "hub.identity.skip": "Salta",
+    "hub.profile.title": "Profilo giocatore",
+    "hub.profile.aria": "Profilo del giocatore",
+    "hub.profile.hint": "Nome e segno ti seguono tra giochi e visite.",
+    "hub.profile.name": "Nome",
+    "hub.profile.placeholder": "Giocatore",
+    "hub.profile.avatars": "Contrassegno avatar",
+    "hub.profile.avatar.initials": "Iniziali",
+    "hub.profile.avatar.bone": "Ossa",
+    "hub.profile.avatar.blood": "Sangue",
+    "hub.pick": "Scegli la tua condanna",
+    "hub.pick.count": "3 giochi",
+    "hub.tiles.aria": "Selezione dei giochi",
+    "hub.tiles.aria.ttt": "Apri Tris",
+    "hub.tiles.aria.cf4": "Apri Forza 4",
+    "hub.tiles.aria.oth": "Apri Othello",
+    "hub.tile.ttt.title": "T<em>r</em>is",
+    "hub.tile.ttt.sub": "Sangue vs Ossa · 3×3",
+    "hub.tile.cf4.title": "Forza <em>4</em>",
+    "hub.tile.cf4.sub": "Cranî che cadono · 7×6",
+    "hub.tile.oth.title": "Othel<em>lo</em>",
+    "hub.tile.oth.sub": "Luce vs Buio · 8×8",
+    "hub.saved.title": "Affari sospesi",
+    "hub.saved.tag": "salvati",
+    "hub.saved.aria": "Continua le partite salvate",
+    "hub.daily.title": "Sfida del giorno",
+    "hub.daily.aria": "La sfida di oggi",
+    "hub.daily.hint": "Completa un round del gioco di oggi per incassare +1 punto in classifica. Ogni giorno un nuovo azzardo.",
+    "hub.board.title": "Conto dei caduti",
+    "hub.board.tag": "classifica",
+    "hub.board.aria": "Classifica",
+    "hub.trophy.title": "Scaffale trofei",
+    "hub.trophy.tag": "badge",
+    "hub.trophy.aria": "Scaffale trofei",
+    "hub.trophy.hint": "I badge si sbloccano con vittorie, serie, maestria e gioco quotidiano — solo decoro, niente è bloccato.",
+    "hub.scores.btn": "Punteggi",
+    "hub.scores.aria": "Apri la pagina dei punteggi",
+    "hub.season.aria": "Stagione in corso",
+    "daily.state.done": "Fatta — +1 punto incassato",
+    "daily.state.open": "Aperta — chiudi il gioco di oggi per incassare +1 punto",
+
+    // shared labels / buttons / games
+    "game.ttt": "Tris",
+    "game.cf4": "Forza 4",
+    "game.oth": "Othello",
+    "lbl.game": "Gioco",
+    "lbl.rank": "Pos.",
+    "lbl.name": "Nome",
+    "lbl.wins": "Vittorie",
+    "lbl.draws": "Pari",
+    "lbl.initials": "Iniziali",
+    "lbl.score": "Punti",
+    "btn.continue": "Continua",
+    "btn.discard": "Scarta",
+    "btn.save": "Salva",
+    "btn.cancel": "Annulla",
+    "btn.reset": "Azzera",
+    "profile.default": "Giocatore",
+
+    // game pages
+    "page.kicker": "BRUTEST · v@VERSION@ · Arcade zombie",
+    "page.back": "Torna a Casa",
+    "page.back.return": "Torna a Casa",
+    "page.aria.ttt": "Tris",
+    "page.aria.cf4": "Forza 4",
+    "page.aria.oth": "Othello",
+    "board.aria.ttt": "Planca di Tris",
+    "board.aria.cf4": "Planca di Forza 4",
+    "board.aria.oth": "Planca di Othello",
+    "page.scoreboard.aria.ttt": "Punteggi di Tris",
+    "page.scoreboard.aria.cf4": "Punteggi di Forza 4",
+    "page.scoreboard.aria.oth": "Punteggi di Othello",
+    "score.player-x": "Giocatore X",
+    "score.player-o": "Giocatore O",
+    "score.zombie": "Zombie",
+    "status.init": "Tocca a X",
+    "status.turn": "Tocca a {side}",
+    "status.win": "{side} vince il round!",
+    "status.draw": "Pareggio — due valori.",
+    "cf4.status.win": "{side} fa quattro in fila!",
+    "cf4.status.draw": "Pareggio — plance piene, nessun vincitore.",
+    "oth.status.win": "{side} vince {hi}–{lo}!",
+    "oth.status.draw": "Pareggio — {n} dischi a testa.",
+    "oth.pass": "{a} non ha mosse — {b} rigioca.",
+    "cell.aria": "Cella {n}",
+    "cell.aria.rc": "Cella {r},{c}",
+    "cf4.cell.aria": "Colonna {c}, riga {r}",
+    "streak.x": "Serie x{n}",
+    "arena.infection": "Infezione",
+    "arena.brain": "cervello preso",
+    "arena.infected": "INFETTATO",
+    "arena.new-round": "Nuovo round",
+    "arena.reset-scores": "Azzera punteggi",
+    "bot.off": "Bot: OFF",
+    "bot.on": "Bot: ON",
+    "bot.aria.ttt": "Gioca contro il bot a Tris",
+    "bot.aria.cf4": "Gioca contro il bot a Forza 4",
+    "bot.aria.oth": "Gioca contro il bot a Othello",
+    "difficulty.label": "Difficoltà",
+    "tier.easy": "Facile",
+    "tier.medium": "Medio",
+    "tier.hard": "Difficile",
+    "demo.duel": "Guarda il duello",
+    "demo.duel.aria.ttt": "Guarda due bot duellare a Tris",
+    "demo.duel.aria.cf4": "Guarda due bot duellare a Forza 4",
+    "demo.duel.aria.oth": "Guarda due bot duellare a Othello",
+    "demo.pick.x": "Livello X",
+    "demo.pick.o": "Livello O",
+    "demo.aria.x": "Livello X del duello",
+    "demo.aria.o": "Livello O del duello",
+    "demo.status": "Bot che duellano…",
+    "demo.stop": "Stop",
+
+    // coin flip + high score moment
+    "coin.pick": "Scelgo chi apre…",
+    "coin.start": "Apre {p}!",
+    "score.moment": "Nuovo record! {n} — scrivi le iniziali:",
+    "score.initials": "Le tue iniziali",
+
+    // scores page + board
+    "scores.title": "Punteggi",
+    "scores.aria": "Punteggi",
+    "scores.card.aria.ttt": "Migliori punteggi di Tris",
+    "scores.card.aria.cf4": "Migliori punteggi di Forza 4",
+    "scores.card.aria.oth": "Migliori punteggi di Othello",
+    "scores.reset.aria.ttt": "Azzera i punteggi di Tris",
+    "scores.reset.aria.cf4": "Azzera i punteggi di Forza 4",
+    "scores.reset.aria.oth": "Azzera i punteggi di Othello",
+    "scores.empty": "Ancora nessun punteggio — gioca un round per aprire la classifica.",
+    "board.empty": "Ancora nessun punteggio — chiudi un round per vendere la classifica.",
+
+    // history page
+    "hist.title": "Storico partite",
+    "hist.aria": "Storico partite",
+    "hist.clear": "Svuota storico",
+    "hist.empty": "Nessuna partita — gioca un round per costruire lo storico.",
+    "hist.won": "{name} ha vinto",
+    "hist.xwin": "Vince X",
+    "hist.owin": "Vince O",
+    "hist.draw": "pareggio",
+    "hist.row.aria": "Replay di {game} del {time}",
+    "hist.moves": "{n} mosse",
+
+    // footer + dock
+    "foot.line1": "Solo locale · niente account · niente tracker · il cabinetto è della brancata",
+    "foot.line2": "© 2026 BRUTEST — fatto di ossa, CSS e cattive decisioni",
+    "foot.links.aria": "Contatti",
+    "dock.aria": "Dock del cabinetto",
+    "dock.home": "Cabinetto",
+    "dock.home.aria": "Torna al cabinetto",
+    "dock.ledger": "Registro",
+    "dock.ledger.aria": "Apri lo storico partite",
+    "dock.sound": "Suono",
+    "dock.sound.aria": "Silenzia gli effetti",
+    "dock.sound.aria.on": "Riattiva gli effetti",
+
+    // contract fixture (S-2 high-score messages)
+    "hs.msg": "{n} cranî raccolti",
+  },
+};
+
+// ---- Language store ----
+
+// Resolve a storage that silently no-ops when localStorage is unavailable
+// (Node/tests or blocked browser storage), mirroring identity.js.
+function defaultStorage() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Browser-language default: navigator.language starting "it" (any case, any
+ * region) -> "it"; anything else (incl. empty/undefined) -> "en".
+ */
+export function detectLang(nav) {
+  return typeof nav === "string" && nav.toLowerCase().startsWith("it") ? "it" : "en";
+}
+
+/** Active language: stored explicit choice wins; else browser default. */
+export function getLang() {
+  const storage = defaultStorage();
+  let stored = null;
+  try {
+    stored = storage ? storage.getItem(LANG_KEY) : null;
+  } catch {
+    stored = null;
+  }
+  if (stored === "it" || stored === "en") return stored;
+  const nav = typeof navigator !== "undefined" ? navigator.language : undefined;
+  return detectLang(nav);
+}
+
+const listeners = new Set();
+
+/**
+ * Set the language, persist it, update <html lang>, and notify subscribers.
+ * No reload — callers repaint via onLangChange.
+ */
+export function setLang(next) {
+  const lang = next === "it" ? "it" : "en";
+  const prev = getLang();
+  const storage = defaultStorage();
+  try {
+    storage?.setItem(LANG_KEY, lang);
+  } catch {
+    // persist failed; the in-memory value still applies for the session
+  }
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.lang = lang;
+  }
+  if (lang !== prev) {
+    for (const fn of [...listeners]) fn(lang);
+  }
+  return lang;
+}
+
+/** Translate. Active language -> EN fallback -> the key itself. */
+export function t(key, vars) {
+  const lang = getLang();
+  let value = STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key;
+  if (vars) {
+    value = value.replace(/\{(\w+)\}/g, (match, name) =>
+      name in vars ? String(vars[name]) : match,
+    );
+  }
+  return value;
+}
+
+/** Subscribe to language changes (chrome repaint). Returns unsubscribe fn. */
+export function onLangChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}

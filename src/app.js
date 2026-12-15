@@ -44,6 +44,7 @@ import {
   replaySnapshot,
 } from "./savegame.js";
 import { initShellFx, winMoment, fxEnabled } from "./fx.js";
+import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2) ----
 // Rebuilds a saved round from its move list. Move ids are stored the way each
@@ -162,13 +163,13 @@ function renderScoreMoment(el, game, rerender) {
   el.innerHTML = "";
   const text = document.createElement("span");
   text.className = "score-moment-text";
-  text.textContent = `New high score! ${score} — type your initials:`;
+  text.textContent = t("score.moment", { n: score });
   const input = document.createElement("input");
   input.className = "score-initials-input";
   input.type = "text";
   input.maxLength = 3;
   input.autocomplete = "off";
-  input.setAttribute("aria-label", "Your initials");
+  input.setAttribute("aria-label", t("score.initials"));
   input.value = sanitizeInitials(initialsOf(identity));
   input.addEventListener("input", () => {
     input.value = sanitizeInitials(input.value);
@@ -176,7 +177,7 @@ function renderScoreMoment(el, game, rerender) {
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "score-save-btn";
-  saveBtn.textContent = "Save";
+  saveBtn.textContent = t("btn.save");
   saveBtn.addEventListener("click", () => {
     play("menu");
     const initials = sanitizeInitials(input.value);
@@ -194,7 +195,7 @@ function renderScoreMoment(el, game, rerender) {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "score-cancel-btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("btn.cancel");
   cancelBtn.addEventListener("click", () => {
     play("nav");
     scoreMoment = null; // cancel: nothing is written
@@ -243,9 +244,7 @@ function renderDaily() {
   dailyGameEl.textContent = gameLabel(daily.game) || "—";
   if (dailyModeEl) dailyModeEl.textContent = daily.mode || "—";
   if (dailyStateEl) {
-    dailyStateEl.textContent = daily.done
-      ? "Done — +1 point banked"
-      : "Open — finish today's game to bank +1 point";
+    dailyStateEl.textContent = daily.done ? t("daily.state.done") : t("daily.state.open");
     dailyStateEl.dataset.state = daily.done ? "done" : "open";
   }
 }
@@ -328,7 +327,7 @@ function renderHighScores() {
   }
   if (!any) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="hs-empty" colspan="5">No scores yet — finish a round to top the board.</td>`;
+    tr.innerHTML = `<td class="hs-empty" colspan="5">${t("board.empty")}</td>`;
     highscoreBody.appendChild(tr);
   }
 }
@@ -429,8 +428,16 @@ renderScoreLabels();
 // Status banners and score-card labels name the human side (X) from the
 // identity; the O side keeps its generic "Player O" label. History rows use
 // the attributed winnerName instead ("<name> won" vs "Rival won").
+// Status banners and score-card labels name the human side (X) from the
+// identity; the O side keeps its generic "Player O" label. History rows use
+// the attributed winnerName instead ("<name> won" vs "Rival won").
+function humanName() {
+  const name = identity.name.trim();
+  return name || t("profile.default");
+}
+
 function sideName(side) {
-  return side === "X" ? displayName(identity) : "Player O";
+  return side === "X" ? humanName() : t("score.player-o");
 }
 
 function renderScoreLabels() {
@@ -444,7 +451,7 @@ function renderScoreLabels() {
     const oScore = root.querySelector(".score-val.accent-o");
     if (oScore) {
       const label = oScore.closest(".score-card")?.querySelector(".score-label");
-      if (label) label.textContent = "Player O";
+      if (label) label.textContent = t("score.player-o");
     }
   }
 }
@@ -507,7 +514,7 @@ function renderZombieSkin() {
   if (tttBrainEl) tttBrainEl.hidden = !won;
   if (tttInfectedEl) tttInfectedEl.hidden = !infected;
   if (tttGrabEl) tttGrabEl.hidden = !infected;
-  if (tttOLabelEl) tttOLabelEl.textContent = botMode ? "Zombie" : "Player O";
+  if (tttOLabelEl) tttOLabelEl.textContent = botMode ? t("score.zombie") : t("score.player-o");
   if (tttZombieAvatarEl) tttZombieAvatarEl.hidden = !botMode;
 }
 
@@ -517,7 +524,7 @@ function render() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "cell";
-    button.setAttribute("aria-label", `Cell ${idx + 1}`);
+    button.setAttribute("aria-label", t("cell.aria", { n: idx + 1 }));
     if (cell === "X") button.classList.add("cell-x");
     if (cell === "O") button.classList.add("cell-o");
     if (game.winningLine && game.winningLine.includes(idx)) button.classList.add("cell-win");
@@ -530,13 +537,13 @@ function render() {
   if (scoreMoment && scoreMoment.game === "ttt") {
     renderScoreMoment(statusEl, "ttt", render);
   } else if (game.winner) {
-    statusEl.textContent = `${sideName(game.winner)} wins the round!`;
+    statusEl.textContent = t("status.win", { side: sideName(game.winner) });
     statusEl.dataset.tone = "win";
   } else if (game.draw) {
-    statusEl.textContent = "Draw round — evenly matched.";
+    statusEl.textContent = t("status.draw");
     statusEl.dataset.tone = "draw";
   } else {
-    statusEl.textContent = `${sideName(game.turn)}'s turn`;
+    statusEl.textContent = t("status.turn", { side: sideName(game.turn) });
     statusEl.dataset.tone = "active";
   }
 
@@ -546,8 +553,8 @@ function render() {
 
   streakXEl.hidden = streaks.X < 2;
   streakOEl.hidden = streaks.O < 2;
-  if (streaks.X >= 2) streakXEl.textContent = `Streak x${streaks.X}`;
-  if (streaks.O >= 2) streakOEl.textContent = `Streak x${streaks.O}`;
+  if (streaks.X >= 2) streakXEl.textContent = t("streak.x", { n: streaks.X });
+  if (streaks.O >= 2) streakOEl.textContent = t("streak.x", { n: streaks.O });
 
   document.querySelectorAll(".score-card.winner").forEach((card) => card.classList.remove("winner"));
   const winnerCard =
@@ -581,7 +588,7 @@ function flipCoin(onResult) {
   face.classList.remove("face-x", "face-o");
   coin.classList.remove("land-x", "land-o", "coin-land");
   face.textContent = "?";
-  label.textContent = "Picking who starts…";
+  label.textContent = t("coin.pick");
   overlay.hidden = false;
   coin.style.animation = "none";
   void coin.offsetWidth; // restart the tumble
@@ -591,7 +598,7 @@ function flipCoin(onResult) {
     coinTimer = null;
     coin.style.animation = "";
     face.textContent = winner;
-    label.textContent = `Player ${winner} starts!`;
+    label.textContent = t("coin.start", { p: winner });
     coin.classList.add("coin-land");
     coin.classList.add(winner === "X" ? "land-x" : "land-o");
     setTimeout(() => {
@@ -700,7 +707,7 @@ function renderMute(muted) {
   muteToggleEl.setAttribute("aria-pressed", String(muted));
   muteToggleEl.setAttribute(
     "aria-label",
-    muted ? "Unmute sound effects" : "Mute sound effects",
+    muted ? t("dock.sound.aria.on") : t("dock.sound.aria"),
   );
 }
 
@@ -718,7 +725,7 @@ botToggleEl.addEventListener("click", () => {
   play("menu");
   botMode = !botMode;
   botToggleEl.setAttribute("aria-pressed", String(botMode));
-  botToggleEl.textContent = botMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  botToggleEl.textContent = botMode ? t("bot.on") : t("bot.off");
   if (botMode && game.winner === null && !game.draw && game.turn === "O") {
     // Bot opens the round as O.
     tttBotTurn();
@@ -778,7 +785,7 @@ function restoreTtt(snapshot) {
   startingPlayer = snapshot.startingPlayer;
   botThinking = false;
   botToggleEl.setAttribute("aria-pressed", String(botMode));
-  botToggleEl.textContent = botMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  botToggleEl.textContent = botMode ? t("bot.on") : t("bot.off");
   if (botMode && game.winner === null && !game.draw && game.turn === "O") {
     // Bot owns O: re-arm its turn exactly like a live round.
     tttBotTurn();
@@ -831,7 +838,7 @@ function othRender() {
     button.type = "button";
     button.className = "cell cell-oth";
     button.setAttribute("role", "gridcell");
-    button.setAttribute("aria-label", `Cell ${row},${col}`);
+    button.setAttribute("aria-label", t("cell.aria.rc", { r: row + 1, c: col + 1 }));
     if (cell === "X") button.classList.add("cell-x");
     if (cell === "O") button.classList.add("cell-o");
     if (cell !== null && othPrevBoard && othPrevBoard[idx] !== null && othPrevBoard[idx] !== cell) {
@@ -850,13 +857,17 @@ function othRender() {
   if (scoreMoment && scoreMoment.game === "oth") {
     renderScoreMoment(othStatusEl, "oth", othRender);
   } else if (othGame.winner) {
-    othStatusEl.textContent = `${sideName(othGame.winner)} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
+    othStatusEl.textContent = t("oth.status.win", {
+      side: sideName(othGame.winner),
+      hi: Math.max(x, o),
+      lo: Math.min(x, o),
+    });
     othStatusEl.dataset.tone = "win";
   } else if (othGame.draw) {
-    othStatusEl.textContent = `Draw round — ${x} discs each.`;
+    othStatusEl.textContent = t("oth.status.draw", { n: x });
     othStatusEl.dataset.tone = "draw";
   } else {
-    othStatusEl.textContent = othNote || `${sideName(othGame.turn)}'s turn`;
+    othStatusEl.textContent = othNote || t("status.turn", { side: sideName(othGame.turn) });
     othStatusEl.dataset.tone = "active";
   }
 
@@ -866,8 +877,8 @@ function othRender() {
 
   othStreakXEl.hidden = othStreaks.X < 2;
   othStreakOEl.hidden = othStreaks.O < 2;
-  if (othStreaks.X >= 2) othStreakXEl.textContent = `Streak x${othStreaks.X}`;
-  if (othStreaks.O >= 2) othStreakOEl.textContent = `Streak x${othStreaks.O}`;
+  if (othStreaks.X >= 2) othStreakXEl.textContent = t("streak.x", { n: othStreaks.X });
+  if (othStreaks.O >= 2) othStreakOEl.textContent = t("streak.x", { n: othStreaks.O });
 
   document.querySelectorAll("#game-oth .score-card.winner").forEach((card) => card.classList.remove("winner"));
   const winnerCard =
@@ -913,7 +924,7 @@ function othPlay(row, col) {
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
-    othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
+    othNote = t("oth.pass", { a: sideName(skipped), b: sideName(mover) });
   }
   saveOth();
 }
@@ -1034,13 +1045,13 @@ function restoreOth(snapshot) {
     const mover = othGame.turn;
     const skipped = mover === "X" ? "O" : "X";
     if (legalMoves(othGame.board, skipped).length === 0) {
-      othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
+      othNote = t("oth.pass", { a: sideName(skipped), b: sideName(mover) });
     }
   }
   othBotMode = snapshot.botMode;
   othBotThinking = false;
   othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
-  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  othBotToggleEl.textContent = othBotMode ? t("bot.on") : t("bot.off");
   if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
     // Bot owns O: re-arm its turn exactly like a live round.
     othBotTurn();
@@ -1113,7 +1124,7 @@ othBotToggleEl.addEventListener("click", () => {
   play("menu");
   othBotMode = !othBotMode;
   othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
-  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  othBotToggleEl.textContent = othBotMode ? t("bot.on") : t("bot.off");
   if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
     // Bot opens the round as O.
     othBotTurn();
@@ -1180,7 +1191,7 @@ function renderCf4() {
       button.type = "button";
       button.className = "cell";
       button.setAttribute("data-col", String(col));
-      button.setAttribute("aria-label", `Column ${col + 1}, Row ${row + 1}`);
+      button.setAttribute("aria-label", t("cf4.cell.aria", { c: col + 1, r: row + 1 }));
       if (cell === "X") button.classList.add("cell-x");
       if (cell === "O") button.classList.add("cell-o");
       if (cf4Game.winningCells.includes(i)) button.classList.add("cell-win");
@@ -1194,13 +1205,13 @@ function renderCf4() {
   if (scoreMoment && scoreMoment.game === "cf4") {
     renderScoreMoment(cf4StatusEl, "cf4", renderCf4);
   } else if (cf4Game.winner) {
-    cf4StatusEl.textContent = `${sideName(cf4Game.winner)} connects four!`;
+    cf4StatusEl.textContent = t("cf4.status.win", { side: sideName(cf4Game.winner) });
     cf4StatusEl.dataset.tone = "win";
   } else if (cf4Game.draw) {
-    cf4StatusEl.textContent = "Draw — board full, no winner.";
+    cf4StatusEl.textContent = t("cf4.status.draw");
     cf4StatusEl.dataset.tone = "draw";
   } else {
-    cf4StatusEl.textContent = `${sideName(cf4Game.turn)}'s turn`;
+    cf4StatusEl.textContent = t("status.turn", { side: sideName(cf4Game.turn) });
     cf4StatusEl.dataset.tone = "active";
   }
 
@@ -1210,8 +1221,8 @@ function renderCf4() {
 
   cf4StreakXEl.hidden = cf4Streaks.X < 2;
   cf4StreakOEl.hidden = cf4Streaks.O < 2;
-  if (cf4Streaks.X >= 2) cf4StreakXEl.textContent = `Streak x${cf4Streaks.X}`;
-  if (cf4Streaks.O >= 2) cf4StreakOEl.textContent = `Streak x${cf4Streaks.O}`;
+  if (cf4Streaks.X >= 2) cf4StreakXEl.textContent = t("streak.x", { n: cf4Streaks.X });
+  if (cf4Streaks.O >= 2) cf4StreakOEl.textContent = t("streak.x", { n: cf4Streaks.O });
 
   document.querySelectorAll("#game-cf4 .score-card.winner").forEach((card) => card.classList.remove("winner"));
   const winnerCard =
@@ -1379,7 +1390,7 @@ cf4BotToggleEl.addEventListener("click", () => {
   play("menu");
   cf4BotMode = !cf4BotMode;
   cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
-  cf4BotToggleEl.textContent = cf4BotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  cf4BotToggleEl.textContent = cf4BotMode ? t("bot.on") : t("bot.off");
   if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
     // Bot opens the round as O.
     cf4BotTurn();
@@ -1420,7 +1431,7 @@ function restoreCf4(snapshot) {
   cf4StartingPlayer = snapshot.startingPlayer;
   botThinking = false;
   cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
-  cf4BotToggleEl.textContent = cf4BotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  cf4BotToggleEl.textContent = cf4BotMode ? t("bot.on") : t("bot.off");
   if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
     // Bot owns O: re-arm its turn exactly like a live round.
     cf4BotTurn();
@@ -1488,7 +1499,7 @@ const DEMO_GAMES = {
       if (!(next.winner || next.draw) && next.turn === prev.turn) {
         const mover = next.turn;
         const skipped = mover === "X" ? "O" : "X";
-        othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+        othNote = t("oth.pass", { a: sideName(skipped), b: sideName(mover) });
       } else {
         othNote = "";
       }
@@ -1661,7 +1672,7 @@ function renderScores() {
     const table = highScores[game] ?? [];
     if (table.length === 0) {
       const tr = document.createElement("tr");
-      tr.innerHTML = '<td class="hs-empty" colspan="3">No scores yet — play a round to start the board.</td>';
+      tr.innerHTML = `<td class="hs-empty" colspan="3">${t("scores.empty")}</td>`;
       body.appendChild(tr);
       continue;
     }
@@ -1759,20 +1770,20 @@ function renderHistory() {
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
     const gameLabel =
-      match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : match.game === "connect-four" ? "Connect Four" : "Othello";
+      match.game === "tic-tac-toe" ? t("game.ttt") : match.game === "connect-four" ? t("game.cf4") : t("game.oth");
     // Attributed records show the winner's name ("Deli won"/"Rival won"); old
     // records without winnerName fall back to the bare "X win"/"O win".
     const resultLabel =
       match.result === "X"
-        ? (match.winnerName ? `${match.winnerName} won` : "X win")
+        ? (match.winnerName ? t("hist.won", { name: match.winnerName }) : t("hist.xwin"))
         : match.result === "O"
-          ? (match.winnerName ? `${match.winnerName} won` : "O win")
-          : "draw";
+          ? (match.winnerName ? t("hist.won", { name: match.winnerName }) : t("hist.owin"))
+          : t("hist.draw");
     const time = new Date(match.timestamp).toLocaleString();
     const row = document.createElement("button");
     row.type = "button";
     row.className = "history-row";
-    row.setAttribute("aria-label", `Replay ${gameLabel} match from ${time}`);
+    row.setAttribute("aria-label", t("hist.row.aria", { game: gameLabel, time }));
 
     const result = document.createElement("span");
     result.className = "history-result " + (match.result === "X" ? "x-win" : match.result === "O" ? "o-win" : "draw");
@@ -1781,11 +1792,11 @@ function renderHistory() {
     const main = document.createElement("div");
     main.className = "history-main";
     const left = document.createElement("span");
-    left.textContent = `${gameLabel} · ${match.moves.length} moves · ${match.mode}`;
-    const t = document.createElement("span");
-    t.className = "history-time";
-    t.textContent = time;
-    main.append(left, t);
+    left.textContent = `${gameLabel} · ${t("hist.moves", { n: match.moves.length })} · ${match.mode}`;
+    const timeEl = document.createElement("span");
+    timeEl.className = "history-time";
+    timeEl.textContent = time;
+    main.append(left, timeEl);
 
     row.append(result, main);
     row.addEventListener("click", () => replayMatch(match.id));
@@ -1906,3 +1917,63 @@ window.addEventListener("hashchange", applyHashDeepLink);
 
 // DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
 initShellFx(window);
+
+// ---- Language toggle (DR-17 S-1) ----
+// paintStatic fills every data-i18n target from the dictionary; the header
+// pill reflects the active language. setLang persists + notifies, and the
+// listener repaints static text and every screen — no reload.
+const langBtns = [
+  ["it", document.getElementById("lang-it")],
+  ["en", document.getElementById("lang-en")],
+].filter(([, btn]) => btn);
+
+function paintStatic() {
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll("[data-i18n-html]")) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const el of document.querySelectorAll("[data-i18n-placeholder]")) {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  }
+  for (const el of document.querySelectorAll("[data-i18n-aria-label]")) {
+    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  }
+}
+
+function renderLangToggle() {
+  const lang = getLang();
+  for (const [l, btn] of langBtns) {
+    btn.setAttribute("aria-pressed", String(lang === l));
+    btn.classList.toggle("lang-on", lang === l);
+  }
+}
+
+function repaintAll() {
+  paintStatic();
+  renderLangToggle();
+  render();
+  renderCf4();
+  othRender();
+  renderIdentity();
+  renderScoreLabels();
+  renderSaved();
+  renderHighScores();
+  renderSeason();
+  renderDaily();
+  renderAchievements();
+  renderHistory();
+  renderScores();
+  renderMute(isMuted());
+}
+
+for (const [l, btn] of langBtns) {
+  btn.addEventListener("click", () => {
+    if (getLang() === l) return; // already active: no repaint churn
+    play("menu");
+    setLang(l);
+  });
+}
+
+onLangChange(() => repaintAll());
+
+// Boot: apply the detected/persisted language to <html> and paint everything.
+document.documentElement.lang = getLang();
+repaintAll();

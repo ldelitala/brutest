@@ -42,7 +42,8 @@ const server = createServer(async (req, res) => {
   }
   try {
     let body = await readFile(filePath);
-    if (extname(filePath).toLowerCase() === ".html") {
+    if (extname(filePath).toLowerCase() === ".html" || clean === "/src/i18n.js") {
+      // The kicker dictionary keys carry the same version placeholder.
       body = body.toString().replace(/v@VERSION@/g, `v${VERSION}`);
     }
     const type = MIME[extname(filePath).toLowerCase()] || "application/octet-stream";
