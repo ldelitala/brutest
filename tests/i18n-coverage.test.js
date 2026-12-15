@@ -80,6 +80,15 @@ describe("DR-17 S-2 coverage — season", () => {
     assert.equal(seasonLabel({ seasonId: "2026-W51", champion: "Rival", startedAt: "" }), "Stagione 2026-W51 · Campione: Rivale");
     setLang("en");
   });
+
+  it("the default Player champion reads translated for display", () => {
+    const mem = withEnv();
+    setLang("en");
+    assert.equal(seasonLabel({ seasonId: "2026-W51", champion: "Player", startedAt: "" }), "Season 2026-W51 · Champion: Player");
+    setLang("it");
+    assert.equal(seasonLabel({ seasonId: "2026-W51", champion: "Player", startedAt: "" }), "Stagione 2026-W51 · Campione: Giocatore");
+    setLang("en");
+  });
 });
 
 describe("DR-17 S-2 coverage — daily labels and modes", () => {
@@ -127,6 +136,15 @@ describe("DR-17 S-2 coverage — rival name and leaderboard", () => {
     assert.equal(t("lbl.rival"), "Rival");
   });
 
+  it("records translate the canonical default Player name for display", () => {
+    assert.match(appSource, /DEFAULT_PLAYER_NAME/, "default-name constant used in app.js");
+    assert.match(appSource, /name === DEFAULT_PLAYER_NAME\) return t\("profile\.default"\)/, "displayPlayer maps Player -> profile.default");
+    setLang("it");
+    assert.equal(t("profile.default"), "Giocatore");
+    setLang("en");
+    assert.equal(t("profile.default"), "Player");
+  });
+
   it("the home board game columns render through game keys", () => {
     assert.doesNotMatch(appSource, /label: "Tic-Tac-Toe"/, "no raw game labels in HIGHSCORE_GAMES");
     assert.match(appSource, /t\(`game\.\$\{key\}`\)/, "board game names via game.<key>");
@@ -134,6 +152,24 @@ describe("DR-17 S-2 coverage — rival name and leaderboard", () => {
 });
 
 describe("DR-17 S-2 coverage — doc title and stragglers", () => {
+  it("every aria-label in index.html carries a data-i18n-aria-label key", () => {
+    const tags = html.match(/<[^>]*\baria-label="[^"]*"[^>]*>/g) || [];
+    assert.ok(tags.length > 20, "audit sees the page's aria-labels");
+    for (const tag of tags) {
+      const m = tag.match(/\baria-label="([^"]*)"/);
+      const key = tag.match(/\bdata-i18n-aria-label="([^"]*)"/);
+      assert.ok(key, `aria-label "${m[1]}" is keyed`);
+      assert.ok(key[1] in STRINGS.en, `EN has aria key ${key[1]}`);
+      assert.ok(key[1] in STRINGS.it, `IT has aria key ${key[1]}`);
+    }
+  });
+
+  it("the Othello disc-count and logo aria-labels are keyed", () => {
+    assert.match(html, /id="oth-disc-count"[^>]*data-i18n-aria-label="oth\.discs\.aria"/, "disc-count aria is keyed");
+    assert.ok("oth.discs.aria" in STRINGS.it, "oth.discs.aria in IT dictionary");
+    assert.match(html, /class="logo"[^>]*data-i18n-aria-label="brand\.aria"/, "logo aria is keyed");
+  });
+
   it("the document title is keyed", () => {
     assert.match(html, /<title[^>]*data-i18n="doc\.title"/, "title carries data-i18n");
     assert.ok("doc.title" in STRINGS.en && "doc.title" in STRINGS.it, "doc.title in both dictionaries");

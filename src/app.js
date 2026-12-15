@@ -17,7 +17,7 @@ import { createNav, go, isActive, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
-import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
+import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
 import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel, modeLabel, MODE_HVH } from "./daily.js";
 import {
@@ -302,10 +302,13 @@ function renderAchievements() {
 }
 
 // Player names are user input, so escape them before injecting HTML.
-// The fixed local opponent is stored as "Rival" (a canonical value); it reads
-// translated at display time while records keep the canonical name (DR-17 S-2).
+// The fixed canonical values "Rival" and "Player" (the default name) are
+// stored as-is and read translated at display time while records keep the
+// canonical name (DR-17 S-2).
 function displayPlayer(name) {
-  return name === RIVAL_NAME ? t("lbl.rival") : name;
+  if (name === RIVAL_NAME) return t("lbl.rival");
+  if (name === DEFAULT_PLAYER_NAME) return t("profile.default");
+  return name;
 }
 
 function escHtml(value) {
