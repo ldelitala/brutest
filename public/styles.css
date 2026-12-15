@@ -200,7 +200,7 @@ h2 {
   z-index: 2;
 }
 
-/* Two-line brutalist logo with RGB-split glitch zaps (tap + random). */
+/* Two-line brutalist logo with RGB-split glitch zaps (hover + tap). */
 .logo {
   position: relative;
   z-index: 1;
