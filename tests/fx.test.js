@@ -49,6 +49,42 @@ describe("BRUTEST DR-12 shared fx layer (src/fx.js)", () => {
     assert.ok(classes.has("zap"), "zap class applied to logo");
   });
 
+  it("zap fires on hover (pointerenter), not on a random timer", () => {
+    const listeners = {};
+    const classes = new Set();
+    const logo = {
+      classList: {
+        remove: (c) => classes.delete(c),
+        add: (c) => classes.add(c),
+      },
+      offsetWidth: 0,
+      addEventListener: (type, fn) => {
+        listeners[type] = fn;
+      },
+    };
+    let intervals = 0;
+    const win = {
+      matchMedia: () => ({ matches: false }),
+      setInterval: () => {
+        intervals += 1;
+        return 1;
+      },
+      document: {
+        getElementById: (id) => (id === "logo" ? logo : null),
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+      },
+      addEventListener: () => {},
+    };
+    initShellFx(win);
+    assert.equal(typeof listeners.pointerenter, "function", "logo zaps on pointerenter (hover)");
+    listeners.pointerenter({});
+    assert.ok(classes.has("zap"), "hover triggers a zap burst");
+    // Touch/tap still works: click remains wired too.
+    assert.equal(typeof listeners.click, "function", "click stays wired for touch");
+    assert.equal(intervals, 0, "no random zap timer remains");
+  });
+
   it("detects prefers-reduced-motion from the window matchMedia", () => {
     const win = { matchMedia: () => ({ matches: true }) };
     assert.equal(prefersReducedMotion(win), true);

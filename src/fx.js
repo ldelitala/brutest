@@ -207,16 +207,14 @@ export function zapLogo(win = typeof window !== "undefined" ? window : null) {
 function wireLogoZaps(win) {
   const logo = win.document.getElementById("logo");
   if (!logo || typeof logo.addEventListener !== "function") return;
+  // Zap on hover (pointerenter) so it happens when the player reaches for the
+  // title; click stays wired so touch devices still get a burst on tap.
+  logo.addEventListener("pointerenter", () => zapLogo(win));
   logo.addEventListener("click", () => zapLogo(win));
-  if (typeof win.setInterval === "function") {
-    win.setInterval(() => {
-      if (fxEnabled(win) && Math.random() < 0.5) zapLogo(win);
-    }, 3200);
-  }
 }
 
 // Wires the ambient shell effects once at boot: eyes in the graveyard hero
-// that track the pointer/finger, plus the logo glitch zaps (tap + random).
+// that track the pointer/finger, plus the logo glitch zaps (hover + tap).
 // No-op under reduced motion or without DOM.
 export function initShellFx(win = typeof window !== "undefined" ? window : null) {
   if (!win || !win.document || typeof win.document.addEventListener !== "function") return;
