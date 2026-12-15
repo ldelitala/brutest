@@ -46,6 +46,21 @@ export function applyMove(game: SerpGame, move: SerpMove): SerpGame;
 // Also reports "open" while playable, and no-legal-moves as a loss for the side to move.
 export function getStatus(game: SerpGame): SerpStatus;
 
+// UI tap reducer (pure): what a board tap does for `side`'s human player.
+// { sel, move? } — select/deselect, apply a legal move (advance or capture;
+// the target cell may hold an enemy), or clear. No-op when over or off-turn.
+export function tapAction(game: SerpGame, sel: number | null, idx: number, side?: SerpSide): { sel: number | null; move?: SerpMove };
+
+// History replay: step a game to a recorded destination (no-op if unreachable),
+// and the fresh starting board for a replay with the opening side inferred
+// from the first recorded move (rematch flips the opener).
+export function replayStep(game: SerpGame, to: number): SerpGame;
+export function replayStart(moves: number[]): SerpGame;
+
+// Mid-play shot seed (QA reshoot): deterministic opening, bone to move, with
+// a diagonal-forward capture ready. Used by the "#serp?mid" deep link.
+export function seedMidPlay(): SerpGame;
+
 // Bot tiers (src/bot.js). Routed when game.kind === "serp".
 export type SerpTier = "easy" | "medium" | "hard";
 export function serpBotMove(game: SerpGame, tier?: SerpTier): SerpMove | null;

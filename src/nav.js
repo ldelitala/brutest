@@ -22,7 +22,7 @@ export function isActive(nav, id) {
 }
 
 // Hash deep-link aliases so a page (e.g. the Othello board) can open straight
-// on a game: "#othello"/"#oth" -> oth, likewise ttt and cf4, plus history.
+// on a game: "#othello"/"#oth" -> oth, likewise ttt, cf4 and serp, plus history.
 const HASH_ALIASES = {
   home: "home",
   ttt: "ttt",
@@ -31,14 +31,17 @@ const HASH_ALIASES = {
   "connect-four": "cf4",
   oth: "oth",
   othello: "oth",
+  serp: "serp",
+  serpents: "serp",
   history: "history",
 };
 
 // Returns the registered view id a location hash points at, or null when the
-// hash is empty, unknown, or names a view that is not registered. Never throws.
+// hash is empty, unknown, or names a view that is not registered. A "?query"
+// suffix (e.g. "#serp?mid") is ignored. Never throws.
 export function viewFromHash(hash, views = []) {
   if (typeof hash !== "string") return null;
-  const id = HASH_ALIASES[hash.replace(/^#/, "").trim().toLowerCase()];
+  const id = HASH_ALIASES[hash.replace(/^#/, "").split("?")[0].trim().toLowerCase()];
   if (!id) return null;
   return views.some((v) => v.id === id) ? id : null;
 }

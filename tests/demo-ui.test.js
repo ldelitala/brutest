@@ -8,7 +8,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
 const css = readFileSync(join(here, "..", "public", "styles.css"), "utf8");
 
-const GAME_KEYS = ["ttt", "cf4", "oth"];
+const GAME_KEYS = ["ttt", "cf4", "oth", "serp"];
 
 describe("Mini Arcade: demo controls placement", () => {
   it("renders a Demo button, X/O tier pickers, status, and Stop on every game page", () => {

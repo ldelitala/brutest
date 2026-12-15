@@ -48,7 +48,7 @@ const AT = "2026-12-15T08:00:00.000Z";
 
 describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
   it("starts with empty tables for all three games", () => {
-    assert.deepEqual(createHighScores(), { ttt: [], cf4: [], oth: [] });
+    assert.deepEqual(createHighScores(), { ttt: [], cf4: [], oth: [], serp: [] });
   });
 
   describe("scoreFor", () => {
@@ -66,6 +66,12 @@ describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
       assert.equal(scoreFor("oth", "O", 12), 12);
       assert.equal(scoreFor("oth", "draw", 32), 32);
       assert.equal(scoreFor("oth", "X", 0), 0);
+    });
+
+    it("scores serp by the human's (bone) surviving piece count", () => {
+      assert.equal(scoreFor("serp", "X", 9), 9);
+      assert.equal(scoreFor("serp", "O", 4), 4);
+      assert.equal(scoreFor("serp", "X", 0), 0);
     });
 
     it("throws on unknown game or result", () => {
@@ -185,10 +191,10 @@ describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
 
   describe("sanitizeHighScores / parseHighScores", () => {
     it("coerces invalid JSON and junk into empty tables, never throws", () => {
-      assert.deepEqual(parseHighScores(null), { ttt: [], cf4: [], oth: [] });
-      assert.deepEqual(parseHighScores("{not json"), { ttt: [], cf4: [], oth: [] });
-      assert.deepEqual(parseHighScores('"a string"'), { ttt: [], cf4: [], oth: [] });
-      assert.deepEqual(parseHighScores("42"), { ttt: [], cf4: [], oth: [] });
+      assert.deepEqual(parseHighScores(null), { ttt: [], cf4: [], oth: [], serp: [] });
+      assert.deepEqual(parseHighScores("{not json"), { ttt: [], cf4: [], oth: [], serp: [] });
+      assert.deepEqual(parseHighScores('"a string"'), { ttt: [], cf4: [], oth: [], serp: [] });
+      assert.deepEqual(parseHighScores("42"), { ttt: [], cf4: [], oth: [], serp: [] });
     });
 
     it("drops bad entries and keeps valid ones, zeroing scores", () => {
@@ -230,19 +236,19 @@ describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
       const board = createHighScores();
       const next = insertScore(board.ttt, 3, "ABC", AT);
       const written = serializeHighScores({ ...board, ttt: next });
-      assert.deepEqual(parseHighScores(written), { ttt: next, cf4: [], oth: [] });
+      assert.deepEqual(parseHighScores(written), { ttt: next, cf4: [], oth: [], serp: [] });
     });
   });
 
   describe("readHighScores / writeHighScores (guarded)", () => {
     it("reads an empty board when storage is missing (Node)", () => {
-      assert.deepEqual(readHighScores(null), { ttt: [], cf4: [], oth: [] });
+      assert.deepEqual(readHighScores(null), { ttt: [], cf4: [], oth: [], serp: [] });
     });
 
     it("read returns empty tables on corrupt stored data", () => {
       const storage = fakeStorage();
       storage.setItem(HIGHSCORES_KEY, "{{{");
-      assert.deepEqual(readHighScores(storage), { ttt: [], cf4: [], oth: [] });
+      assert.deepEqual(readHighScores(storage), { ttt: [], cf4: [], oth: [], serp: [] });
     });
 
     it("write is a silent no-op when storage is null or blocked", () => {
