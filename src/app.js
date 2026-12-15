@@ -1984,6 +1984,7 @@ function zomLabels() {
   document.getElementById("zom-lbl-new").textContent = t.newCity;
   document.getElementById("zom-lbl-demo").textContent = t.demo;
   document.getElementById("zom-lbl-difficulty").textContent = t.difficulty;
+  zomHintEl.textContent = t.hint;
   for (const btn of zomDiffBtns) btn.textContent = t[btn.dataset.tier];
 }
 
@@ -1991,6 +1992,9 @@ function zomRender() {
   const t = ZOM_T[zomLang];
   const s = zomGame;
   const over = s.status !== "playing";
+  // Zombies hide under their buildings while the city stands; the run ending
+  // (win or loss) surfaces the whole horde, the clicked one turning blood.
+  const revealZombies = s.status !== "playing";
   zomBoardEl.style.setProperty("--zom-w", String(s.w));
   zomBoardEl.innerHTML = "";
   const hot = zomInfectionPct(s) >= s.cap * 0.7;
@@ -1999,7 +2003,7 @@ function zomRender() {
     cell.type = "button";
     cell.className = "cell";
     cell.setAttribute("role", "gridcell");
-    if (s.zombies.has(i)) {
+    if (revealZombies && s.zombies.has(i)) {
       cell.classList.add("zom");
       if (s.hit === i) cell.classList.add("hit");
       cell.innerHTML = '<svg viewBox="0 0 60 100" aria-hidden="true"><use href="#zombie"/></svg>';

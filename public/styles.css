@@ -1747,6 +1747,8 @@ h2 {
     min(44px, calc((min(100vw, 720px) - 46px) / var(--zom-w, 9)))
   );
   grid-auto-rows: min(44px, calc((min(100vw, 720px) - 46px) / var(--zom-w, 9)));
+  /* Explicit rows: .board's repeat(3, 96px) would stretch the top three. */
+  grid-template-rows: min(44px, calc((min(100vw, 720px) - 46px) / var(--zom-w, 9)));
   align-self: flex-start;
 }
 .board-zom .cell {

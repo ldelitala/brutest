@@ -112,13 +112,16 @@ describe("zombie-sweep engine — opening", () => {
     assert.equal(s.status, "lost");
   });
 
-  it("toggleFlag no-ops on opened cells and zombies", () => {
+  it("toggleFlag no-ops on opened cells and quarantines hidden zombies", () => {
     const s = mk(3, 3, { zombies: [4] });
     open(s, 0);
     toggleFlag(s, 0);
     assert.ok(!s.flags.has(0)); // opened
     toggleFlag(s, 4);
-    assert.ok(!s.flags.has(4)); // visible zombie
+    assert.ok(s.flags.has(4)); // a zombie hides under its building: flaggable
+    open(s, 4); // quarantined, so opening is a no-op
+    assert.equal(s.status, "playing");
+    assert.ok(!s.opened.has(4));
     toggleFlag(s, 8);
     assert.ok(s.flags.has(8));
     toggleFlag(s, 8);

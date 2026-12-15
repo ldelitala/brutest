@@ -136,10 +136,11 @@ function floodOpen(state, i) {
   }
 }
 
-/** Quarantine/release a block. No-op on opened cells or (visible) zombies. */
+/** Quarantine/release a block. No-op on opened cells; a zombie hides under its
+ *  building, so it can be quarantined like any other block. */
 export function toggleFlag(state, i) {
   if (state.status !== "playing") return state;
-  if (state.opened.has(i) || state.zombies.has(i)) return state;
+  if (state.opened.has(i)) return state;
   if (state.flags.has(i)) state.flags.delete(i);
   else state.flags.add(i);
   return state;

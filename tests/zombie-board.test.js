@@ -43,6 +43,20 @@ describe("zombie board — markup and city skin", () => {
     assert.ok(!/border:\s*[^;]*var\(--blood\)/.test(zomRule), "no red border on zombie cells");
   });
 
+  it("zombies hide under their buildings while playing and surface when the run is over", () => {
+    assert.match(appSource, /revealZombies && s\.zombies\.has\(i\)/, "svg only once revealed");
+    assert.match(appSource, /const revealZombies = s\.status !== "playing"/, "reveal rides the status");
+  });
+
+  it("the zom grid sets its own rows (no stretch from .board's 3x96px)", () => {
+    const rule = css.slice(css.indexOf(".board-zom {"), css.indexOf(".board-zom .cell {"));
+    assert.match(rule, /grid-template-rows:/, ".board-zom defines grid-template-rows");
+  });
+
+  it("the control hint renders from the T table", () => {
+    assert.match(appSource, /zomHintEl\.textContent = t\.hint/, "hint line is assigned");
+  });
+
   it("flagged blocks show the pennant", () => {
     assert.ok(css.includes(".board-zom .cell.flag::after"), "pennant rule exists");
     assert.ok(css.includes("clip-path: polygon"), "pennant shape exists");
