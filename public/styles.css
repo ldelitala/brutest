@@ -819,6 +819,15 @@ h2 {
 .sound-toggle[aria-pressed="true"] {
   color: var(--blood);
 }
+.sound-toggle .slash {
+  display: none;
+}
+.sound-toggle[aria-pressed="true"] .slash {
+  display: block;
+}
+.sound-toggle[aria-pressed="true"] .waves {
+  display: none;
+}
 
 /* ---------- Buttons: neo-brutal slabs ---------- */
 .btn {
