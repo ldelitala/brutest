@@ -7,6 +7,7 @@ import {
   isDraw,
   createScoreboard,
   recordOutcome,
+  topmostFilledRow,
   ROWS,
   COLS,
 } from "../src/connect-four.js";
@@ -33,6 +34,20 @@ describe("Mini Arcade: Connect Four", () => {
     game = dropDisc(game, 0);
     assert.equal(game.board[4 * COLS + 0], "O"); // stacked above
     assert.equal(game.turn, "X");
+  });
+
+  it("topmostFilledRow finds the row of the last disc in a column", () => {
+    const board = Array(ROWS * COLS).fill(null);
+    assert.equal(topmostFilledRow(board, 2), -1); // empty column
+
+    board[5 * COLS + 2] = "X"; // one disc on the bottom
+    assert.equal(topmostFilledRow(board, 2), 5);
+
+    board[4 * COLS + 2] = "O"; // second disc stacked above (later drop)
+    assert.equal(topmostFilledRow(board, 2), 4);
+
+    board[0 * COLS + 2] = "X"; // column full
+    assert.equal(topmostFilledRow(board, 2), 0);
   });
 
   it("rejects out-of-range columns and full columns", () => {

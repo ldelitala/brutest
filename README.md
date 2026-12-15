@@ -1,9 +1,13 @@
 # BRUTEST — Zombie Arcade
 
 BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
-arcade: a blood-heavy dark theme with cabinet chrome, a marquee and pixel-art
-logo, three playable games, zombie-themed sound effects, a persistent leaderboard
-that ranks you and your local pass-and-play rivals by name, and match history. Everything runs client-side; scores and settings live
+arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
+a graveyard hero strip with a shambling horde and eyes that follow your finger, a
+sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
+logo, a bottom dock (Cabinet / Ledger / Sound), three playable games, zombie-themed
+sound effects, a persistent leaderboard
+that ranks you and your local pass-and-play rivals by name, and match history. All motion
+respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
 avatar once and the cabinet greets you by name across games and visits; every
 win is credited to your name on scorecards, status banners, and match history.
@@ -24,9 +28,16 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
 
-Every game also has a **Demo** button: pick a tier for the X side and the O side
-and watch two bots duel the round on its own. Demos are watch-only — they never
-record scores, streaks, high scores, or match history.
+Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
+the O side and watch two bots play the round on their own. Bot duels are
+watch-only — they never record scores, streaks, high scores, or match history.
+
+Each game wears its own zombie skin: tic-tac-toe tracks an infection meter,
+labels the bot "Zombie" with a rotting head, and ends in a brain trophy (win)
+or an INFECTED band with hands grabbing up from the grave (loss); Connect Four
+skulls clot the column as discs drop; Othello discs blaze as they flip and the
+board flares dark on a win. Every win lands a gore burst with a short screen
+shake — all of it still under the reduced-motion and small-particle budget.
 
 ## Run locally
 
