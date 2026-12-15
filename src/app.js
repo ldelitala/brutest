@@ -15,11 +15,11 @@ import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
-import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
+import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
-import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel } from "./daily.js";
+import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel, modeLabel, MODE_HVH } from "./daily.js";
 import {
   readAchievements,
   writeAchievements,
@@ -134,10 +134,11 @@ function playNav() {
 // ---- Leaderboard (named, persistent) ----
 const highscoreBody = document.getElementById("highscore-body");
 let leaderboard = readLeaderboard();
+// Game name labels resolve at render time via t(`game.${key}`) (DR-17 S-2).
 const HIGHSCORE_GAMES = [
-  { key: "ttt", label: "Tic-Tac-Toe" },
-  { key: "cf4", label: "Connect Four" },
-  { key: "oth", label: "Othello" },
+  { key: "ttt" },
+  { key: "cf4" },
+  { key: "oth" },
 ];
 
 // ---- Arcade high-score moment (DR-14 S-1) ----
@@ -242,7 +243,7 @@ if (bootDaily !== daily) {
 function renderDaily() {
   if (!dailyGameEl) return;
   dailyGameEl.textContent = gameLabel(daily.game) || "—";
-  if (dailyModeEl) dailyModeEl.textContent = daily.mode || "—";
+  if (dailyModeEl) dailyModeEl.textContent = modeLabel(daily.mode) || "—";
   if (dailyStateEl) {
     dailyStateEl.textContent = daily.done ? t("daily.state.done") : t("daily.state.open");
     dailyStateEl.dataset.state = daily.done ? "done" : "open";
@@ -278,7 +279,11 @@ function renderAchievements() {
     const el = document.createElement("div");
     el.className = "trophy" + (earned ? " trophy-earned" : " trophy-locked");
     el.setAttribute("role", "img");
-    el.setAttribute("aria-label", earned ? `${badge.label} — unlocked` : `${badge.label} — locked`);
+    const badgeName = t(badge.label);
+    el.setAttribute(
+      "aria-label",
+      earned ? t("ach.aria.unlocked", { name: badgeName }) : t("ach.aria.locked", { name: badgeName }),
+    );
     if (earned) {
       // Inline SVG trophy mark (project rule: procedural marks only, no emoji).
       el.innerHTML = `<svg class="trophy-icon" viewBox="0 0 24 24" aria-hidden="true"><g style="stroke: var(--x)" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h12v6a6 6 0 0 1-12 0V6Z"/><path d="M6 6H4a2.5 2.5 0 0 0 0 5h2M18 6h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M12 15v4M9.5 19h5"/></g></svg>`;
@@ -287,16 +292,22 @@ function renderAchievements() {
     }
     const name = document.createElement("span");
     name.className = "trophy-name";
-    name.textContent = badge.label;
+    name.textContent = badgeName;
     const desc = document.createElement("span");
     desc.className = "trophy-desc";
-    desc.textContent = badge.desc;
+    desc.textContent = t(badge.desc);
     el.append(name, desc);
     trophyShelfEl.appendChild(el);
   }
 }
 
 // Player names are user input, so escape them before injecting HTML.
+// The fixed local opponent is stored as "Rival" (a canonical value); it reads
+// translated at display time while records keep the canonical name (DR-17 S-2).
+function displayPlayer(name) {
+  return name === RIVAL_NAME ? t("lbl.rival") : name;
+}
+
 function escHtml(value) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -310,7 +321,8 @@ function renderHighScores() {
   if (!highscoreBody) return;
   highscoreBody.innerHTML = "";
   let any = false;
-  for (const { key, label } of HIGHSCORE_GAMES) {
+  for (const { key } of HIGHSCORE_GAMES) {
+    const label = t(`game.${key}`);
     const rows = rankedRows(leaderboard, key);
     if (rows.length === 0) {
       const tr = document.createElement("tr");
@@ -320,7 +332,7 @@ function renderHighScores() {
       any = true;
       for (const row of rows) {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-rank">${row.rank}</td><td class="hs-name">${escHtml(row.name)}</td><td class="hs-wins">${row.wins}</td><td class="hs-draws">${row.draws}</td>`;
+        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-rank">${row.rank}</td><td class="hs-name">${escHtml(displayPlayer(row.name))}</td><td class="hs-wins">${row.wins}</td><td class="hs-draws">${row.draws}</td>`;
         highscoreBody.appendChild(tr);
       }
     }
@@ -383,7 +395,7 @@ function renderAvatar() {
 
 function renderIdentity() {
   const name = displayName(identity);
-  if (topNameEl) topNameEl.textContent = name;
+  if (topNameEl) topNameEl.textContent = humanName();
   if (topAvatarEl) topAvatarEl.textContent = initialsOf({ name });
   const hasIdentity = identity.name.trim() !== "";
   if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
@@ -446,7 +458,7 @@ function renderScoreLabels() {
     const xScore = root.querySelector(".score-val.accent-x");
     if (xScore) {
       const label = xScore.closest(".score-card")?.querySelector(".score-label");
-      if (label) label.textContent = displayName(identity);
+      if (label) label.textContent = humanName();
     }
     const oScore = root.querySelector(".score-val.accent-o");
     if (oScore) {
@@ -477,6 +489,8 @@ const tttInfectedEl = document.getElementById("ttt-infected");
 const tttGrabEl = document.getElementById("ttt-grab");
 const tttOLabelEl = document.getElementById("ttt-o-label");
 const tttZombieAvatarEl = document.getElementById("ttt-zombie-avatar");
+// Canonical stored mode values (match records/daily), never displayed raw:
+// modeLabel() maps them to t() keys at render time (DR-17 S-2).
 const TIER_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" };
 let tttTier = getDifficulty("ttt");
 
@@ -675,7 +689,7 @@ function recordTttMatch() {
     game: "tic-tac-toe",
     result,
     moves: [...tttMoves],
-    mode: botMode ? TIER_LABEL[tttTier] : "Human vs Human",
+    mode: botMode ? TIER_LABEL[tttTier] : MODE_HVH,
     sides: resolveSides(botMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -974,7 +988,7 @@ function recordOthMatch() {
     game: "othello",
     result,
     moves: [...othMoves],
-    mode: othBotMode ? TIER_LABEL[othTier] : "Human vs Human",
+    mode: othBotMode ? TIER_LABEL[othTier] : MODE_HVH,
     sides: resolveSides(othBotMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -1357,7 +1371,7 @@ function recordCf4Match() {
     game: "connect-four",
     result,
     moves: [...cf4Moves],
-    mode: cf4BotMode ? TIER_LABEL[cf4Tier] : "Human vs Human",
+    mode: cf4BotMode ? TIER_LABEL[cf4Tier] : MODE_HVH,
     sides: resolveSides(cf4BotMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -1773,11 +1787,12 @@ function renderHistory() {
       match.game === "tic-tac-toe" ? t("game.ttt") : match.game === "connect-four" ? t("game.cf4") : t("game.oth");
     // Attributed records show the winner's name ("Deli won"/"Rival won"); old
     // records without winnerName fall back to the bare "X win"/"O win".
+    const winnerLabel = match.winnerName ? displayPlayer(match.winnerName) : "";
     const resultLabel =
       match.result === "X"
-        ? (match.winnerName ? t("hist.won", { name: match.winnerName }) : t("hist.xwin"))
+        ? (winnerLabel ? t("hist.won", { name: winnerLabel }) : t("hist.xwin"))
         : match.result === "O"
-          ? (match.winnerName ? t("hist.won", { name: match.winnerName }) : t("hist.owin"))
+          ? (winnerLabel ? t("hist.won", { name: winnerLabel }) : t("hist.owin"))
           : t("hist.draw");
     const time = new Date(match.timestamp).toLocaleString();
     const row = document.createElement("button");
@@ -1792,7 +1807,7 @@ function renderHistory() {
     const main = document.createElement("div");
     main.className = "history-main";
     const left = document.createElement("span");
-    left.textContent = `${gameLabel} · ${t("hist.moves", { n: match.moves.length })} · ${match.mode}`;
+    left.textContent = `${gameLabel} · ${t("hist.moves", { n: match.moves.length })} · ${modeLabel(match.mode)}`;
     const timeEl = document.createElement("span");
     timeEl.className = "history-time";
     timeEl.textContent = time;

@@ -20,12 +20,14 @@ const GAME_IDS = ["tic-tac-toe", "connect-four", "othello"];
 const BADGE_IDS = ["first-win", "streak-x3", "win-each-game", "daily-complete", "play-3-days"];
 
 // Fixed decorative definitions, rendered as the trophy shelf on Home.
+// label/desc hold i18n dictionary keys (DR-17 S-2), resolved via t() at
+// render time so a language switch repaints without touching module state.
 export const BADGES = [
-  { id: "first-win", label: "First Win", desc: "Won your first round" },
-  { id: "streak-x3", label: "Streak x3", desc: "Three wins in a row" },
-  { id: "win-each-game", label: "Game Master", desc: "Won in all three games" },
-  { id: "daily-complete", label: "Daily Grind", desc: "Completed a daily challenge" },
-  { id: "play-3-days", label: "Regular", desc: "Played three days straight" },
+  { id: "first-win", label: "ach.first-win.name", desc: "ach.first-win.desc" },
+  { id: "streak-x3", label: "ach.streak-x3.name", desc: "ach.streak-x3.desc" },
+  { id: "win-each-game", label: "ach.win-each-game.name", desc: "ach.win-each-game.desc" },
+  { id: "daily-complete", label: "ach.daily-complete.name", desc: "ach.daily-complete.desc" },
+  { id: "play-3-days", label: "ach.play-3-days.name", desc: "ach.play-3-days.desc" },
 ];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable

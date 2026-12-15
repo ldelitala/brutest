@@ -143,3 +143,39 @@ describe("DR-15 honest sound toggle", () => {
     assert.match(css, /\.sound-toggle\[aria-pressed="true"\]\s*\{\s*color:\s*var\(--blood\)/, "muted state is blood red");
   });
 });
+describe("BRUTEST dev server serves every asset", () => {
+  it("serves src modules and styles, patching version placeholders", async () => {
+    const { spawn } = await import("node:child_process");
+    const port = 4311;
+    const child = spawn(process.execPath, ["server.js"], {
+      cwd: join(here, ".."),
+      env: { ...process.env, PORT: String(port) },
+      stdio: "ignore",
+    });
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      let up = false;
+      for (let i = 0; i < 40 && !up; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+        try {
+          up = (await fetch(base + "/")).status === 200;
+        } catch {
+          /* not up yet */
+        }
+      }
+      assert.ok(up, "server came up");
+      const app = await fetch(base + "/src/app.js");
+      assert.equal(app.status, 200, "src/app.js served (not a swallowed ReferenceError 404)");
+      assert.match(await app.text(), /import /, "app.js body intact");
+      const cssRes = await fetch(base + "/styles.css");
+      assert.equal(cssRes.status, 200, "styles.css served");
+      const i18n = await fetch(base + "/src/i18n.js");
+      const body = await i18n.text();
+      assert.equal(i18n.status, 200, "src/i18n.js served");
+      assert.ok(!body.includes("v@VERSION@"), "i18n.js version placeholders patched");
+      assert.match(body, /v2\./, "i18n.js carries the patched version");
+    } finally {
+      child.kill();
+    }
+  });
+});

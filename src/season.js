@@ -10,7 +10,8 @@
 // The DR-9 leaderboard store ("brutest-leaderboard") carries an optional
 // seasonId stamped on reset; old rows without it still parse.
 
-import { resetLeaderboard } from "./highscore.js";
+import { resetLeaderboard, RIVAL_NAME } from "./highscore.js";
+import { t } from "./i18n.js";
 
 export const SEASON_KEY = "brutest-season";
 const GAMES = ["ttt", "cf4", "oth"];
@@ -43,11 +44,17 @@ export function createSeason(seasonId) {
   return { seasonId, champion: "", startedAt: "" };
 }
 
-// Human-facing season banner: "Season 2026-W50 · Champion: Deli", or "No
-// champion yet" when the season has no crowned winner yet.
+// Human-facing season banner (DR-17 S-2): "Season 2026-W50 · Champion: Deli",
+// or a keyed "no champion yet" line when none is crowned. The fixed "Rival"
+// champion reads translated for display; stored values stay canonical.
 export function seasonLabel(season) {
-  const champion = season?.champion?.trim() || "No champion yet";
-  return `Season ${season?.seasonId || ""} · Champion: ${champion}`;
+  const stored = season?.champion?.trim() || "";
+  const champion = stored
+    ? stored === RIVAL_NAME
+      ? t("lbl.rival")
+      : stored
+    : t("season.none");
+  return t("season.line", { id: season?.seasonId || "", champion });
 }
 
 // Coerce any parsed value into a valid season shape. Non-string fields fall
