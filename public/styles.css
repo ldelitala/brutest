@@ -847,6 +847,11 @@ h2 {
   box-shadow: 4px 4px 0 var(--blood);
   transition: transform 0.12s var(--ease), box-shadow 0.12s;
 }
+/* .btn doubles as an <a> (e.g. the hub Pass & Play deep link): strip link chrome. */
+a.btn {
+  text-decoration: none;
+}
+
 .btn:active {
   transform: translate(4px, 4px);
   box-shadow: 0 0 0 var(--blood);

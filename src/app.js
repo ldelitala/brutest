@@ -1466,9 +1466,20 @@ function serpSetMode(mode) {
   }
 }
 
+// Enter a fresh two-human round and show it. Shared by the hub "Pass & Play"
+// link (an <a href="#serp-pnp">, so the deep link is followable) and the hash
+// deep-link boot path, keeping one entry point for the mode.
+function serpEnterPnp() {
+  serpSetMode("pnp");
+  serpStartRound({ flip: false });
+  show("serp");
+}
+
 serpPnpBtn.addEventListener("click", () => {
   play("menu");
-  serpSetMode(serpPnp === "pnp" ? "bot" : "pnp");
+  // The anchor also moves the hash; a following hashchange re-runs
+  // serpEnterPnp() idempotently (same mode, same fresh round).
+  serpEnterPnp();
 });
 
 for (const btn of serpDiffBtns) {
@@ -2306,8 +2317,7 @@ function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
     // #serp-pnp / #pass-play: land straight on a fresh two-human round.
-    serpSetMode("pnp");
-    serpStartRound({ flip: false });
+    serpEnterPnp();
   }
   if (deepLinkView) show(deepLinkView);
 }

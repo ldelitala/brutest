@@ -32,7 +32,8 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   Medium, and Hard, or Pass & Play: two humans, one phone, the board rotates
   so the side to move sees their goal row on top. Mode is picked on the home
   hub; P&P rounds record no scores or streaks. `#serp-pnp` (also `#pass-play`
-  or `#pnp`) opens straight into a Pass & Play round.
+  or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
+  Play button is that link.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are
