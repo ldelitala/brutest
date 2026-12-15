@@ -15,7 +15,7 @@ import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistor
 import { createNav, go, isActive } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
-import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials } from "./highscores.js";
+import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
 import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel } from "./daily.js";
@@ -68,6 +68,7 @@ const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
 const historyPageEl = document.getElementById("history-page");
+const scoresPageEl = document.getElementById("scores-page");
 
 // ---- Hub + pages navigation ----
 // Each view is one page: home, one page per game, history. Adding a future
@@ -78,6 +79,7 @@ const navViews = [
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
   { id: "history", type: "history" },
+  { id: "scores", type: "scores" },
 ];
 let nav = createNav(navViews);
 
@@ -87,6 +89,7 @@ const viewEls = {
   cf4: gameCf4,
   oth: gameOth,
   history: historyPageEl,
+  scores: scoresPageEl,
 };
 
 function show(view) {
@@ -104,6 +107,7 @@ function show(view) {
     el.hidden = !isActive(nav, id);
   }
   if (isActive(nav, "history")) renderHistory();
+  if (isActive(nav, "scores")) renderScores();
   if (isActive(nav, "home")) {
     renderHighScores();
     renderSeason();
@@ -1511,6 +1515,57 @@ function closeHistoryPage() {
   show("home");
 }
 
+// ---- Scores page navigation (DR-14 S-2) ----
+const scoresBtn = document.getElementById("scores-btn");
+const scoresBackBtn = document.getElementById("scores-back-btn");
+
+function openScoresPage() {
+  playNav();
+  show("scores");
+}
+
+function closeScoresPage() {
+  playNav();
+  show("home");
+}
+
+// One top-5 table per game: rank, initials, score; an empty board shows the
+// empty-state line. Initials go through escHtml (stored strings are unsanitized
+// free text up to 3 chars, still escaped like the leaderboard names).
+function renderScores() {
+  for (const { key: game } of HIGHSCORE_GAMES) {
+    const body = document.getElementById(`scores-body-${game}`);
+    if (!body) continue;
+    body.innerHTML = "";
+    const table = highScores[game] ?? [];
+    if (table.length === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td class="hs-empty" colspan="3">No scores yet — play a round to start the board.</td>';
+      body.appendChild(tr);
+      continue;
+    }
+    table.forEach((entry, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="hs-rank">${i + 1}</td><td class="hs-name">${escHtml(entry.initials)}</td><td class="hs-wins">${entry.score}</td>`;
+      body.appendChild(tr);
+    });
+  }
+}
+
+// Per-game Reset: clear only that game's entries, persist, re-render. No
+// confirm dialog — same direct pattern as the in-game Reset Scores buttons.
+for (const { key: game } of HIGHSCORE_GAMES) {
+  const resetBtn = document.getElementById(`scores-reset-${game}`);
+  if (!resetBtn) continue;
+  resetBtn.addEventListener("click", () => {
+    play("menu");
+    highScores = resetTable(highScores, game);
+    writeHighScores(highScores);
+    renderScores();
+  });
+}
+
+
 // A history replay is a preview: it swaps the live round state frame-by-frame,
 // so a nav-away save could otherwise persist replay frames or clear a real
 // saved slot. Hold the real round and restore it when the preview ends.
@@ -1684,6 +1739,11 @@ clearHistoryBtn.addEventListener("click", () => {
 
 historyBtn.addEventListener("click", openHistoryPage);
 historyBackBtn.addEventListener("click", closeHistoryPage);
+scoresBtn.addEventListener("click", () => {
+  playNav();
+  show("scores");
+});
+scoresBackBtn.addEventListener("click", closeScoresPage);
 
 loadHistory();
 renderHistory();

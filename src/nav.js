@@ -1,5 +1,5 @@
 // Pure, Node-testable hub + pages navigation registry.
-// Each view is { id, type } where type ∈ "home" | "game" | "history".
+// Each view is { id, type } where type ∈ "home" | "game" | "history" | "scores".
 // createNav() registers the views and defaults the active view to the first
 // home view (falling back to the first registered view). Adding a new game
 // later = one extra view entry + one page + one tile; no shell rework.

@@ -407,6 +407,28 @@ h2 {
   font-style: italic;
 }
 
+/* ---------- Scores page (DR-14 S-2) ---------- */
+.scores-page .scores-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.scores-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.scores-card-head .panel-title {
+  margin-bottom: 0;
+}
+.scores-reset-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
 /* ---------- Trophy shelf (decorative badges) ---------- */
 .trophy-shelf {
   border: 1px solid var(--border);
