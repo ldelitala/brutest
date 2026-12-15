@@ -13,7 +13,7 @@ import { botMove } from "./bot.js";
 import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
-import { createNav, go, isActive } from "./nav.js";
+import { createNav, go, isActive, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
@@ -1890,6 +1890,18 @@ loadHistory();
 renderHistory();
 
 othRender();
+
+// Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
+// / #cf4 / #connect-four / #history) lands straight on that page instead of
+// the home intro, so a link (or a screenshot) can show a game board directly.
+function applyHashDeepLink() {
+  const deepLinkView = viewFromHash(window.location.hash, navViews);
+  if (deepLinkView) show(deepLinkView);
+}
+applyHashDeepLink();
+// Same-page hash edits (no reload, e.g. the address bar changed in place)
+// fire hashchange only — honour them too, not just the boot-time hash.
+window.addEventListener("hashchange", applyHashDeepLink);
 
 // DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
 initShellFx(window);

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createNav, go, isActive } from "../src/nav.js";
+import { createNav, go, isActive, viewFromHash } from "../src/nav.js";
 
 const views = [
   { id: "home", type: "home" },
@@ -48,5 +48,30 @@ describe("Mini Arcade: hub + pages navigation", () => {
     assert.equal(nav.active, "home"); // original unchanged
     assert.equal(next.active, "history");
     assert.equal(isActive(next, "history"), true);
+  });
+});
+
+describe("Mini Arcade: hash deep-links", () => {
+  it("maps #othello to the oth view", () => {
+    assert.equal(viewFromHash("#othello", views), "oth");
+  });
+
+  it("maps short and long game hashes (case-insensitive)", () => {
+    assert.equal(viewFromHash("#oth", views), "oth");
+    assert.equal(viewFromHash("#Tic-Tac-Toe", views), "ttt");
+    assert.equal(viewFromHash("#ttt", views), "ttt");
+    assert.equal(viewFromHash("#connect-four", views), "cf4");
+    assert.equal(viewFromHash("#cf4", views), "cf4");
+    assert.equal(viewFromHash("#history", views), "history");
+  });
+
+  it("returns null for empty or unknown hashes", () => {
+    assert.equal(viewFromHash("", views), null);
+    assert.equal(viewFromHash("#nope", views), null);
+    assert.equal(viewFromHash(undefined, views), null);
+  });
+
+  it("ignores an alias whose view is not registered", () => {
+    assert.equal(viewFromHash("#othello", [{ id: "home", type: "home" }]), null);
   });
 });
