@@ -62,6 +62,15 @@ export function columnHeight(board, col) {
   return ROWS; // column full
 }
 
+// Row of the topmost filled cell in a column — always the last disc that
+// landed there, since discs stack bottom-up. -1 when the column is empty.
+export function topmostFilledRow(board, col) {
+  for (let row = 0; row < ROWS; row++) {
+    if (board[idx(row, col)] !== null) return row;
+  }
+  return -1;
+}
+
 export function isDraw(board) {
   return board.every((cell) => cell !== null) && getWinner(board) === null;
 }

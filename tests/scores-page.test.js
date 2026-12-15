@@ -23,13 +23,15 @@ describe("DR-14 S-2 Scores page (source contract)", () => {
     assert.ok(/\{ id: "scores", type: "scores" \}/.test(app), "app navViews has scores");
   });
 
-  it("shows a Scores action beside History on the home page", () => {
+  it("shows a Scores action on the home page (History now lives in the dock)", () => {
     const actions = html.indexOf('class="home-actions"');
     const historyBtn = html.indexOf('id="history-btn"');
     const scoresBtn = html.indexOf('id="scores-btn"');
     assert.ok(actions !== -1 && historyBtn !== -1 && scoresBtn !== -1,
-      "home-actions holds both History and Scores buttons");
-    assert.ok(scoresBtn > historyBtn, "Scores sits beside (after) History");
+      "home-actions holds Scores and the dock holds History");
+    const actionsEnd = html.indexOf("</div>", actions);
+    assert.ok(scoresBtn > actions && scoresBtn < actionsEnd,
+      "Scores sits in home-actions");
   });
 
   it("lists one table per game with a Reset button per table", () => {

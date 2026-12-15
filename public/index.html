@@ -3,23 +3,58 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b0908" />
     <title>BRUTEST — Zombie Arcade</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <!-- Shared procedural art (DR-12): zombie silhouettes. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <g id="zombie">
+          <path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4l-2-6c-2-5 0-9 2-11z"/>
+          <circle cx="35" cy="12" r="1.8"/>
+        </g>
+        <g id="hand">
+          <path d="M14 90l2-34-7-14c-2-3 2-5 4-3l6 9-3-27c0-3 4-4 5-1l4 24 1-30c0-3 5-3 5 0l1 30 4-24c1-3 5-2 5 1l-3 27 6-13c2-3 5-1 4 2l-8 22-2 31z"/>
+        </g>
+        <g id="zhead">
+          <path d="M16 18c0-9 7-15 16-15s16 6 16 15c0 6-3 10-7 12l1 6c5 1 8 4 8 8H14c0-4 3-7 8-8l1-6c-4-2-7-6-7-12z"/>
+          <circle cx="25" cy="17" r="2.4" class="zhead-eye"/>
+          <circle cx="39" cy="17" r="2.4" class="zhead-eye"/>
+          <path d="M27 27h10" stroke-width="1.6" class="zhead-stitch" fill="none"/>
+        </g>
+        <g id="brain">
+          <path d="M30 4c9 0 17 6 17 15 4 2 6 6 5 10-1 5-5 8-10 8-1 4-5 7-12 7s-11-3-12-7c-5 0-9-3-10-8-1-4 1-8 5-10C13 10 21 4 30 4z"/>
+          <path d="M30 6v36M20 12c4 2 4 6 0 8M40 12c-4 2-4 6 0 8M16 24c4-1 7 1 8 4M44 24c-4-1-7 1-8 4" stroke-width="1.8" class="brain-fold" fill="none"/>
+        </g>
+      </defs>
+    </svg>
+    <header class="top">
+      <div class="tag">BRUT<b>E</b>ST</div>
+      <div class="who"><span id="top-name"></span><i id="top-avatar" aria-hidden="true">B</i></div>
+    </header>
+    <div class="ticker" aria-hidden="true"><span>INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp; INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp;&nbsp;</span></div>
     <main class="shell">
 
       <!-- ===== Home hub ===== -->
       <section id="home-page" class="home-view" aria-label="BRUTEST home">
-        <div class="marquee">
-          <p class="kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-          <h1 class="logo" aria-label="BRUTEST">BRUTEST</h1>
-          <div class="logo-mark-slot" aria-hidden="true">
-            <div class="logo-mark"></div>
+        <section class="hero" aria-label="The graveyard">
+          <p class="kicker">Zombie arcade / est. 2026 · v@VERSION@</p>
+          <h1 class="logo" id="logo" aria-label="BRUTEST">
+            <span class="glitch" data-t="BRU">BRU</span>
+            <span class="l2 glitch" data-t="TEST">TEST</span>
+          </h1>
+          <div class="eyes" id="eyes" aria-hidden="true"></div>
+          <div class="graveyard" aria-hidden="true">
+            <div class="zed z1"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="zed z2"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="zed z3"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="zed z4"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
+            <div class="stone s1">RIP</div>
+            <div class="stone s2">RIP</div>
           </div>
-          <p class="tagline">brutto test — the blood keeps coming</p>
-          <p id="identity-greeting" class="greeting" role="status"></p>
-        </div>
+        </section>
 
         <div id="identity-prompt" class="setup-prompt" aria-label="Set up your player identity">
           <p>Set your name and avatar once — the cabinet greets you by name across games and visits.</p>
@@ -48,28 +83,35 @@
           </div>
         </section>
 
-        <div class="game-tiles" role="list" aria-label="Game selection">
-          <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">
-            <span class="tile-title">Tic-Tac-Toe</span>
-            <span class="tile-sub">3×3 blood pit</span>
-          </button>
-          <button id="tile-cf4" class="game-tile" type="button" aria-label="Open Connect Four">
-            <span class="tile-title">Connect Four</span>
-            <span class="tile-sub">drops of gore</span>
-          </button>
-          <button id="tile-oth" class="game-tile" type="button" aria-label="Open Othello">
-            <span class="tile-title">Othello</span>
-            <span class="tile-sub">flip the flesh</span>
-          </button>
-          <div class="game-tile tile-soon" aria-disabled="true">
-            <span class="tile-title">More coming</span>
-            <span class="tile-sub">fresh carcasses soon</span>
+        <section aria-label="Game selection">
+          <div class="sec-h"><h2 class="panel-title">Pick your<br/>poison</h2><small>3 games</small></div>
+          <div class="game-tiles" role="list" aria-label="Game selection">
+            <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">
+              <span class="no" aria-hidden="true">01</span>
+              <div class="tile-copy">
+                <span class="tile-title">Tic<em>/</em>Tac Toe</span>
+                <span class="tile-sub">Blood vs Bone · 3×3</span>
+              </div>
+            </button>
+            <button id="tile-cf4" class="game-tile" type="button" aria-label="Open Connect Four">
+              <span class="no" aria-hidden="true">02</span>
+              <div class="tile-copy">
+                <span class="tile-title">Connect <em>Four</em></span>
+                <span class="tile-sub">Skull drops · 7×6</span>
+              </div>
+            </button>
+            <button id="tile-oth" class="game-tile" type="button" aria-label="Open Othello">
+              <span class="no" aria-hidden="true">03</span>
+              <div class="tile-copy">
+                <span class="tile-title">Othel<em>lo</em></span>
+                <span class="tile-sub">Light vs Dark · 8×8</span>
+              </div>
+            </button>
           </div>
-        </div>
+        </section>
 
         <section id="saved-games" class="saved-games" aria-label="Continue saved games" hidden>
-          <h2 class="panel-title">Continue a Game</h2>
-          <p class="saved-hint">A round you left mid-way is saved — pick up where you stopped.</p>
+          <div class="sec-h"><h2 class="panel-title">Unfinished business</h2><small>saved</small></div>
           <div id="saved-ttt" class="saved-row" hidden>
             <span class="saved-title">Tic-Tac-Toe</span>
             <div class="saved-actions">
@@ -105,7 +147,7 @@
         </section>
 
         <section class="highscore" aria-label="Leaderboard">
-          <h2 class="panel-title">Leaderboard</h2>
+          <div class="sec-h"><h2 class="panel-title">Body count</h2><small>leaderboard</small></div>
           <table class="highscore-table">
             <thead>
               <tr><th>Game</th><th>Rank</th><th>Name</th><th>Wins</th><th>Draws</th></tr>
@@ -115,15 +157,13 @@
         </section>
 
         <section class="trophy-shelf" aria-label="Trophy shelf">
-          <h2 class="panel-title">Trophy Shelf</h2>
+          <div class="sec-h"><h2 class="panel-title">Trophy shelf</h2><small>badges</small></div>
           <div id="trophy-shelf" class="trophy-grid"></div>
           <p class="trophy-hint">Badges unlock from wins, streaks, mastery, and daily play — decorative only, nothing is gated.</p>
         </section>
 
         <div class="home-actions">
-          <button id="history-btn" class="btn btn-secondary" type="button" aria-label="Open the match history page">History</button>
           <button id="scores-btn" class="btn btn-secondary" type="button" aria-label="Open the high scores page">Scores</button>
-          <button id="mute-toggle" class="sound-toggle btn btn-secondary" type="button" aria-pressed="false" aria-label="Mute sound effects">Sound: On</button>
         </div>
       </section>
 
@@ -147,7 +187,7 @@
             <strong id="score-draws" class="score-val">0</strong>
           </div>
           <div class="score-card">
-            <span class="score-label">Player O</span>
+            <span class="score-label"><span id="ttt-o-label">Player O</span><svg id="ttt-zombie-avatar" class="zombie-avatar" viewBox="0 0 64 44" aria-hidden="true" hidden><use href="#zhead"/></svg></span>
             <strong id="score-o" class="score-val accent-o">0</strong>
             <span id="streak-o" class="streak-badge" hidden></span>
           </div>
@@ -155,7 +195,21 @@
 
         <section class="arena">
           <div id="status-banner" class="status-banner" data-tone="active">Player X's turn</div>
+          <div class="zombie-meter" aria-hidden="true">
+            <span class="zombie-meter-label">Infection</span>
+            <span class="zombie-meter-track"><span id="zombie-infection-fill" class="zombie-meter-fill"></span></span>
+          </div>
           <div id="ttt-board" class="board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+          <div id="ttt-brain" class="zombie-brain" aria-hidden="true" hidden>
+            <svg viewBox="0 0 60 48"><use href="#brain"/></svg>
+            <span>brain claimed</span>
+          </div>
+          <div id="ttt-infected" class="zombie-infected" aria-hidden="true" hidden>INFECTED</div>
+          <div id="ttt-grab" class="zombie-grab" aria-hidden="true" hidden>
+            <svg class="zhand zg1" viewBox="0 0 50 90"><use href="#hand"/></svg>
+            <svg class="zhand zg2" viewBox="0 0 50 90"><use href="#hand"/></svg>
+            <svg class="zhand zg3" viewBox="0 0 50 90"><use href="#hand"/></svg>
+          </div>
           <div class="controls">
             <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
             <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
@@ -167,7 +221,7 @@
               <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="ttt-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Tic-Tac-Toe">Demo</button>
+              <button id="ttt-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Tic-Tac-Toe">Watch Bots Duel</button>
               <label class="demo-pick">X tier
                 <select id="ttt-demo-x" aria-label="Demo X tier">
                   <option value="easy">Easy</option>
@@ -182,7 +236,7 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              <span id="ttt-demo-status" class="demo-status" role="status" hidden>Demo running…</span>
+              <span id="ttt-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
               <button id="ttt-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
             </div>
           </div>
@@ -229,7 +283,7 @@
               <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="cf4-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Connect Four">Demo</button>
+              <button id="cf4-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Connect Four">Watch Bots Duel</button>
               <label class="demo-pick">X tier
                 <select id="cf4-demo-x" aria-label="Demo X tier">
                   <option value="easy">Easy</option>
@@ -244,7 +298,7 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              <span id="cf4-demo-status" class="demo-status" role="status" hidden>Demo running…</span>
+              <span id="cf4-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
               <button id="cf4-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
             </div>
           </div>
@@ -292,7 +346,7 @@
               <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="oth-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Othello">Demo</button>
+              <button id="oth-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Othello">Watch Bots Duel</button>
               <label class="demo-pick">X tier
                 <select id="oth-demo-x" aria-label="Demo X tier">
                   <option value="easy">Easy</option>
@@ -307,7 +361,7 @@
                   <option value="hard">Hard</option>
                 </select>
               </label>
-              <span id="oth-demo-status" class="demo-status" role="status" hidden>Demo running…</span>
+              <span id="oth-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
               <button id="oth-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
             </div>
           </div>
@@ -370,7 +424,28 @@
           </section>
         </div>
       </section>
+
+      <footer class="site-footer">
+        <p class="foot-logo">BRUT<span>E</span>ST</p>
+        <nav class="foot-links" aria-label="Contact">
+          <a href="https://github.com" rel="noopener">GitHub</a>
+        </nav>
+        <p class="foot-line">Local only · no account · no trackers · the horde runs this cabinet</p>
+        <p class="foot-line dim">© 2026 BRUTEST — made of bone, CSS and bad decisions</p>
+      </footer>
     </main>
+
+    <nav class="dock" aria-label="Cabinet dock">
+      <button id="dock-home" class="dock-btn on" type="button" aria-label="Back to the cabinet home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg>Cabinet
+      </button>
+      <button id="history-btn" class="dock-btn" type="button" aria-label="Open the match history page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Ledger
+      </button>
+      <button id="mute-toggle" class="dock-btn sound-toggle" type="button" aria-pressed="false" aria-label="Mute sound effects">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 8a5 5 0 0 1 0 8"/></svg><span id="mute-label">Sound</span>
+      </button>
+    </nav>
 
     <footer class="site-footer">Made with Norte</footer>
 
