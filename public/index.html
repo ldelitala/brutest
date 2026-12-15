@@ -122,6 +122,7 @@
 
         <div class="home-actions">
           <button id="history-btn" class="btn btn-secondary" type="button" aria-label="Open the match history page">History</button>
+          <button id="scores-btn" class="btn btn-secondary" type="button" aria-label="Open the high scores page">Scores</button>
           <button id="mute-toggle" class="sound-toggle btn btn-secondary" type="button" aria-pressed="false" aria-label="Mute sound effects">Sound: On</button>
         </div>
       </section>
@@ -325,6 +326,49 @@
         </div>
         <div id="history-list" class="history-list"></div>
         <p id="history-empty" class="history-empty">No matches yet — play a round to build history.</p>
+      </section>
+
+      <!-- ===== Scores page (DR-14 S-2) ===== -->
+      <section id="scores-page" class="history-view scores-page" aria-label="High Scores" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">High Scores</h2>
+          </div>
+          <button id="scores-back-btn" type="button" class="btn btn-secondary" aria-label="Return to Home">Back to Home</button>
+        </div>
+        <div class="scores-grid">
+          <section class="highscore scores-card" aria-label="Tic-Tac-Toe top scores">
+            <div class="scores-card-head">
+              <h2 class="panel-title">Tic-Tac-Toe</h2>
+              <button id="scores-reset-ttt" type="button" class="btn btn-secondary scores-reset-btn" aria-label="Reset the Tic-Tac-Toe high-score table">Reset</button>
+            </div>
+            <table class="highscore-table">
+              <thead><tr><th>Rank</th><th>Initials</th><th>Score</th></tr></thead>
+              <tbody id="scores-body-ttt"></tbody>
+            </table>
+          </section>
+          <section class="highscore scores-card" aria-label="Connect Four top scores">
+            <div class="scores-card-head">
+              <h2 class="panel-title">Connect Four</h2>
+              <button id="scores-reset-cf4" type="button" class="btn btn-secondary scores-reset-btn" aria-label="Reset the Connect Four high-score table">Reset</button>
+            </div>
+            <table class="highscore-table">
+              <thead><tr><th>Rank</th><th>Initials</th><th>Score</th></tr></thead>
+              <tbody id="scores-body-cf4"></tbody>
+            </table>
+          </section>
+          <section class="highscore scores-card" aria-label="Othello top scores">
+            <div class="scores-card-head">
+              <h2 class="panel-title">Othello</h2>
+              <button id="scores-reset-oth" type="button" class="btn btn-secondary scores-reset-btn" aria-label="Reset the Othello high-score table">Reset</button>
+            </div>
+            <table class="highscore-table">
+              <thead><tr><th>Rank</th><th>Initials</th><th>Score</th></tr></thead>
+              <tbody id="scores-body-oth"></tbody>
+            </table>
+          </section>
+        </div>
       </section>
     </main>
 
