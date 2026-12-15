@@ -33,8 +33,20 @@ const HASH_ALIASES = {
   othello: "oth",
   serp: "serp",
   serpents: "serp",
+  // Pass & Play deep links (DR-18 S-2): land straight on the two-human game.
+  "serp-pnp": "serp",
+  "pass-play": "serp",
+  pnp: "serp",
   history: "history",
 };
+
+// True when the hash names a Pass & Play Serpents deep link (#serp-pnp,
+// #pass-play, #pnp). Pair with viewFromHash to also pick the P&P mode.
+export function isSerpPnpHash(hash) {
+  if (typeof hash !== "string") return false;
+  const norm = "#" + hash.replace(/^#/, "").trim().toLowerCase();
+  return norm === "#serp-pnp" || norm === "#pass-play" || norm === "#pnp";
+}
 
 // Returns the registered view id a location hash points at, or null when the
 // hash is empty, unknown, or names a view that is not registered. Never throws.

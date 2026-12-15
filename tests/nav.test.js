@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createNav, go, isActive, viewFromHash } from "../src/nav.js";
+import { createNav, go, isActive, isSerpPnpHash, viewFromHash } from "../src/nav.js";
 
 const views = [
   { id: "home", type: "home" },
@@ -67,6 +67,19 @@ describe("Mini Arcade: hash deep-links", () => {
     assert.equal(viewFromHash("#serp", views), "serp");
     assert.equal(viewFromHash("#serpents", views), "serp");
     assert.equal(viewFromHash("#Serpents", views), "serp");
+  });
+
+  it("maps Pass & Play hashes to the serp view (DR-18 S-2)", () => {
+    assert.equal(viewFromHash("#serp-pnp", views), "serp");
+    assert.equal(viewFromHash("#pass-play", views), "serp");
+    assert.equal(viewFromHash("#pnp", views), "serp");
+    assert.equal(viewFromHash("#Pass-Play", views), "serp");
+    assert.equal(isSerpPnpHash("#serp-pnp"), true);
+    assert.equal(isSerpPnpHash("#pass-play"), true);
+    assert.equal(isSerpPnpHash("#PnP"), true);
+    assert.equal(isSerpPnpHash("#serp"), false);
+    assert.equal(isSerpPnpHash("#oth"), false);
+    assert.equal(isSerpPnpHash(undefined), false);
   });
 
   it("returns null for empty or unknown hashes", () => {

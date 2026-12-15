@@ -13,7 +13,7 @@ import { botMove } from "./bot.js";
 import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
-import { createNav, go, isActive, viewFromHash } from "./nav.js";
+import { createNav, go, isActive, isSerpPnpHash, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
@@ -1205,6 +1205,8 @@ const serpBandTextEl = document.getElementById("serp-band-text");
 const serpNewBattleBtn = document.getElementById("serp-new-battle-btn");
 const serpDiffBtns = document.querySelectorAll("#serp-difficulty .diff-btn");
 const serpPnpBtn = document.getElementById("serp-pnp-btn");
+const serpTurnBandEl = document.getElementById("serp-turn-band");
+const serpTurnSideEl = document.getElementById("serp-turn-side");
 
 function serpOther(side) {
   return side === "bone" ? "blood" : "bone";
@@ -1271,6 +1273,14 @@ function serpRender() {
   const turnSide = over ? status.winner : serpGame.turn;
   serpChipTurnEl.textContent = turnSide === "bone" ? "Bone" : "Blood";
   serpChipTurnEl.dataset.side = turnSide;
+  // P&P turn band (mockup-pass-play): "NOW MOVING <side>", colored per side,
+  // visible while the two-human game runs and hidden on the win band.
+  const bandOn = pnp && !over;
+  serpTurnBandEl.hidden = !bandOn;
+  if (bandOn) {
+    serpTurnBandEl.dataset.side = turnSide;
+    serpTurnSideEl.textContent = turnSide === "bone" ? "Bone" : "Blood";
+  }
   serpChipBoneEl.textContent = String(status.counts.bone);
   serpChipBloodEl.textContent = String(status.counts.blood);
   serpChipStreakEl.hidden = pnp || serpStreaks.X < 2; // P&P never feeds streaks
@@ -2294,6 +2304,11 @@ othRender();
 // the home intro, so a link (or a screenshot) can show a game board directly.
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
+  if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
+    // #serp-pnp / #pass-play: land straight on a fresh two-human round.
+    serpSetMode("pnp");
+    serpStartRound({ flip: false });
+  }
   if (deepLinkView) show(deepLinkView);
 }
 applyHashDeepLink();

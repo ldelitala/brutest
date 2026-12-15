@@ -1315,6 +1315,48 @@ h2 {
   color: var(--x);
 }
 
+/* P&P turn band (mockup-pass-play.html): "NOW MOVING" banner colored per the
+   side to move, with the flip tag. Visible in Pass & Play only. */
+.turn-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--bone);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--clot);
+}
+.turn-band[hidden] {
+  display: none;
+}
+.turn-band-side small {
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.turn-band-side b {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.turn-band[data-side="bone"] .turn-band-side b {
+  color: var(--bone);
+}
+.turn-band[data-side="blood"] .turn-band-side b {
+  color: var(--x);
+}
+.turn-band-tag {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+}
+
 /* Board: 8x8 with goal-row stripes — blood goal top, bone goal bottom. */
 .serp-wrap {
   position: relative;
