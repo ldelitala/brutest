@@ -31,7 +31,8 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   blocks, flag suspected zombies (long-press on touch, or the Flag-mode
   button), and beat the infection that rumbles outward as you move. Easy,
   Medium and Hard tiers; win by clearing every safe block, lose by opening a
-  zombie or letting the infection hit its cap.
+  zombie or letting the infection hit its cap (the toolbar's Demo button
+  shows a losing run on demand).
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are

@@ -146,6 +146,28 @@ export function toggleFlag(state, i) {
 }
 
 /**
+ * Demo the loss (mockup's "Demo: partita persa" button): infect random safe
+ * blocks — unopened, unflagged, zombie-free — until the infection reaches the
+ * cap (or nothing is left to infect), then lose the city. The `hit` stays
+ * null so the banner shows the cap text. No-op once the run is over.
+ */
+export function demoLose(state, rand = Math.random) {
+  if (state.status !== "playing") return state;
+  const total = state.w * state.h;
+  let guard = 0;
+  while (infectionPct(state) < state.cap && guard++ < total * total) {
+    const free = [];
+    for (let i = 0; i < total; i++) {
+      if (!state.zombies.has(i) && !state.opened.has(i) && !state.flags.has(i)) free.push(i);
+    }
+    if (free.length === 0) break;
+    state.zombies.add(free[Math.floor(rand() * free.length) % free.length]);
+  }
+  state.status = "lost";
+  return state;
+}
+
+/**
  * The rumble: infect one random candidate adjacent to the horde. A candidate
  * is unopened, unflagged, not already a zombie, and not proven safe. When
  * nothing qualifies the rumble defers (the counter stays at 0 and retries on

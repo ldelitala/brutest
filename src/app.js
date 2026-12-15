@@ -50,6 +50,7 @@ import {
   toggleFlag as zomToggleFlag,
   infectionPct as zomInfectionPct,
   remaining as zomRemaining,
+  demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
 import { initShellFx, winMoment, fxEnabled } from "./fx.js";
 
@@ -1919,6 +1920,7 @@ const ZOM_T = {
     left: "Blocchi",
     flag: "Bandiera",
     newCity: "Nuova città",
+    demo: "Demo: partita persa",
     difficulty: "Difficoltà",
     easy: "Facile",
     medium: "Medio",
@@ -1937,6 +1939,7 @@ const ZOM_T = {
     left: "Blocks",
     flag: "Flag",
     newCity: "New city",
+    demo: "Demo: lost run",
     difficulty: "Difficulty",
     easy: "Easy",
     medium: "Medium",
@@ -1958,6 +1961,7 @@ const zomBannerTextEl = document.getElementById("zom-banner-text");
 const zomRetryBtn = document.getElementById("zom-retry");
 const zomFlagBtn = document.getElementById("zom-flag-btn");
 const zomNewBtn = document.getElementById("zom-new-btn");
+const zomDemoBtn = document.getElementById("zom-demo-btn");
 const zomInfEl = document.getElementById("zom-inf");
 const zomRumbleInEl = document.getElementById("zom-rumble-in");
 const zomMovesEl = document.getElementById("zom-moves");
@@ -1978,6 +1982,7 @@ function zomLabels() {
   document.getElementById("zom-lbl-left").textContent = t.left;
   document.getElementById("zom-lbl-flag").textContent = t.flag;
   document.getElementById("zom-lbl-new").textContent = t.newCity;
+  document.getElementById("zom-lbl-demo").textContent = t.demo;
   document.getElementById("zom-lbl-difficulty").textContent = t.difficulty;
   for (const btn of zomDiffBtns) btn.textContent = t[btn.dataset.tier];
 }
@@ -2093,6 +2098,14 @@ zomNewBtn.addEventListener("click", () => {
 zomRetryBtn.addEventListener("click", () => {
   play("menu");
   zomNew();
+});
+// Demo the loss (mockup's "Demo: partita persa"): the horde swells past the
+// cap and the city falls, so the lose banner is one tap away.
+zomDemoBtn.addEventListener("click", () => {
+  if (zomGame.status !== "playing") return;
+  zomDemoLose(zomGame);
+  play("draw");
+  zomRender();
 });
 zomFlagBtn.addEventListener("click", () => {
   play("menu");

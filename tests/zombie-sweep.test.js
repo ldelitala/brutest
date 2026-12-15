@@ -8,6 +8,7 @@ import {
   open,
   toggleFlag,
   rumble,
+  demoLose,
   infectionPct,
   remaining,
 } from "../src/zombie-sweep.js";
@@ -211,5 +212,26 @@ describe("zombie-sweep engine — infection cap and win", () => {
     for (const i of [1, 2, 3, 4, 5, 6, 7, 8]) open(s, i);
     assert.equal(s.status, "won");
     assert.equal(remaining(s), 0);
+  });
+
+  it("demoLose swells the horde past the cap and loses the city", () => {
+    // 4x4, cap 30%: from 2 zombies the demo must infect until >= 30% (5 cells).
+    const s = mk(4, 4, { zombies: [0, 5], cap: 30 });
+    demoLose(s, () => 0);
+    assert.equal(s.status, "lost");
+    assert.equal(s.hit, null); // the cap text path, not the zombie-click path
+    assert.ok(infectionPct(s) >= s.cap);
+    // No opened or flagged cell was ever converted.
+    for (const i of s.opened) assert.ok(!s.zombies.has(i));
+    for (const i of s.flags) assert.ok(!s.zombies.has(i));
+  });
+
+  it("demoLose is a no-op once the run is over", () => {
+    const s = mk(3, 3, { zombies: [0], rumbleEvery: 9, cap: 90 });
+    for (const i of [1, 2, 3, 4, 5, 6, 7, 8]) open(s, i);
+    const before = s.zombies.size;
+    demoLose(s, () => 0);
+    assert.equal(s.status, "won"); // untouched
+    assert.equal(s.zombies.size, before);
   });
 });

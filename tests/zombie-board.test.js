@@ -88,6 +88,14 @@ describe("zombie board — HUD, banners and controls", () => {
     assert.match(appSource, /touchmove/, "movement cancels the long-press");
   });
 
+  it("the demo button shows a losing run, per the mockup toolbar", () => {
+    assert.ok(html.includes('id="zom-demo-btn"'), "demo button exists");
+    assert.match(appSource, /demo: "Demo: partita persa"/, "IT demo label");
+    assert.match(appSource, /demo: "Demo: lost run"/, "EN demo label");
+    assert.match(appSource, /zomDemoBtn\.addEventListener\("click"/, "demo button is wired");
+    assert.match(appSource, /zomDemoLose\(zomGame\)/, "demo triggers the engine loss");
+  });
+
   it("difficulty reads and writes the shared store, defaulting to easy", () => {
     assert.match(appSource, /getDifficulty\("zombie-sweep"\)/, "tier reads the shared store");
     assert.match(appSource, /setDifficulty\("zombie-sweep", tier\)/, "tier writes the shared store");
