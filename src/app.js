@@ -16,6 +16,7 @@ import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistor
 import { createNav, go, isActive, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
+import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
 import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel } from "./daily.js";
@@ -69,6 +70,7 @@ const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
 const historyPageEl = document.getElementById("history-page");
+const scoresPageEl = document.getElementById("scores-page");
 
 // ---- Hub + pages navigation ----
 // Each view is one page: home, one page per game, history. Adding a future
@@ -79,6 +81,7 @@ const navViews = [
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
   { id: "history", type: "history" },
+  { id: "scores", type: "scores" },
 ];
 let nav = createNav(navViews);
 
@@ -88,6 +91,7 @@ const viewEls = {
   cf4: gameCf4,
   oth: gameOth,
   history: historyPageEl,
+  scores: scoresPageEl,
 };
 
 function show(view) {
@@ -105,6 +109,7 @@ function show(view) {
     el.hidden = !isActive(nav, id);
   }
   if (isActive(nav, "history")) renderHistory();
+  if (isActive(nav, "scores")) renderScores();
   if (isActive(nav, "home")) {
     renderHighScores();
     renderSeason();
@@ -133,6 +138,70 @@ const HIGHSCORE_GAMES = [
   { key: "cf4", label: "Connect Four" },
   { key: "oth", label: "Othello" },
 ];
+
+// ---- Arcade high-score moment (DR-14 S-1) ----
+// Separate permanent store ("brutest-highscores"), independent of the season
+// leaderboard (D-2). A completed round with a human involved checks the game's
+// top-5 table; a qualifying score arms scoreMoment, which the round-end render
+// turns into a "New high score!" banner with a 3-char initials entry. Save
+// commits + persists; Cancel (or a new round) discards without writing.
+let highScores = readHighScores();
+let scoreMoment = null; // { game, score } | null
+
+function maybeScoreMoment(game, result, humanDiscs) {
+  const score = scoreFor(game, result, humanDiscs);
+  if (!qualifies(highScores[game], score)) return;
+  scoreMoment = { game, score };
+}
+
+// Build the celebration UI into a game's status banner: text, an auto-
+// uppercased 3-char initials input prefilled from the identity, Save, Cancel.
+function renderScoreMoment(el, game, rerender) {
+  const { score } = scoreMoment;
+  el.dataset.tone = "score";
+  el.innerHTML = "";
+  const text = document.createElement("span");
+  text.className = "score-moment-text";
+  text.textContent = `New high score! ${score} — type your initials:`;
+  const input = document.createElement("input");
+  input.className = "score-initials-input";
+  input.type = "text";
+  input.maxLength = 3;
+  input.autocomplete = "off";
+  input.setAttribute("aria-label", "Your initials");
+  input.value = sanitizeInitials(initialsOf(identity));
+  input.addEventListener("input", () => {
+    input.value = sanitizeInitials(input.value);
+  });
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "button";
+  saveBtn.className = "score-save-btn";
+  saveBtn.textContent = "Save";
+  saveBtn.addEventListener("click", () => {
+    play("menu");
+    const initials = sanitizeInitials(input.value);
+    const moment = scoreMoment;
+    scoreMoment = null; // Save/Cancel only; an empty field skips the entry
+    if (initials && moment) {
+      highScores = {
+        ...highScores,
+        [game]: insertScore(highScores[game], moment.score, initials, new Date().toISOString()),
+      };
+      writeHighScores(highScores);
+    }
+    rerender();
+  });
+  const cancelBtn = document.createElement("button");
+  cancelBtn.type = "button";
+  cancelBtn.className = "score-cancel-btn";
+  cancelBtn.textContent = "Cancel";
+  cancelBtn.addEventListener("click", () => {
+    play("nav");
+    scoreMoment = null; // cancel: nothing is written
+    rerender();
+  });
+  el.append(text, input, saveBtn, cancelBtn);
+}
 
 // ---- Season loop (DR-10 S-1) ----
 // On boot, if the ISO week rolled over, the finished week's leaderboard
@@ -458,7 +527,9 @@ function render() {
     boardEl.appendChild(button);
   });
 
-  if (game.winner) {
+  if (scoreMoment && scoreMoment.game === "ttt") {
+    renderScoreMoment(statusEl, "ttt", render);
+  } else if (game.winner) {
     statusEl.textContent = `${sideName(game.winner)} wins the round!`;
     statusEl.dataset.tone = "win";
   } else if (game.draw) {
@@ -538,6 +609,7 @@ function settleTtt(moveGame) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
     recordHighScore("ttt", moveGame.winner ?? "draw", botMode);
+    maybeScoreMoment("ttt", moveGame.winner ?? "draw", 0);
     recordTttMatch();
   }
 }
@@ -604,6 +676,7 @@ function recordTttMatch() {
 
 function startTttRound() {
   play("menu");
+  scoreMoment = null; // an unclaimed score moment never survives a new round
   flipCoin((winner) => {
     startingPlayer = winner;
     game = createGame(winner);
@@ -773,7 +846,9 @@ function othRender() {
   const o = discCount(othGame.board, "O");
   othCountEl.textContent = `X ${x} · O ${o}`;
 
-  if (othGame.winner) {
+  if (scoreMoment && scoreMoment.game === "oth") {
+    renderScoreMoment(othStatusEl, "oth", othRender);
+  } else if (othGame.winner) {
     othStatusEl.textContent = `${sideName(othGame.winner)} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
     othStatusEl.dataset.tone = "win";
   } else if (othGame.draw) {
@@ -828,6 +903,7 @@ function othPlay(row, col) {
     othScores = recordOthelloOutcome(othScores, othGame);
     othStreaks = recordResult(othStreaks, othGame);
     recordHighScore("oth", othGame.winner ?? "draw", othBotMode);
+    maybeScoreMoment("oth", othGame.winner ?? "draw", discCount(othGame.board, "X"));
     recordOthMatch();
     if (othGame.winner) play("win");
     else play("draw");
@@ -894,6 +970,7 @@ function recordOthMatch() {
 
 othNewRoundBtn.addEventListener("click", () => {
   play("menu");
+  scoreMoment = null; // an unclaimed score moment never survives a new round
   othStartingPlayer = othStartingPlayer === "X" ? "O" : "X";
   othGame = createOthelloGame(othStartingPlayer);
   othPrevBoard = null;
@@ -907,6 +984,7 @@ othNewRoundBtn.addEventListener("click", () => {
 
 othResetScoresBtn.addEventListener("click", () => {
   play("menu");
+  scoreMoment = null;
   othScores = createOthelloScoreboard();
   othStreaks = createStreak();
   othStartingPlayer = "X";
@@ -1112,7 +1190,9 @@ function renderCf4() {
     }
   }
 
-  if (cf4Game.winner) {
+  if (scoreMoment && scoreMoment.game === "cf4") {
+    renderScoreMoment(cf4StatusEl, "cf4", renderCf4);
+  } else if (cf4Game.winner) {
     cf4StatusEl.textContent = `${sideName(cf4Game.winner)} connects four!`;
     cf4StatusEl.dataset.tone = "win";
   } else if (cf4Game.draw) {
@@ -1216,6 +1296,7 @@ function settleCf4(moveGame) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
     recordHighScore("cf4", moveGame.winner ?? "draw", cf4BotMode);
+    maybeScoreMoment("cf4", moveGame.winner ?? "draw", 0);
     recordCf4Match();
   }
 }
@@ -1272,6 +1353,7 @@ function recordCf4Match() {
 
 function startCf4Round() {
   play("menu");
+  scoreMoment = null; // an unclaimed score moment never survives a new round
   flipCoin((winner) => {
     cf4StartingPlayer = winner;
     cf4Game = createCf4Game(winner);
@@ -1553,6 +1635,57 @@ function closeHistoryPage() {
   show("home");
 }
 
+// ---- Scores page navigation (DR-14 S-2) ----
+const scoresBtn = document.getElementById("scores-btn");
+const scoresBackBtn = document.getElementById("scores-back-btn");
+
+function openScoresPage() {
+  playNav();
+  show("scores");
+}
+
+function closeScoresPage() {
+  playNav();
+  show("home");
+}
+
+// One top-5 table per game: rank, initials, score; an empty board shows the
+// empty-state line. Initials go through escHtml (stored strings are unsanitized
+// free text up to 3 chars, still escaped like the leaderboard names).
+function renderScores() {
+  for (const { key: game } of HIGHSCORE_GAMES) {
+    const body = document.getElementById(`scores-body-${game}`);
+    if (!body) continue;
+    body.innerHTML = "";
+    const table = highScores[game] ?? [];
+    if (table.length === 0) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = '<td class="hs-empty" colspan="3">No scores yet — play a round to start the board.</td>';
+      body.appendChild(tr);
+      continue;
+    }
+    table.forEach((entry, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="hs-rank">${i + 1}</td><td class="hs-name">${escHtml(entry.initials)}</td><td class="hs-wins">${entry.score}</td>`;
+      body.appendChild(tr);
+    });
+  }
+}
+
+// Per-game Reset: clear only that game's entries, persist, re-render. No
+// confirm dialog — same direct pattern as the in-game Reset Scores buttons.
+for (const { key: game } of HIGHSCORE_GAMES) {
+  const resetBtn = document.getElementById(`scores-reset-${game}`);
+  if (!resetBtn) continue;
+  resetBtn.addEventListener("click", () => {
+    play("menu");
+    highScores = resetTable(highScores, game);
+    writeHighScores(highScores);
+    renderScores();
+  });
+}
+
+
 // A history replay is a preview: it swaps the live round state frame-by-frame,
 // so a nav-away save could otherwise persist replay frames or clear a real
 // saved slot. Hold the real round and restore it when the preview ends.
@@ -1726,6 +1859,11 @@ clearHistoryBtn.addEventListener("click", () => {
 
 historyBtn.addEventListener("click", openHistoryPage);
 historyBackBtn.addEventListener("click", closeHistoryPage);
+scoresBtn.addEventListener("click", () => {
+  playNav();
+  show("scores");
+});
+scoresBackBtn.addEventListener("click", closeScoresPage);
 
 // Dock: "Cabinet" returns to home from whatever page is open, else scrolls up.
 const dockHomeBtn = document.getElementById("dock-home");

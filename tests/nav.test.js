@@ -8,6 +8,7 @@ const views = [
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
   { id: "history", type: "history" },
+  { id: "scores", type: "scores" },
 ];
 
 describe("Mini Arcade: hub + pages navigation", () => {
@@ -33,6 +34,12 @@ describe("Mini Arcade: hub + pages navigation", () => {
     const nav = createNav(views);
     assert.equal(go(nav, "nope"), nav);
     assert.equal(nav.active, "home");
+  });
+
+  it("go() activates the scores view (DR-14 S-2)", () => {
+    const nav = go(createNav(views), "scores");
+    assert.equal(nav.active, "scores");
+    assert.equal(isActive(nav, "scores"), true);
   });
 
   it("tracks active view as an immutable nav state", () => {

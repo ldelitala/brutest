@@ -686,6 +686,41 @@ h2 {
   color: var(--muted);
   font-style: italic;
 }
+.hs-name {
+  color: var(--o);
+  font-weight: 700;
+}
+.hs-wins {
+  color: var(--x);
+}
+
+/* ---------- Scores page (DR-14 S-2) ---------- */
+.scores-page .scores-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.scores-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.scores-card-head .panel-title {
+  margin-bottom: 0;
+}
+.scores-reset-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+/* ---------- Home actions (DR-14 Scores entry) ---------- */
+.home-actions {
+  display: flex;
+  gap: 10px;
+}
 
 /* ---------- Trophy shelf ---------- */
 .trophy-shelf {
@@ -953,6 +988,55 @@ h2 {
 }
 .status-banner[data-tone="draw"] {
   color: var(--muted);
+}
+
+/* DR-14 S-1: round-end "New high score!" moment — celebration tone plus the
+   three-char arcade initials entry. */
+.status-banner[data-tone="score"] {
+  border-color: rgba(255, 196, 61, 0.55);
+  background: rgba(255, 196, 61, 0.14);
+  color: var(--accent, var(--text));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.status-banner .score-moment-text {
+  font-weight: 700;
+}
+
+.status-banner .score-initials-input {
+  width: 72px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-1, #fff);
+  color: var(--text);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.status-banner .score-save-btn,
+.status-banner .score-cancel-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.status-banner .score-save-btn:hover,
+.status-banner .score-cancel-btn:hover {
+  border-color: var(--accent, var(--border));
 }
 
 /* ---------- Boards ---------- */
