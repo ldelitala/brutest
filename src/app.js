@@ -1753,5 +1753,11 @@ renderHistory();
 
 othRender();
 
+// Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
+// / #cf4 / #connect-four / #history) lands straight on that page instead of
+// the home intro, so a link (or a screenshot) can show a game board directly.
+const deepLinkView = viewFromHash(window.location.hash, navViews);
+if (deepLinkView) show(deepLinkView);
+
 // DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
 initShellFx(window);

@@ -53,6 +53,10 @@ holds the page shell, `src/` holds the game logic and the app entry point
 (`/src/app.js`). The site needs both trees — `public/` alone cannot build the
 running page.
 
+Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
+`#cf4`, `#connect-four`, `#othello` (or `#oth`), and `#history` open straight
+on that page instead of the home intro.
+
 ## Hosting
 
 The site is designed for static hosting with no server logic. A public
