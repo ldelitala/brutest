@@ -1253,6 +1253,192 @@ h2 {
   100% { transform: scaleX(1); }
 }
 
+/* ---------- Serpents (DR-18 S-1) ---------- */
+/* Hub: the difficulty row under the game tiles. */
+.serp-hub-diff {
+  margin-top: 12px;
+  justify-content: center;
+}
+
+/* In-game HUD chips: turn / bone count / blood count / streak. */
+.serp-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.serp-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.serp-chip strong {
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+.serp-chip-bone strong {
+  color: var(--bone);
+}
+.serp-chip-blood strong {
+  color: var(--x);
+}
+
+/* Board: 8x8 with goal-row stripes — blood goal top, bone goal bottom. */
+.serp-wrap {
+  position: relative;
+  width: fit-content;
+}
+.board-serp {
+  grid-template-columns: repeat(8, 44px);
+  grid-template-rows: repeat(8, 44px);
+  gap: 2px;
+  padding: 8px;
+  background: var(--clot);
+  border: 3px solid var(--bone);
+}
+.cell-serp {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cell-serp:disabled {
+  cursor: default;
+}
+.cell-serp:not(:disabled):hover {
+  background: var(--bg-2);
+}
+.cell-serp.goal-blood {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--clot),
+    var(--clot) 5px,
+    rgba(227, 18, 11, 0.28) 5px,
+    rgba(227, 18, 11, 0.28) 10px
+  );
+}
+.cell-serp.goal-bone {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--surface-2),
+    var(--surface-2) 5px,
+    rgba(239, 230, 214, 0.16) 5px,
+    rgba(239, 230, 214, 0.16) 10px
+  );
+}
+
+/* Pieces: bone/blood discs — radial shading + inset shadow (mockup vars). */
+.piece {
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.piece.bone {
+  background: radial-gradient(circle at 35% 30%, #fff8ea, var(--bone) 55%, #b9ad97);
+  box-shadow: inset -3px -4px 6px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+.piece.blood {
+  background: radial-gradient(circle at 35% 30%, #ff6a5e, var(--blood) 55%, var(--blood-deep));
+  box-shadow: inset -3px -4px 6px rgba(0, 0, 0, 0.45), 0 0 8px rgba(227, 18, 11, 0.35);
+}
+
+/* Selection + legal/capture highlights. */
+.cell-serp.sel {
+  outline: 2px solid var(--blood);
+  outline-offset: -2px;
+  box-shadow: 0 0 12px var(--blood);
+}
+.cell-serp.legal::after {
+  content: "";
+  position: absolute;
+  width: 26%;
+  height: 26%;
+  border-radius: 50%;
+  background: rgba(239, 230, 214, 0.45);
+}
+.cell-serp.cap {
+  outline: 2px dashed var(--blood);
+  outline-offset: -2px;
+}
+.cell-serp.cap .piece {
+  outline: 2px dashed var(--blood);
+  outline-offset: 2px;
+}
+
+/* Rotated hazard win band over the board. */
+.serp-wrap .win-band {
+  position: absolute;
+  top: 50%;
+  left: -12%;
+  width: 124%;
+  transform: translateY(-50%) rotate(-8deg);
+  padding: 10px 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 26px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--blood) 0 16px,
+    var(--bone) 16px 32px
+  );
+  border-block: 3px solid var(--bone);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  z-index: 5;
+  pointer-events: none;
+}
+.serp-wrap .win-band[hidden] {
+  display: none;
+}
+.serp-wrap .win-band span {
+  padding: 2px 12px;
+  background: var(--bg);
+  color: var(--bone);
+  border: 2px solid var(--bone);
+}
+.serp-wrap .win-band[data-side="blood"] span {
+  color: var(--x);
+}
+
+.serp-note {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 420px) {
+  .board-serp {
+    grid-template-columns: repeat(8, 40px);
+    grid-template-rows: repeat(8, 40px);
+    padding: 6px;
+  }
+  .cell-serp {
+    width: 40px;
+    height: 40px;
+  }
+}
+
 /* ---------- History: the tomb ledger ---------- */
 .history-view {
   background: var(--surface);

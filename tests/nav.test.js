@@ -7,6 +7,7 @@ const views = [
   { id: "ttt", type: "game" },
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
+  { id: "serp", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
 ];
@@ -63,6 +64,9 @@ describe("Mini Arcade: hash deep-links", () => {
     assert.equal(viewFromHash("#connect-four", views), "cf4");
     assert.equal(viewFromHash("#cf4", views), "cf4");
     assert.equal(viewFromHash("#history", views), "history");
+    assert.equal(viewFromHash("#serp", views), "serp");
+    assert.equal(viewFromHash("#serpents", views), "serp");
+    assert.equal(viewFromHash("#Serpents", views), "serp");
   });
 
   it("returns null for empty or unknown hashes", () => {

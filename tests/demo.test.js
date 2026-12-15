@@ -14,6 +14,7 @@ import {
   legalMoves as othLegalMoves,
   placeDisc as placeOth,
 } from "../src/othello.js";
+import { getStatus as serpStatus } from "../src/serpents.js";
 import { createStreak } from "../src/streak.js";
 import { createLeaderboard } from "../src/highscore.js";
 import { createHistory } from "../src/history.js";
@@ -132,7 +133,7 @@ describe("Mini Arcade: Demo runner (DR-8)", () => {
       othScores: JSON.stringify(othScores),
     };
 
-    for (const key of ["ttt", "cf4", "oth"]) {
+    for (const key of ["ttt", "cf4", "oth", "serp"]) {
       await runDemo(key, "hard", "medium", { delay: 0 });
     }
 
@@ -157,6 +158,24 @@ describe("Mini Arcade: Demo runner (DR-8)", () => {
       }
       assert.ok(hardWins > easyWins, `${key}: Hard should beat Easy (${hardWins}W ${easyWins}L ${draws}D)`);
     }
+  });
+
+  it("terminates for Serpents across tier combos, ending in a winner", async () => {
+    for (const [tx, to] of TIER_COMBOS) {
+      const game = await runDemo("serp", tx, to, { delay: 0 });
+      const status = serpStatus(game);
+      assert.ok(status.winner, `serp ${tx} vs ${to} must end with a winner`);
+      assert.ok(["goal", "eliminated"].includes(status.reason), `serp ${tx} vs ${to} ends by ${status.reason}`);
+    }
+  });
+
+  it("Hard beats Easy in Serpents", async () => {
+    let hardWins = 0;
+    for (let round = 0; round < 6; round += 1) {
+      const game = await runDemo("serp", "hard", "easy", { delay: 0 });
+      if (serpStatus(game).winner === "bone") hardWins += 1;
+    }
+    assert.ok(hardWins >= 5, `Serpents Hard (bone) should dominate Easy (${hardWins}/6 wins)`);
   });
 
   it("stops early when the signal is aborted", async () => {

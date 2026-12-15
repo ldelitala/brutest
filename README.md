@@ -4,7 +4,7 @@ BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
 sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
-logo, a bottom dock (Cabinet / Ledger / Sound), three playable games, zombie-themed
+logo, a bottom dock (Cabinet / Ledger / Sound), four playable games, zombie-themed
 sound effects, a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
@@ -27,6 +27,9 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   bot that plays Easy, Medium, or Hard.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
+- **Serpents** — Breakthrough-style 8×8 battle: advance forward or capture
+  diagonally; reach the far line or wipe the horde to win. Bot tiers Easy,
+  Medium, and Hard; the tier is picked on the home hub.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are

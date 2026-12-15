@@ -13,7 +13,7 @@
 import { resetLeaderboard } from "./highscore.js";
 
 export const SEASON_KEY = "brutest-season";
-const GAMES = ["ttt", "cf4", "oth"];
+const GAMES = ["ttt", "cf4", "oth", "serp"];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
 // (Node/tests or blocked browser storage). Returns null when unusable.

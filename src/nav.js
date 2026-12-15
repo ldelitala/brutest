@@ -22,7 +22,7 @@ export function isActive(nav, id) {
 }
 
 // Hash deep-link aliases so a page (e.g. the Othello board) can open straight
-// on a game: "#othello"/"#oth" -> oth, likewise ttt and cf4, plus history.
+// on a game: "#othello"/"#oth" -> oth, likewise ttt, cf4 and serp, plus history.
 const HASH_ALIASES = {
   home: "home",
   ttt: "ttt",
@@ -31,6 +31,8 @@ const HASH_ALIASES = {
   "connect-four": "cf4",
   oth: "oth",
   othello: "oth",
+  serp: "serp",
+  serpents: "serp",
   history: "history",
 };
 

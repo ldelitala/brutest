@@ -37,6 +37,12 @@ import {
   flipsFor,
 } from "./othello.js";
 import {
+  createSerpentsGame,
+  legalMoves as serpLegalMoves,
+  applyMove as serpApplyMove,
+  getStatus as serpGetStatus,
+} from "./serpents.js";
+import {
   createSnapshot,
   readSlot,
   writeSlot,
@@ -62,13 +68,16 @@ const GAME_API = {
 const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
 const gameOth = document.getElementById("game-oth");
+const gameSerp = document.getElementById("game-serp");
 const homePageEl = document.getElementById("home-page");
 const tileTtt = document.getElementById("tile-ttt");
 const tileCf4 = document.getElementById("tile-cf4");
 const tileOth = document.getElementById("tile-oth");
+const tileSerp = document.getElementById("tile-serp");
 const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
+const serpHomeBtn = document.getElementById("serp-home-btn");
 const historyPageEl = document.getElementById("history-page");
 const scoresPageEl = document.getElementById("scores-page");
 
@@ -80,6 +89,7 @@ const navViews = [
   { id: "ttt", type: "game" },
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
+  { id: "serp", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
 ];
@@ -90,6 +100,7 @@ const viewEls = {
   ttt: gameTtt,
   cf4: gameCf4,
   oth: gameOth,
+  serp: gameSerp,
   history: historyPageEl,
   scores: scoresPageEl,
 };
@@ -137,6 +148,7 @@ const HIGHSCORE_GAMES = [
   { key: "ttt", label: "Tic-Tac-Toe" },
   { key: "cf4", label: "Connect Four" },
   { key: "oth", label: "Othello" },
+  { key: "serp", label: "Serpents" },
 ];
 
 // ---- Arcade high-score moment (DR-14 S-1) ----
@@ -343,9 +355,11 @@ function recordHighScore(game, result, isBot) {
 tileTtt.addEventListener("click", () => { play("enter"); show("ttt"); });
 tileCf4.addEventListener("click", () => { play("enter"); show("cf4"); });
 tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
+tileSerp.addEventListener("click", () => { play("enter"); show("serp"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+serpHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 
 // ---- Player identity (name + avatar, persistent) ----
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
@@ -763,6 +777,36 @@ function saveTtt() {
   }));
 }
 
+// Serpents replay helper: steps a game forward to the recorded destination
+// cell (first legal match wins). No-op when the destination is unreachable,
+// so a mismatched frame never throws mid-replay.
+function serpReplayStep(g, to) {
+  const mv = serpLegalMoves(g).find((m) => m.to === to);
+  return mv ? serpApplyMove(g, mv) : g;
+}
+
+// Rebuilds a whole Serpents round from destination cells alone: replay from
+// both possible opening sides (rematch flips) and keep the longer prefix.
+function serpReplayGame(moves) {
+  let best = createSerpentsGame();
+  let bestLen = -1;
+  for (const start of ["bone", "blood"]) {
+    let g = { ...createSerpentsGame(), turn: start };
+    let n = 0;
+    for (const to of moves) {
+      const next = serpReplayStep(g, to);
+      if (next === g) break;
+      g = next;
+      n += 1;
+    }
+    if (n > bestLen) {
+      best = g;
+      bestLen = n;
+    }
+  }
+  return best;
+}
+
 // Rebuilds the round from the snapshot; discards the slot on replay failure.
 function restoreTtt(snapshot) {
   const g = replaySnapshot(snapshot, GAME_API);
@@ -1138,8 +1182,228 @@ for (const btn of othDiffBtns) {
 
 selectOthTier(othTier);
 
+// ---------- Serpents (DR-18 S-1) ----------
+// Human always plays BONE (bottom, goal = the top rows); the bot owns BLOOD.
+// Rematch flips the opening side (Othello convention). The bot tier is chosen
+// on the home hub and persists through difficulty.js ("serp" key).
+
+const serpBoardEl = document.getElementById("serp-board");
+const serpStatusEl = document.getElementById("serp-status");
+const serpChipTurnEl = document.getElementById("serp-chip-turn");
+const serpChipBoneEl = document.getElementById("serp-chip-bone");
+const serpChipBloodEl = document.getElementById("serp-chip-blood");
+const serpChipStreakEl = document.getElementById("serp-chip-streak");
+const serpWinBandEl = document.getElementById("serp-win-band");
+const serpBandTextEl = document.getElementById("serp-band-text");
+const serpNewBattleBtn = document.getElementById("serp-new-battle-btn");
+const serpDiffBtns = document.querySelectorAll("#serp-difficulty .diff-btn");
+
+function serpOther(side) {
+  return side === "bone" ? "blood" : "bone";
+}
+
+let serpGame = createSerpentsGame();
+let serpFirst = "bone"; // rematch alternates the opening side
+let serpStreaks = createStreak();
+let serpTier = getDifficulty("serp");
+let serpSel = null; // selected bone piece index, or null
+let serpMoves = [];
+let serpBotThinking = false;
+let serpBotTimer = null;
+// DR-12: win/lose moment gate (see tttWasOver).
+let serpWasOver = false;
+
+function serpRender() {
+  const status = serpGetStatus(serpGame);
+  const over = status.winner !== null;
+  const humanTurn = !over && serpGame.turn === "bone" && !serpBotThinking;
+  // Selected piece -> its legal destinations; captures highlighted apart.
+  const selMoves =
+    humanTurn && serpSel !== null && serpGame.board[serpSel] === "bone"
+      ? serpLegalMoves(serpGame).filter((m) => m.from === serpSel)
+      : [];
+  const legalTo = new Map(selMoves.map((m) => [m.to, m]));
+
+  serpBoardEl.innerHTML = "";
+  serpGame.board.forEach((cell, idx) => {
+    const row = Math.floor(idx / 8);
+    const col = idx % 8;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cell cell-serp";
+    button.setAttribute("role", "gridcell");
+    button.setAttribute("aria-label", `Cell ${row},${col}`);
+    if (row <= 1) button.classList.add("goal-blood"); // blood goal band: top rows (mockup)
+    if (row >= 6) button.classList.add("goal-bone"); // bone goal band: bottom rows
+    if (serpSel === idx) button.classList.add("sel");
+    const target = legalTo.get(idx);
+    if (target) button.classList.add(target.capture !== null ? "cap" : "legal");
+    if (cell !== null) {
+      const piece = document.createElement("span");
+      piece.className = `piece ${cell}`;
+      button.appendChild(piece);
+    }
+    button.disabled = over || serpBotThinking;
+    button.addEventListener("click", () => handleSerpClick(idx));
+    serpBoardEl.appendChild(button);
+  });
+
+  serpChipTurnEl.textContent = over ? (status.winner === "bone" ? "Bone" : "Blood") : serpGame.turn === "bone" ? "Bone" : "Blood";
+  serpChipBoneEl.textContent = String(status.counts.bone);
+  serpChipBloodEl.textContent = String(status.counts.blood);
+  serpChipStreakEl.hidden = serpStreaks.X < 2;
+  if (serpStreaks.X >= 2) serpChipStreakEl.textContent = `Streak ×${serpStreaks.X}`;
+
+  if (scoreMoment && scoreMoment.game === "serp") {
+    renderScoreMoment(serpStatusEl, "serp", serpRender);
+  } else if (over) {
+    const band = status.reason === "eliminated" ? "ELIMINATED" : "BREAKTHROUGH";
+    const who = status.winner === "bone" ? "Bone" : "Blood";
+    serpStatusEl.textContent = `${who} wins — ${band.toLowerCase()}!`;
+    serpStatusEl.dataset.tone = status.winner === "bone" ? "win" : "draw";
+    serpWinBandEl.hidden = false;
+    serpWinBandEl.dataset.side = status.winner;
+    serpBandTextEl.textContent = band;
+  } else {
+    serpStatusEl.textContent = serpGame.turn === "bone" ? "Bone to move — tap a piece" : "Blood is moving…";
+    serpStatusEl.dataset.tone = "active";
+    serpWinBandEl.hidden = true;
+  }
+
+  if (over && !serpWasOver) winMoment(serpStatusEl);
+  serpWasOver = over;
+}
+
+// Tap flow: bone piece -> select + highlight; legal cell -> move; else clear.
+function handleSerpClick(idx) {
+  if (demoState) return;
+  const status = serpGetStatus(serpGame);
+  if (status.winner) return;
+  if (serpGame.turn !== "bone") return; // the bot owns blood
+  const cell = serpGame.board[idx];
+  if (cell === "bone") {
+    serpSel = serpSel === idx ? null : idx;
+    serpRender();
+    return;
+  }
+  if (cell === null && serpSel !== null) {
+    const mv = serpLegalMoves(serpGame).find((m) => m.from === serpSel && m.to === idx);
+    if (mv) {
+      serpPlay(mv);
+      return;
+    }
+  }
+  serpSel = null; // illegal tap: ignore, clear the selection
+  serpRender();
+}
+
+// Apply a legal Serpents move and run the shared bookkeeping (streaks,
+// high scores, score moment, sounds, match history).
+function serpPlay(mv) {
+  let next;
+  try {
+    next = serpApplyMove(serpGame, mv);
+  } catch {
+    return; // illegal move: ignore
+  }
+  serpGame = next;
+  serpSel = null;
+  serpMoves.push(mv.to);
+  play("move");
+  const status = serpGetStatus(serpGame);
+  if (status.winner) {
+    serpSettle(status);
+  }
+  serpBotTurn();
+  serpRender();
+}
+
+function serpSettle(status) {
+  // Human is bone = the X side in every shared store (leaderboard, streaks,
+  // high scores, history). No draws exist in Serpents.
+  const result = status.winner === "bone" ? "X" : "O";
+  serpStreaks = recordResult(serpStreaks, { winner: result, draw: false });
+  recordHighScore("serp", result, true);
+  maybeScoreMoment("serp", result, status.counts.bone);
+  play("win");
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "serp",
+    result,
+    moves: [...serpMoves],
+    mode: TIER_LABEL[serpTier],
+    sides: resolveSides(true, displayName(identity)),
+    avatar: identityAvatar,
+  }));
+}
+
+function serpBotTurn() {
+  const status = serpGetStatus(serpGame);
+  if (status.winner || serpGame.turn !== "blood" || serpBotThinking) return;
+  serpBotThinking = true;
+  serpRender();
+  const tier = serpTier;
+  // Same 800-1600ms think pace as the other bots' hard tier; softer tiers
+  // keep the leisurely random pace.
+  const delay =
+    tier === "hard" ? 800 + Math.floor(Math.random() * 800) : 900 + Math.floor(Math.random() * 1600);
+  serpBotTimer = setTimeout(() => {
+    serpBotTimer = null;
+    const mv = botMove(serpGame, tier);
+    serpBotThinking = false;
+    if (mv) {
+      serpGame = serpApplyMove(serpGame, mv);
+      serpMoves.push(mv.to);
+      play("move");
+      const next = serpGetStatus(serpGame);
+      if (next.winner) serpSettle(next);
+    }
+    serpRender();
+    if (serpGetStatus(serpGame).winner === null && serpGame.turn === "blood") {
+      serpBotTurn(); // safety: never stuck mid-turn
+    }
+  }, delay);
+}
+
+serpNewBattleBtn.addEventListener("click", () => {
+  play("menu");
+  scoreMoment = null; // an unclaimed score moment never survives a new round
+  if (serpBotTimer) {
+    clearTimeout(serpBotTimer);
+    serpBotTimer = null;
+  }
+  serpFirst = serpOther(serpFirst); // rematch flips the opening side
+  serpGame = { ...createSerpentsGame(), turn: serpFirst };
+  serpSel = null;
+  serpMoves = [];
+  serpBotThinking = false;
+  serpWasOver = false;
+  serpBotTurn();
+  serpRender();
+});
+
+function selectSerpTier(tier) {
+  serpTier = tier;
+  setDifficulty("serp", tier);
+  for (const btn of serpDiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of serpDiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectSerpTier(btn.dataset.tier);
+  });
+}
+
+selectSerpTier(serpTier);
+
 show("home");
 render();
+serpRender();
 
 // ---- Connect Four ----
 const cf4BoardEl = document.getElementById("cf4-board");
@@ -1502,11 +1766,27 @@ const DEMO_GAMES = {
     render: () => othRender(),
     resumeBot: () => othBotTurn(),
   },
+  serp: {
+    snapshot: () => ({ game: serpGame }),
+    step: (next) => {
+      serpGame = next;
+      demoSound(next);
+      serpRender();
+    },
+    restore: (snap) => {
+      serpGame = snap.game;
+    },
+    render: () => serpRender(),
+    resumeBot: () => serpBotTurn(),
+  },
 };
 
 // Move/win/draw feedback while a demo plays (read-only: no recording).
 function demoSound(game) {
-  if (game.winner) play("win");
+  // Serpents carries no winner/draw flags; the status call decides.
+  if (game.kind === "serp") {
+    play(serpGetStatus(game).winner ? "win" : "move");
+  } else if (game.winner) play("win");
   else if (game.draw) play("draw");
   else play("move");
 }
@@ -1554,6 +1834,11 @@ function clearPendingBotMove(key) {
     othBotTimer = null;
     othBotThinking = false;
   }
+  if (key === "serp" && serpBotTimer) {
+    clearTimeout(serpBotTimer);
+    serpBotTimer = null;
+    serpBotThinking = false;
+  }
 }
 
 async function startDemo(key) {
@@ -1600,13 +1885,17 @@ function endDemo(key) {
 }
 
 // Seed each demo's tier pickers from the game's remembered difficulty.
-for (const key of ["ttt", "cf4", "oth"]) {
-  const tier = key === "ttt" ? tttTier : key === "cf4" ? cf4Tier : othTier;
+const DEMO_KEYS = ["ttt", "cf4", "oth", "serp"];
+function demoTier(key) {
+  return key === "ttt" ? tttTier : key === "cf4" ? cf4Tier : key === "oth" ? othTier : serpTier;
+}
+for (const key of DEMO_KEYS) {
+  const tier = demoTier(key);
   demoEls(key).xSel.value = tier;
   demoEls(key).oSel.value = tier;
 }
 
-for (const key of ["ttt", "cf4", "oth"]) {
+for (const key of DEMO_KEYS) {
   demoEls(key).btn.addEventListener("click", () => {
     play("menu");
     startDemo(key);
@@ -1714,6 +2003,18 @@ function restoreReplayHold() {
     cf4StartingPlayer = hold.state.cf4StartingPlayer;
     botThinking = hold.state.botThinking;
     renderCf4();
+  } else if (hold.kind === "serp") {
+    serpGame = hold.state.serpGame;
+    serpMoves = hold.state.serpMoves;
+    serpSel = hold.state.serpSel;
+    serpWasOver = hold.state.serpWasOver;
+    serpBotThinking = hold.state.serpBotThinking;
+    if (serpBotTimer) {
+      clearTimeout(serpBotTimer);
+      serpBotTimer = null;
+    }
+    serpRender();
+    if (serpBotThinking) serpBotTurn(); // resume the interrupted blood move
   } else {
     othGame = hold.state.othGame;
     othMoves = hold.state.othMoves;
@@ -1759,7 +2060,13 @@ function renderHistory() {
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
     const gameLabel =
-      match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : match.game === "connect-four" ? "Connect Four" : "Othello";
+      match.game === "tic-tac-toe"
+        ? "Tic-Tac-Toe"
+        : match.game === "connect-four"
+          ? "Connect Four"
+          : match.game === "serp"
+            ? "Serpents"
+            : "Othello";
     // Attributed records show the winner's name ("Deli won"/"Rival won"); old
     // records without winnerName fall back to the bare "X win"/"O win".
     const resultLabel =
@@ -1804,15 +2111,25 @@ function replayMatch(id) {
   const isTtt = match.game === "tic-tac-toe";
   const isCf4 = match.game === "connect-four";
   const isOth = match.game === "othello";
-  show(isTtt ? "ttt" : isCf4 ? "cf4" : "oth");
+  const isSerp = match.game === "serp";
+  show(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : "oth");
   // Hold the real round so the preview frames never corrupt it (DR-11).
   replayHold = isTtt
     ? { kind: "ttt", state: { game, tttMoves, scores, streaks, botMode, startingPlayer, botThinking } }
-    : isCf4
+    : isSerp
+      ? {
+          kind: "serp",
+          state: { serpGame, serpMoves, serpSel, serpWasOver, serpBotThinking },
+        }
+      : isCf4
       ? { kind: "cf4", state: { cf4Game, cf4Moves, cf4Scores, cf4Streaks, cf4BotMode, cf4StartingPlayer, botThinking } }
       : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
-  if (isOth) {
+  if (isSerp) {
+    // Serpents history stores only destination cells, and the opening side
+    // alternates on rematch — replay both starts and keep the longer prefix.
+    g = serpReplayGame(match.moves);
+  } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
     const first = match.moves[0];
@@ -1832,7 +2149,13 @@ function replayMatch(id) {
     }
     const mv = match.moves[i];
     if (isOth) othPrevBoard = g.board;
-    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : placeDisc(g, Math.floor(mv / 8), mv % 8);
+    g = isTtt
+      ? playMove(g, mv)
+      : isCf4
+        ? dropDisc(g, mv)
+        : isSerp
+          ? serpReplayStep(g, mv)
+          : placeDisc(g, Math.floor(mv / 8), mv % 8);
     i++;
     if (isTtt) {
       game = g;
@@ -1840,6 +2163,9 @@ function replayMatch(id) {
     } else if (isCf4) {
       cf4Game = g;
       renderCf4();
+    } else if (isSerp) {
+      serpGame = g;
+      serpRender();
     } else {
       othGame = g;
       othRender();
@@ -1875,6 +2201,7 @@ if (dockHomeBtn) {
       ["game-ttt", "ttt-home-btn"],
       ["game-cf4", "cf4-home-btn"],
       ["game-oth", "oth-home-btn"],
+      ["game-serp", "serp-home-btn"],
     ];
     for (const [pageId, btnId] of backTargets) {
       const page = document.getElementById(pageId);

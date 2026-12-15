@@ -7,7 +7,7 @@
  * @typedef {Object} AttributedMatch
  * @property {string} id        - Unique id (Date.now().toString(36) + seq).
  * @property {string} timestamp - ISO timestamp.
- * @property {"tic-tac-toe"|"connect-four"|"othello"} game
+ * @property {"tic-tac-toe"|"connect-four"|"othello"|"serp"} game
  * @property {"X"|"O"|"draw"} result
  * @property {number[]} moves   - Played moves in order (replay source of truth).
  * @property {string} mode      - "Easy" | "Human vs Human".
