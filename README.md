@@ -4,7 +4,7 @@ BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
 sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
-logo, a bottom dock (Cabinet / Ledger / Sound), three playable games, zombie-themed
+logo, a bottom dock (Cabinet / Ledger / Sound), four playable games, zombie-themed
 sound effects, a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
@@ -27,6 +27,11 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   bot that plays Easy, Medium, or Hard.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
+- **Zombie City Sweep** — minesweeper deduction over a city grid: sweep safe
+  blocks, flag suspected zombies (long-press on touch, or the Flag-mode
+  button), and beat the infection that rumbles outward as you move. Easy,
+  Medium and Hard tiers; win by clearing every safe block, lose by opening a
+  zombie or letting the infection hit its cap.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are
@@ -54,7 +59,8 @@ holds the page shell, `src/` holds the game logic and the app entry point
 running page.
 
 Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
-`#cf4`, `#connect-four`, `#othello` (or `#oth`), and `#history` open straight
+`#cf4`, `#connect-four`, `#othello` (or `#oth`), `#zombie` (or `#zom`,
+`#zombie-sweep`), and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
 changes.
 

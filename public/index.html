@@ -13,7 +13,7 @@
       <defs>
         <g id="zombie">
           <path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4l-2-6c-2-5 0-9 2-11z"/>
-          <circle cx="35" cy="12" r="1.8"/>
+          <circle cx="35" cy="12" r="1.8" fill="#0b0908"/>
         </g>
         <g id="hand">
           <path d="M14 90l2-34-7-14c-2-3 2-5 4-3l6 9-3-27c0-3 4-4 5-1l4 24 1-30c0-3 5-3 5 0l1 30 4-24c1-3 5-2 5 1l-3 27 6-13c2-3 5-1 4 2l-8 22-2 31z"/>
@@ -84,7 +84,7 @@
         </section>
 
         <section aria-label="Game selection">
-          <div class="sec-h"><h2 class="panel-title">Pick your<br/>poison</h2><small>3 games</small></div>
+          <div class="sec-h"><h2 class="panel-title">Pick your<br/>poison</h2><small>4 games</small></div>
           <div class="game-tiles" role="list" aria-label="Game selection">
             <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">
               <span class="no" aria-hidden="true">01</span>
@@ -105,6 +105,13 @@
               <div class="tile-copy">
                 <span class="tile-title">Othel<em>lo</em></span>
                 <span class="tile-sub">Light vs Dark · 8×8</span>
+              </div>
+            </button>
+            <button id="tile-zom" class="game-tile" type="button" aria-label="Open Zombie City Sweep">
+              <span class="no" aria-hidden="true">04</span>
+              <div class="tile-copy">
+                <span class="tile-title">Zombie City <em>Sweep</em></span>
+                <span class="tile-sub">Infezione vs blocchi · city sweep</span>
               </div>
             </button>
           </div>
@@ -366,6 +373,46 @@
             </div>
           </div>
         </section>
+      </section>
+
+      <!-- ===== Zombie City Sweep page (DR-16 S-1) ===== -->
+      <section id="game-zom" class="game-view" aria-label="Zombie City Sweep" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title">Zombie City Sweep</h2>
+          </div>
+          <button id="zom-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+        </div>
+
+        <div class="zom-hud" aria-label="City status">
+          <div class="zom-chip"><span class="zom-lbl" id="zom-lbl-inf">Infezione</span><b id="zom-inf">0%</b></div>
+          <div class="zom-chip"><span class="zom-lbl" id="zom-lbl-rumble">Ruggine tra</span><b id="zom-rumble-in">4</b></div>
+          <div class="zom-chip"><span class="zom-lbl" id="zom-lbl-moves">Mosse</span><b id="zom-moves">0</b></div>
+          <div class="zom-chip"><span class="zom-lbl" id="zom-lbl-left">Blocchi</span><b id="zom-left">0</b></div>
+        </div>
+
+        <div class="controls zom-toolbar">
+          <button id="zom-flag-btn" type="button" class="btn" aria-pressed="false">⚑ <span id="zom-lbl-flag">Bandiera</span></button>
+          <button id="zom-new-btn" type="button" class="btn btn-secondary">↻ <span id="zom-lbl-new">Nuova città</span></button>
+          <div id="zom-difficulty" class="difficulty-selector" aria-label="Difficulty">
+            <span class="difficulty-label" id="zom-lbl-difficulty">Difficoltà</span>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Facile</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medio</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Difficile</button>
+          </div>
+        </div>
+
+        <div class="zom-board-wrap">
+          <div id="zom-board" class="board board-zom" role="grid" aria-label="Zombie city board" style="--zom-w:9"></div>
+          <div id="zom-banner" class="zom-banner" role="status">
+            <h2 id="zom-banner-title"></h2>
+            <p id="zom-banner-text"></p>
+            <button id="zom-retry" type="button" class="btn" aria-label="New city">↻</button>
+          </div>
+        </div>
+
+        <p class="zom-hint" id="zom-hint"></p>
       </section>
 
       <!-- ===== History page ===== -->

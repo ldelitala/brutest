@@ -1706,6 +1706,207 @@ h2 {
   display: none !important;
 }
 
+/* ---------- Zombie City Sweep (DR-16 S-1): the mockup's city skin ---------- */
+.zom-hud {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.zom-chip {
+  border: 2px solid var(--bone);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--clot);
+  padding: 8px 12px;
+  min-width: 110px;
+}
+.zom-lbl {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.zom-chip b {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+.zom-toolbar {
+  justify-content: flex-start;
+  margin-bottom: 18px;
+}
+.zom-board-wrap {
+  position: relative;
+  align-self: flex-start;
+}
+/* Board grid: 44px blocks, shrinking to fit narrow screens. */
+.board-zom {
+  grid-template-columns: repeat(
+    var(--zom-w, 9),
+    min(44px, calc((min(100vw, 720px) - 46px) / var(--zom-w, 9)))
+  );
+  grid-auto-rows: min(44px, calc((min(100vw, 720px) - 46px) / var(--zom-w, 9)));
+  align-self: flex-start;
+}
+.board-zom .cell {
+  position: relative;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  user-select: none;
+  transition: background 0.12s;
+  overflow: hidden;
+}
+.board-zom .cell.open {
+  background: var(--bg);
+  cursor: default;
+  /* cleared street: faint asphalt hatch */
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(239, 230, 214, 0.045) 0 3px,
+    transparent 3px 9px
+  );
+}
+/* Buildings on unopened blocks (mockup: plain roofs, real window grids). */
+.board-zom .bldg {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+.board-zom .bldg::after {
+  /* door */
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 2px);
+  width: 5px;
+  height: 6px;
+  background: #0d0a08;
+}
+.board-zom .cell.v0 .bldg { inset: 9px 8px 6px; }
+.board-zom .cell.v1 .bldg { inset: 15px 7px 6px; }
+.board-zom .cell.v2 .bldg { inset: 20px 6px 6px; }
+.board-zom .cell.v3 .bldg { inset: 7px 12px 6px; }
+.board-zom .roof {
+  flex: none;
+  height: 3px;
+  background: var(--border);
+}
+.board-zom .wins {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), 1fr);
+  align-content: space-evenly;
+  justify-items: center;
+  margin-top: 2px;
+}
+.board-zom .w {
+  width: 5px;
+  height: 6px;
+  background: #0d0a08;
+}
+.board-zom .w.lit {
+  background: var(--bone);
+  opacity: 0.55;
+}
+.board-zom .w.lit.red {
+  background: var(--win);
+  opacity: 0.7;
+}
+/* Number colors, straight from the mockup. */
+.board-zom .n1 { color: #8ea8ff; }
+.board-zom .n2 { color: var(--rot); }
+.board-zom .n3 { color: var(--bone); }
+.board-zom .n4 { color: var(--win); }
+.board-zom .n5 { color: #c77dff; }
+.board-zom .n6 { color: #4dd0e1; }
+.board-zom .n7 { color: var(--blood); }
+.board-zom .n8 { color: var(--muted); }
+/* Quarantine pennant on the roof. */
+.board-zom .cell.flag {
+  background: var(--surface);
+}
+.board-zom .cell.flag::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  background: var(--bone);
+  clip-path: polygon(0 0, 100% 25%, 55% 45%, 60% 100%, 40% 100%, 38% 50%, 0 35%);
+}
+/* Zombie silhouette = rot; the clicked one turns blood. Plain border, no red ring. */
+.board-zom .cell.zom {
+  background: var(--bg);
+}
+.board-zom .cell.zom svg {
+  width: 26px;
+  height: 34px;
+  fill: var(--rot);
+}
+.board-zom .cell.zom.hit svg {
+  fill: var(--blood);
+}
+/* Fresh infection flash. */
+.board-zom .cell.new {
+  animation: zom-rot 0.5s var(--ease);
+}
+@keyframes zom-rot {
+  0% { background: var(--clot); }
+  100% { background: var(--bg); }
+}
+/* Win/lose banner over the board. */
+.zom-banner {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  background: rgba(11, 9, 8, 0.92);
+  border: 3px solid var(--bone);
+  box-shadow: inset 0 0 0 6px var(--clot);
+}
+.zom-banner.show {
+  display: flex;
+}
+.zom-banner h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 30px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--blood);
+}
+.zom-banner.win h2 {
+  color: var(--rot);
+}
+.zom-banner p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  max-width: 300px;
+}
+.zom-hint {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 14px;
+}
+
 /* ---------- Motion kill switch: everything obeys prefers-reduced-motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

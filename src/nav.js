@@ -31,6 +31,9 @@ const HASH_ALIASES = {
   "connect-four": "cf4",
   oth: "oth",
   othello: "oth",
+  zom: "zom",
+  zombie: "zom",
+  "zombie-sweep": "zom",
   history: "history",
 };
 
