@@ -34,16 +34,16 @@ function resolveRequestPath(urlPath) {
 }
 
 const server = createServer(async (req, res) => {
-  const reqPath = (req.url || "/").split("?")[0];
   const filePath = resolveRequestPath(req.url || "/");
   if (!filePath) {
     res.writeHead(403, { "Content-Type": "text/plain" });
     res.end("Forbidden");
     return;
   }
+  const urlPath = (req.url || "").split("?")[0] || "/";
   try {
     let body = await readFile(filePath);
-    if (extname(filePath).toLowerCase() === ".html" || reqPath === "/src/i18n.js") {
+    if (extname(filePath).toLowerCase() === ".html" || urlPath === "/src/i18n.js") {
       // The kicker dictionary keys carry the same version placeholder.
       body = body.toString().replace(/v@VERSION@/g, `v${VERSION}`);
     }

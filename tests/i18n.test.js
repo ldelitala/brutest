@@ -192,3 +192,37 @@ describe("DR-17 header pill and static text wiring", () => {
     assert.doesNotMatch(appSource, /'s turn`/, "turn label is keyed");
   });
 });
+describe("DR-17 QA regression — toggle keeps active state and localizes names", () => {
+  it("repaintAll restores bot-toggle labels from the live bot mode", () => {
+    // paintStatic paints every [data-i18n] target bot.off; a repaint that
+    // ignores the live mode would reset a lit bot toggle on language switch.
+    assert.match(appSource, /function paintBotToggles\(\)/, "paintBotToggles exists");
+    const repaint = appSource.match(/function repaintAll\(\) \{[\s\S]*?\n\}/);
+    assert.ok(repaint, "repaintAll exists");
+    assert.match(repaint[0], /paintBotToggles\(\)/, "repaintAll repaints bot toggles");
+    const paints = appSource.match(/function paintBotToggles\(\) \{[\s\S]*?\n\}/);
+    assert.match(paints[0], /t\("bot\.on"\)/, "label from bot.on when on");
+    assert.match(paints[0], /t\("bot\.off"\)/, "label from bot.off when off");
+    for (const mode of ["botMode", "othBotMode", "cf4BotMode"]) {
+      assert.match(paints[0], new RegExp(mode), `covers ${mode}`);
+    }
+  });
+
+  it("unset player renders through humanName(), not the EN-only displayName()", () => {
+    const renderIdentity = appSource.match(/function renderIdentity\(\) \{[\s\S]*?\n\}/);
+    assert.ok(renderIdentity, "renderIdentity exists");
+    assert.match(renderIdentity[0], /humanName\(\)/, "header name goes through humanName()");
+    assert.doesNotMatch(renderIdentity[0], /displayName\(/, "header drops displayName()");
+    const renderScoreLabels = appSource.match(/function renderScoreLabels\(\) \{[\s\S]*?\n\}/);
+    assert.ok(renderScoreLabels, "renderScoreLabels exists");
+    assert.match(renderScoreLabels[0], /humanName\(\)/, "score labels go through humanName()");
+    assert.doesNotMatch(renderScoreLabels[0], /displayName\(/, "score labels drop displayName()");
+  });
+
+  it("home leaderboard game names come from t(), not hardcoded labels", () => {
+    const renderHighScores = appSource.match(/function renderHighScores\(\) \{[\s\S]*?\n\n(?=function|\/\/)/);
+    assert.ok(renderHighScores, "renderHighScores exists");
+    assert.match(renderHighScores[0], /t\(`game\.\$\{key\}`\)/, "labels resolved via t(`game.${key}`)");
+    assert.doesNotMatch(renderHighScores[0], /\{ key, label \}/, "no destructured hardcoded label");
+  });
+});
