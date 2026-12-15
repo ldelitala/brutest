@@ -29,7 +29,9 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
 - **Serpents** — Breakthrough-style 8×8 battle: advance forward or capture
   diagonally; reach the far line or wipe the horde to win. Bot tiers Easy,
-  Medium, and Hard; the tier is picked on the home hub.
+  Medium, and Hard, or Pass & Play: two humans, one phone, the board rotates
+  so the side to move sees their goal row on top. Mode is picked on the home
+  hub; P&P rounds record no scores or streaks.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are

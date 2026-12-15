@@ -1116,6 +1116,21 @@ h2 {
   border-color: var(--bone);
   color: var(--bg);
 }
+/* Pass & Play mode button: distinct pressed state (bone fill = "mode on",
+   tiers keep the blood fill). */
+.mode-btn[aria-pressed="true"] {
+  background: var(--bone);
+  border-color: var(--blood);
+  color: var(--bg);
+}
+.serp-hub-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
 
 .demo-controls {
   display: flex;
@@ -1285,6 +1300,13 @@ h2 {
   font-size: 15px;
   letter-spacing: 0.04em;
   color: var(--text);
+}
+/* Turn chip: colored bone/blood per the side to move (P&P banner). */
+.serp-chip strong[data-side="bone"] {
+  color: var(--bone);
+}
+.serp-chip strong[data-side="blood"] {
+  color: var(--x);
 }
 .serp-chip-bone strong {
   color: var(--bone);
