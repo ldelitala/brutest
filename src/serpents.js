@@ -177,3 +177,11 @@ export function seedMidPlay() {
   }
   return game;
 }
+
+// The seed's own move list as {from,to} pairs (fresh copies). The app seeds
+// its save history (serpSnapMoves) from these after "#serp?mid", so a round
+// continued from the shot saves replayable moves instead of the previous
+// round's stale pairs (T-96).
+export function seedMidPlayMoves() {
+  return MID_PLAY_SHOT_MOVES.map((m) => ({ from: m.from, to: m.to }));
+}
