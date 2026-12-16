@@ -1028,6 +1028,17 @@ h2 {
 }
 
 /* ---------- Trophy shelf ---------- */
+/* T-113 QA (second pass): the #trophy deep link puts the home page in
+   .trophy-focus — the graveyard hero collapses and the shelf section lifts to
+   the top, so the shelf paints at scrollY 0. A boot-time scroll (instant or
+   settled) left the cold page at scrollY > 0, which headless captures
+   composited as a stale, all-black surface (desktop 1280). */
+#home-page.trophy-focus > .hero {
+  display: none;
+}
+#home-page.trophy-focus > .trophy-shelf {
+  order: -1;
+}
 .trophy-shelf {
   display: flex;
   flex-direction: column;

@@ -3097,12 +3097,13 @@ function serpSeedMidShot() {
 }
 
 // Reveal a deep-link block after the page has loaded, painted and settled.
-// The boot-time scrollIntoView used to land in the cold-load frame, and cold
-// captures of the scrolled document (headless screenshot pipelines that grab
-// the frame right after load) rendered the whole page black — header, ticker,
-// dock and content all gone (#trophy on desktop, T-113 QA). Waiting for
-// load + a short settle + one fresh frame means the cold frame paints the
-// top of the page and the scroll lands after it, settled.
+// Used by the #serp-save shot seed: the boot-time scrollIntoView used to land
+// in the cold-load frame, and cold captures of the scrolled document (headless
+// screenshot pipelines that grab the frame right after load) rendered the whole
+// page black. (#trophy no longer scrolls at all — it collapses the hero and
+// lifts the shelf, see .trophy-focus.) Waiting for load + a short settle + one
+// fresh frame means the cold frame paints the top of the page and the scroll
+// lands after it, settled.
 const REVEAL_SETTLE_MS = 220;
 
 function revealAfterSettle(win, doc, fn) {
@@ -3119,14 +3120,16 @@ function revealAfterSettle(win, doc, fn) {
   setTimeout(settle, REVEAL_SETTLE_MS);
 }
 
-function revealTrophyShelf() {
-  // T-113 re-shoot path: put the trophy-shelf boxes (constant sway) on screen
-  // at load, so the ambient motion is visible without scrolling by hand.
-  const el = trophyShelfEl || document.getElementById("trophy-shelf");
-  if (!el) return;
-  if (typeof el.scrollIntoView === "function") {
-    el.scrollIntoView({ block: "center" });
-  }
+function pinTopOverFrames(win, frames = 2) {
+  // T-113 QA: keep the page at scrollY 0 across the next frames, in case the
+  // browser's native anchor scroll (:target) runs after this handler.
+  const pin = (n) => {
+    win.scrollTo(0, 0);
+    if (n > 0 && typeof win.requestAnimationFrame === "function") {
+      win.requestAnimationFrame(() => pin(n - 1));
+    }
+  };
+  pin(frames);
 }
 
 function applyHashDeepLink() {
@@ -3143,12 +3146,19 @@ function applyHashDeepLink() {
   }
   if (deepLinkView) show(deepLinkView);
   if (isShotSave && deepLinkView === "home") revealAfterSettle(window, document, () => revealSavedGames());
+  homePageEl.classList.toggle("trophy-focus", scrollTarget === "trophy");
   if (scrollTarget === "trophy") {
-    // #trophy/#shelf: Home, shelf centred in the viewport (T-113 re-shoot).
-    // The reveal waits for the settled page — a cold-frame scroll made the
-    // whole capture render black (T-113 QA).
+    // #trophy/#shelf: Home, shelf at the top (T-113 re-shoot). Never scroll:
+    // an instant OR settled boot-time scrollIntoView left the page at
+    // scrollY > 0, and headless cold captures of the scrolled surface
+    // composited stale black frames (the whole page black at desktop 1280 —
+    // the same artifact T-112 fixed on #profile). Instead .trophy-focus
+    // collapses the graveyard hero and lifts the shelf section, so the shelf
+    // paints at the top with the page at scrollY 0, at any width. The hash is
+    // stripped so the native anchor scroll never runs either.
     show("home");
-    revealAfterSettle(window, document, () => revealTrophyShelf());
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    pinTopOverFrames(window);
   }
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
