@@ -49,10 +49,11 @@ export function isSerpPnpHash(hash) {
 }
 
 // Returns the registered view id a location hash points at, or null when the
-// hash is empty, unknown, or names a view that is not registered. Never throws.
+// hash is empty, unknown, or names a view that is not registered. A "?query"
+// suffix (e.g. "#serp?mid") is ignored. Never throws.
 export function viewFromHash(hash, views = []) {
   if (typeof hash !== "string") return null;
-  const id = HASH_ALIASES[hash.replace(/^#/, "").trim().toLowerCase()];
+  const id = HASH_ALIASES[hash.replace(/^#/, "").split("?")[0].trim().toLowerCase()];
   if (!id) return null;
   return views.some((v) => v.id === id) ? id : null;
 }

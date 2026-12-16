@@ -41,6 +41,10 @@ import {
   legalMoves as serpLegalMoves,
   applyMove as serpApplyMove,
   getStatus as serpGetStatus,
+  tapAction as serpTapAction,
+  replayStep as serpReplayStep,
+  replayStart as serpReplayStart,
+  seedMidPlay as serpSeedMidPlay,
 } from "./serpents.js";
 import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
@@ -784,35 +788,8 @@ function saveTtt() {
   }));
 }
 
-// Serpents replay helper: steps a game forward to the recorded destination
-// cell (first legal match wins). No-op when the destination is unreachable,
-// so a mismatched frame never throws mid-replay.
-function serpReplayStep(g, to) {
-  const mv = serpLegalMoves(g).find((m) => m.to === to);
-  return mv ? serpApplyMove(g, mv) : g;
-}
-
-// Rebuilds a whole Serpents round from destination cells alone: replay from
-// both possible opening sides (rematch flips) and keep the longer prefix.
-function serpReplayGame(moves) {
-  let best = createSerpentsGame();
-  let bestLen = -1;
-  for (const start of ["bone", "blood"]) {
-    let g = { ...createSerpentsGame(), turn: start };
-    let n = 0;
-    for (const to of moves) {
-      const next = serpReplayStep(g, to);
-      if (next === g) break;
-      g = next;
-      n += 1;
-    }
-    if (n > bestLen) {
-      best = g;
-      bestLen = n;
-    }
-  }
-  return best;
-}
+// Serpents replay helpers (serpReplayStep, serpReplayStart) live in the
+// engine (src/serpents.js) so they are pure and Node-testable.
 
 // Rebuilds the round from the snapshot; discards the slot on replay failure.
 function restoreTtt(snapshot) {
@@ -1318,31 +1295,21 @@ function serpRender() {
   serpWasOver = over;
 }
 
-// Tap flow: own piece -> select + highlight; legal cell -> move; else clear.
-// Bot mode: the human only ever taps bone. P&P: the side to move taps.
+// Tap flow: the pure engine reducer (serpTapAction) decides — own piece ->
+// select/deselect; any legal destination (advance OR diagonal-forward
+// capture onto an enemy piece) -> move; other taps clear the selection.
+// Bot mode: the human taps side "bone" (blood belongs to the bot). P&P: the
+// side to move taps.
 function handleSerpClick(idx) {
   if (demoState) return;
-  const status = serpGetStatus(serpGame);
-  if (status.winner) return;
   const mySide = serpRoundPnp === "pnp" ? serpGame.turn : "bone";
-  if (serpRoundPnp !== "pnp" && serpGame.turn !== "bone") return; // the bot owns blood
-  const cell = serpGame.board[idx];
-  if (cell === mySide) {
-    serpSel = serpSel === idx ? null : idx;
-    serpRender();
+  const tap = serpTapAction(serpGame, serpSel, idx, mySide);
+  serpSel = tap.sel;
+  if (tap.move) {
+    serpPlay(tap.move);
     return;
   }
-  // The tapped cell may be an enemy piece (a diagonal capture target): the
-  // legal-move lookup decides. Requiring an empty cell made captures
-  // unclickable (QA bounce, T-82).
-  if (serpSel !== null && cell !== mySide) {
-    const mv = serpLegalMoves(serpGame).find((m) => m.from === serpSel && m.to === idx);
-    if (mv) {
-      serpPlay(mv);
-      return;
-    }
-  }
-  serpSel = null; // illegal tap: ignore, clear the selection
+  serpRender();
   serpRender();
 }
 
@@ -2235,9 +2202,10 @@ function replayMatch(id) {
       : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
   if (isSerp) {
-    // Serpents history stores only destination cells, and the opening side
-    // alternates on rematch — replay both starts and keep the longer prefix.
-    g = serpReplayGame(match.moves);
+    // Serpents history stores only destination cells and the opening side
+    // alternates on rematch: start from a fresh board with the opening side
+    // inferred from the first move, then step forward frame by frame.
+    g = serpReplayStart(match.moves);
   } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
@@ -2331,6 +2299,22 @@ othRender();
 // Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
 // / #cf4 / #connect-four / #history) lands straight on that page instead of
 // the home intro, so a link (or a screenshot) can show a game board directly.
+// "#serp?mid" additionally seeds the board mid-play with a selected piece
+// and a highlighted enemy, so the capture highlight is visible at a glance.
+function serpSeedMidShot() {
+  if (serpBotTimer) {
+    clearTimeout(serpBotTimer);
+    serpBotTimer = null;
+  }
+  serpGame = serpSeedMidPlay();
+  const cap = serpLegalMoves(serpGame).find((m) => m.capture !== null);
+  serpSel = cap ? cap.from : null;
+  serpMoves = [];
+  serpBotThinking = false;
+  serpWasOver = false;
+  serpRender();
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
@@ -2338,6 +2322,9 @@ function applyHashDeepLink() {
     serpEnterPnp();
   }
   if (deepLinkView) show(deepLinkView);
+  if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
+    serpSeedMidShot();
+  }
 }
 applyHashDeepLink();
 // Same-page hash edits (no reload, e.g. the address bar changed in place)

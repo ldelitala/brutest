@@ -65,7 +65,8 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
 `#serp-pnp` for Serpents Pass & Play, and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
-changes.
+changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
+with a selected piece and a highlighted enemy ready to capture.
 
 ## Hosting
 
