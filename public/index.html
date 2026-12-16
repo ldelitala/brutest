@@ -120,7 +120,9 @@
             <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Easy</button>
             <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medium</button>
             <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
-            <a id="serp-pnp-btn" href="#serp-pnp" class="btn btn-secondary diff-btn mode-btn" aria-pressed="false" aria-label="Pass and Play: two humans, one phone">Pass &amp; Play</a>
+          </div>
+          <div id="serp-hub-pnp" class="serp-hub-pnp">
+            <a id="serp-pnp-btn" href="#serp-pnp" class="btn btn-secondary mode-btn" aria-pressed="false" aria-label="Pass and Play: two humans, one phone">Pass &amp; Play</a>
           </div>
           <p class="serp-hub-note">Pass &amp; Play = two humans, one phone. No bot, no scores.</p>
         </section>
@@ -412,11 +414,17 @@
             <span class="serp-chip serp-chip-blood">Blood <strong id="serp-chip-blood">16</strong></span>
             <span id="serp-chip-streak" class="serp-chip" hidden>Streak ×2</span>
           </div>
+          <div class="serp-mode-row" role="group" aria-label="Serpents mode">
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="false">Easy</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medium</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
+            <button type="button" id="serp-pnp-btn-game" class="btn btn-secondary mode-btn" aria-pressed="false" aria-label="Pass and Play: two humans, one phone">Pass &amp; Play</button>
+          </div>
           <div class="serp-wrap">
             <div id="serp-board" class="board board-serp" role="grid" aria-label="Serpents board"></div>
             <div id="serp-win-band" class="win-band" data-side="bone" hidden><span id="serp-band-text">BREAKTHROUGH</span></div>
           </div>
-          <p class="serp-note">Reach the far line — or wipe the horde. The bot tier lives on Home.</p>
+          <p class="serp-note">Reach the far line — or wipe the horde.</p>
           <div class="controls">
             <button id="serp-new-battle-btn" type="button" class="btn btn-primary">New Battle</button>
           </div>

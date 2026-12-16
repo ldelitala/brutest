@@ -122,3 +122,58 @@ export function getStatus(game) {
   }
   return { winner: null, reason: "open", counts };
 }
+
+// UI tap reducer (pure): what a board tap does for `side`'s human player.
+// Returns { sel, move? }: select/deselect a piece of the side, apply a legal
+// move (advance OR diagonal-forward capture — the target cell need not be
+// empty), or clear the selection on any other tap. No-op (selection kept)
+// when the game is over or the other side is to move.
+export function tapAction(game, sel, idx, side = "bone") {
+  if (getStatus(game).winner) return { sel };
+  if (game.turn !== side) return { sel };
+  if (game.board[idx] === side) return { sel: sel === idx ? null : idx };
+  if (sel !== null) {
+    const mv = legalMoves(game).find((m) => m.from === sel && m.to === idx);
+    if (mv) return { sel: null, move: mv };
+  }
+  return { sel: null };
+}
+
+// History replay helper: steps a game forward to the recorded destination
+// cell (first legal match wins). No-op when the destination is unreachable,
+// so a mismatched frame never throws mid-replay.
+export function replayStep(game, to) {
+  const mv = legalMoves(game).find((m) => m.to === to);
+  return mv ? applyMove(game, mv) : game;
+}
+
+// Fresh starting board for a replay, with the opening side inferred from the
+// first recorded destination (rematch flips the opener). Bone's first moves
+// land on row 5 (40..47); blood's on row 2 (16..23) — disjoint, so the
+// inference is unambiguous. Empty moves default to bone.
+export function replayStart(moves) {
+  const first = moves[0];
+  if (first === undefined || first === null) return createSerpentsGame();
+  const boneFirst = legalMoves(createSerpentsGame()).some((m) => m.to === first);
+  return { ...createSerpentsGame(), turn: boneFirst ? "bone" : "blood" };
+}
+
+// Mid-play shot seed (QA reshoot): a deterministic, hand-picked opening that
+// leaves bone to move with a diagonal-forward capture ready (bone at r4c3,
+// blood diagonally forward at r3c4), so a screenshot of "#serp?mid" shows the
+// selected piece and the highlighted enemy cell at a glance.
+const MID_PLAY_SHOT_MOVES = [
+  { from: 51, to: 43 }, // bone r6c3 -> r5c3
+  { from: 12, to: 20 }, // blood r1c4 -> r2c4
+  { from: 43, to: 35 }, // bone r5c3 -> r4c3
+  { from: 20, to: 28 }, // blood r2c4 -> r3c4
+];
+
+export function seedMidPlay() {
+  let game = createSerpentsGame();
+  for (const mv of MID_PLAY_SHOT_MOVES) {
+    const legal = legalMoves(game).find((m) => m.from === mv.from && m.to === mv.to);
+    game = applyMove(game, legal);
+  }
+  return game;
+}

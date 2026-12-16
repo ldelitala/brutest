@@ -41,6 +41,10 @@ import {
   legalMoves as serpLegalMoves,
   applyMove as serpApplyMove,
   getStatus as serpGetStatus,
+  tapAction as serpTapAction,
+  replayStep as serpReplayStep,
+  replayStart as serpReplayStart,
+  seedMidPlay as serpSeedMidPlay,
 } from "./serpents.js";
 import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
@@ -799,35 +803,8 @@ function saveTtt() {
   }));
 }
 
-// Serpents replay helper: steps a game forward to the recorded destination
-// cell (first legal match wins). No-op when the destination is unreachable,
-// so a mismatched frame never throws mid-replay.
-function serpReplayStep(g, to) {
-  const mv = serpLegalMoves(g).find((m) => m.to === to);
-  return mv ? serpApplyMove(g, mv) : g;
-}
-
-// Rebuilds a whole Serpents round from destination cells alone: replay from
-// both possible opening sides (rematch flips) and keep the longer prefix.
-function serpReplayGame(moves) {
-  let best = createSerpentsGame();
-  let bestLen = -1;
-  for (const start of ["bone", "blood"]) {
-    let g = { ...createSerpentsGame(), turn: start };
-    let n = 0;
-    for (const to of moves) {
-      const next = serpReplayStep(g, to);
-      if (next === g) break;
-      g = next;
-      n += 1;
-    }
-    if (n > bestLen) {
-      best = g;
-      bestLen = n;
-    }
-  }
-  return best;
-}
+// Serpents replay helpers (serpReplayStep, serpReplayStart) live in the
+// engine (src/serpents.js) so they are pure and Node-testable.
 
 // Rebuilds the round from the snapshot; discards the slot on replay failure.
 function restoreTtt(snapshot) {
@@ -1235,8 +1212,14 @@ const serpChipStreakEl = document.getElementById("serp-chip-streak");
 const serpWinBandEl = document.getElementById("serp-win-band");
 const serpBandTextEl = document.getElementById("serp-band-text");
 const serpNewBattleBtn = document.getElementById("serp-new-battle-btn");
-const serpDiffBtns = document.querySelectorAll("#serp-difficulty .diff-btn");
-const serpPnpBtn = document.getElementById("serp-pnp-btn");
+// Mode controls live in two places that must stay in sync: the hub card
+// (#serp-difficulty tiers + #serp-hub-pnp link) and the in-game mode row
+// above the board (#game-serp .serp-mode-row), so the shot never lands
+// below the fold (T-82 QA bounce).
+const serpDiffBtns = document.querySelectorAll(
+  "#serp-difficulty .diff-btn, #game-serp .serp-mode-row .diff-btn",
+);
+const serpPnpBtns = ["serp-pnp-btn", "serp-pnp-btn-game"].map((id) => document.getElementById(id));
 const serpTurnBandEl = document.getElementById("serp-turn-band");
 const serpTurnSideEl = document.getElementById("serp-turn-side");
 
@@ -1345,31 +1328,21 @@ function serpRender() {
   serpWasOver = over;
 }
 
-// Tap flow: own piece -> select + highlight; legal cell -> move; else clear.
-// Bot mode: the human only ever taps bone. P&P: the side to move taps.
+// Tap flow: the pure engine reducer (serpTapAction) decides — own piece ->
+// select/deselect; any legal destination (advance OR diagonal-forward
+// capture onto an enemy piece) -> move; other taps clear the selection.
+// Bot mode: the human taps side "bone" (blood belongs to the bot). P&P: the
+// side to move taps.
 function handleSerpClick(idx) {
   if (demoState) return;
-  const status = serpGetStatus(serpGame);
-  if (status.winner) return;
   const mySide = serpRoundPnp === "pnp" ? serpGame.turn : "bone";
-  if (serpRoundPnp !== "pnp" && serpGame.turn !== "bone") return; // the bot owns blood
-  const cell = serpGame.board[idx];
-  if (cell === mySide) {
-    serpSel = serpSel === idx ? null : idx;
-    serpRender();
+  const tap = serpTapAction(serpGame, serpSel, idx, mySide);
+  serpSel = tap.sel;
+  if (tap.move) {
+    serpPlay(tap.move);
     return;
   }
-  // The tapped cell may be an enemy piece (a diagonal capture target): the
-  // legal-move lookup decides. Requiring an empty cell made captures
-  // unclickable (QA bounce, T-82).
-  if (serpSel !== null && cell !== mySide) {
-    const mv = serpLegalMoves(serpGame).find((m) => m.from === serpSel && m.to === idx);
-    if (mv) {
-      serpPlay(mv);
-      return;
-    }
-  }
-  serpSel = null; // illegal tap: ignore, clear the selection
+  serpRender();
   serpRender();
 }
 
@@ -1499,11 +1472,12 @@ function selectSerpTier(tier) {
   serpSetMode("bot"); // picking a tier leaves Pass & Play
 }
 
-// Hub mode toggle: "bot" (tier buttons lit) vs "pnp" (mode button lit).
+// Mode toggle: "bot" (tier buttons lit) vs "pnp" (mode button lit). Mirrored
+// across the hub card and the in-game mode row.
 function serpSetMode(mode) {
   serpPnp = mode;
   setSerpMode(mode);
-  serpPnpBtn.setAttribute("aria-pressed", String(mode === "pnp"));
+  for (const btn of serpPnpBtns) btn.setAttribute("aria-pressed", String(mode === "pnp"));
   for (const btn of serpDiffBtns) {
     if (btn.classList.contains("mode-btn")) continue;
     btn.setAttribute("aria-pressed", String(mode !== "pnp" && btn.dataset.tier === serpTier));
@@ -1519,18 +1493,24 @@ function serpEnterPnp() {
   show("serp");
 }
 
-serpPnpBtn.addEventListener("click", () => {
-  play("menu");
-  // The anchor also moves the hash; a following hashchange re-runs
-  // serpEnterPnp() idempotently (same mode, same fresh round).
-  serpEnterPnp();
-});
+for (const btn of serpPnpBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    // The hub control is an anchor; it also moves the hash and a following
+    // hashchange re-runs serpEnterPnp() idempotently (same mode, fresh round).
+    serpEnterPnp();
+  });
+}
 
 for (const btn of serpDiffBtns) {
   if (btn.classList.contains("mode-btn")) continue;
+  const onGamePage = !!btn.closest(".serp-mode-row");
   btn.addEventListener("click", () => {
     play("menu");
     selectSerpTier(btn.dataset.tier);
+    // In-game: the tier applies at once with a fresh round. On the hub the
+    // next tile tap starts the round in the new mode (tileSerp handler).
+    if (onGamePage) serpStartRound({ flip: false });
   });
 }
 
@@ -2321,9 +2301,10 @@ function replayMatch(id) {
       : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
   if (isSerp) {
-    // Serpents history stores only destination cells, and the opening side
-    // alternates on rematch — replay both starts and keep the longer prefix.
-    g = serpReplayGame(match.moves);
+    // Serpents history stores only destination cells and the opening side
+    // alternates on rematch: start from a fresh board with the opening side
+    // inferred from the first move, then step forward frame by frame.
+    g = serpReplayStart(match.moves);
   } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
@@ -2439,6 +2420,22 @@ function revealSavedGames() {
   if (box) window.scrollTo({ top: Math.max(0, box.top + (window.scrollY || 0) - 80) });
 }
 
+// "#serp?mid" additionally seeds the board mid-play with a selected piece
+// and a highlighted enemy, so the capture highlight is visible at a glance.
+function serpSeedMidShot() {
+  if (serpBotTimer) {
+    clearTimeout(serpBotTimer);
+    serpBotTimer = null;
+  }
+  serpGame = serpSeedMidPlay();
+  const cap = serpLegalMoves(serpGame).find((m) => m.capture !== null);
+  serpSel = cap ? cap.from : null;
+  serpMoves = [];
+  serpBotThinking = false;
+  serpWasOver = false;
+  serpRender();
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
@@ -2452,6 +2449,9 @@ function applyHashDeepLink() {
   }
   if (deepLinkView) show(deepLinkView);
   if (isShotSave && deepLinkView === "home") revealSavedGames();
+  if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
+    serpSeedMidShot();
+  }
 }
 applyHashDeepLink();
 // Same-page hash edits (no reload, e.g. the address bar changed in place)

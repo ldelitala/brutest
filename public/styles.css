@@ -1121,8 +1121,20 @@ a.btn {
   border-color: var(--bone);
   color: var(--bg);
 }
-/* Pass & Play mode button: distinct pressed state (bone fill = "mode on",
-   tiers keep the blood fill). */
+/* Pass & Play mode button: its own full-width row under the tier row (owner
+   bounce: squeezed into the no-wrap flex tier row, it overflowed off-screen
+   and body{overflow-x:hidden} clipped it). Bone fill = "mode on"; tiers keep
+   the blood fill. */
+.serp-hub-pnp {
+  margin-top: 10px;
+}
+.mode-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  text-align: center;
+  font-size: 14px;
+}
 .mode-btn[aria-pressed="true"] {
   background: var(--bone);
   border-color: var(--blood);
@@ -1135,6 +1147,29 @@ a.btn {
   text-transform: uppercase;
   color: var(--muted);
   text-align: center;
+}
+
+/* In-game mode row (T-82 QA bounce): tiers + Pass & Play live right above
+   the board so they are in the first viewport, matching the mockup where
+   PASS & PLAY sits beside EASY/HARD. Wraps instead of overflowing at
+   narrow widths (the hub row's old no-wrap flex clipped off-screen). */
+.serp-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.serp-mode-row .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  text-align: center;
+}
+.serp-mode-row .mode-btn {
+  width: auto; /* undo .mode-btn's full-width hub layout: PASS & PLAY sits
+                  beside EASY/HARD, per the mockup */
 }
 
 .demo-controls {
@@ -1278,6 +1313,7 @@ a.btn {
 .serp-hub-diff {
   margin-top: 12px;
   justify-content: center;
+  flex-wrap: wrap;
 }
 
 /* In-game HUD chips: turn / bone count / blood count / streak. */

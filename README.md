@@ -32,8 +32,9 @@ control drops the slot.
   diagonally; reach the far line or wipe the horde to win. Bot tiers Easy,
   Medium, and Hard, or Pass & Play: two humans, one phone, the board rotates
   so the side to move sees their goal row on top. Mode is picked on the home
-  hub; P&P rounds record no scores or streaks, and P&P rounds are not saved —
-  only Serpents vs the bot leaves a Continue row. `#serp-pnp` (also `#pass-play`
+  hub or in the mode row above the in-game board; P&P rounds record no scores
+  or streaks, and P&P rounds are not saved — only Serpents vs the bot leaves a
+  Continue row. `#serp-pnp` (also `#pass-play`
   or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
   Play button is that link. `#serp-save` seeds a mid-game round and lands on
   the home hub scrolled to the "Unfinished business" section, so the Continue
@@ -70,7 +71,8 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
 and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
-changes.
+changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
+with a selected piece and a highlighted enemy ready to capture.
 
 ## Hosting
 

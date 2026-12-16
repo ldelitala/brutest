@@ -93,6 +93,12 @@ describe("Mini Arcade: hash deep-links", () => {
     assert.equal(isSerpSaveHash(undefined), false);
   });
 
+  it("ignores a ?query suffix after the alias", () => {
+    assert.equal(viewFromHash("#serp?mid", views), "serp");
+    assert.equal(viewFromHash("#oth?x=1", views), "oth");
+    assert.equal(viewFromHash("#nope?mid", views), null);
+  });
+
   it("returns null for empty or unknown hashes", () => {
     assert.equal(viewFromHash("", views), null);
     assert.equal(viewFromHash("#nope", views), null);
