@@ -207,9 +207,39 @@ describe("zombie board — HUD, banners and controls", () => {
   });
 
   it("strings default to Italian with EN ready in the same table", () => {
-    assert.match(appSource, /const zomLang = "it"/, "language defaults to Italian");
-    const table = appSource.slice(appSource.indexOf("const ZOM_T"), appSource.indexOf("const zomLang"));
+    assert.match(appSource, /let zomLang = zomReadLang\(\)/, "lang is mutable, resolved from the store");
+    assert.match(appSource, /ZOM_LANG_KEY = "brutest-lang"/, "the site language storage key");
+    const read = appSource.slice(
+      appSource.indexOf("function zomReadLang"),
+      appSource.indexOf("let zomLang")
+    );
+    assert.match(read, /=== "en" \? "en" : "it"/, "store resolves en, anything else falls back to it");
+    const table = appSource.slice(appSource.indexOf("const ZOM_T"), appSource.indexOf("const ZOM_LANG_KEY"));
     assert.match(table, /it: \{/, "IT strings exist");
     assert.match(table, /en: \{/, "EN strings exist");
+  });
+
+  it("zomLang is not pinned: every lookup reads the live language", () => {
+    assert.ok(!/const zomLang = "it"/.test(appSource), "no frozen language constant");
+    const lookups = appSource.match(/ZOM_T\[zomLang\]/g) || [];
+    assert.ok(lookups.length >= 2, "labels and render both resolve through the live lang");
+    for (const fn of ["zomLabels", "zomRender"]) {
+      const body = appSource.slice(
+        appSource.indexOf(`function ${fn}(`),
+        appSource.indexOf("function ", appSource.indexOf(`function ${fn}(`) + 1)
+      );
+      assert.ok(body.includes("ZOM_T[zomLang]"), `${fn} reads the live lang`);
+    }
+  });
+
+  it("zomSetLang persists, relabels and rerenders — the toggle is wired", () => {
+    const set = appSource.slice(
+      appSource.indexOf("function zomSetLang"),
+      appSource.indexOf("function ", appSource.indexOf("function zomSetLang") + 1)
+    );
+    assert.match(set, /zomLang = lang === "en" \? "en" : "it"/, "unknown langs fall back to Italian");
+    assert.match(set, /setItem\(ZOM_LANG_KEY, zomLang\)/, "the choice persists");
+    assert.match(set, /zomLabels\(\)/, "static labels refresh");
+    assert.match(set, /zomRender\(\)/, "board and banner refresh");
   });
 });

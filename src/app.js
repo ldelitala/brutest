@@ -1993,8 +1993,9 @@ renderHistory();
 othRender();
 
 // ---------- Zombie City Sweep (DR-16 S-1) ----------
-// Strings live in a bilingual table, default Italian (D6): the future site
-// toggle is a lookup change. The mockup is the visual source of truth (D7).
+// Strings live in a bilingual table, default Italian (D6): the language is a
+// store-backed lookup, not a frozen constant, so a future toggle only has to
+// call zomSetLang. The mockup is the visual source of truth (D7).
 const ZOM_T = {
   it: {
     sub: "Sgonella i blocchi sicuri prima che l'infezione prenda la città.",
@@ -2039,7 +2040,30 @@ const ZOM_T = {
     lostZom: "You opened a zombie. The city has fallen.",
   },
 };
-const zomLang = "it";
+// The site language lives in one guarded storage slot ("brutest-lang",
+// default IT — D6). Labels, difficulty buttons and the banner all resolve
+// through this live value; an unknown or missing stored value falls back to
+// Italian, and a broken storage no-ops like every other store here.
+const ZOM_LANG_KEY = "brutest-lang";
+function zomReadLang() {
+  try {
+    return localStorage.getItem(ZOM_LANG_KEY) === "en" ? "en" : "it";
+  } catch {
+    return "it";
+  }
+}
+let zomLang = zomReadLang();
+
+// The single entry point a language toggle wires to: persist the choice, then
+// relabel the static chrome and re-render so banner strings follow too.
+function zomSetLang(lang) {
+  zomLang = lang === "en" ? "en" : "it";
+  try {
+    localStorage.setItem(ZOM_LANG_KEY, zomLang);
+  } catch {}
+  zomLabels();
+  zomRender();
+}
 
 const zomBoardEl = document.getElementById("zom-board");
 const zomSubEl = document.getElementById("zom-sub");
