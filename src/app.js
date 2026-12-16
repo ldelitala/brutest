@@ -1364,8 +1364,9 @@ function serpPlay(mv) {
     if (serpRoundPnp === "pnp") serpSettlePnp(status);
     else serpSettle(status);
   }
-  if (serpRoundPnp !== "pnp") serpBotTurn();
-  serpRender();
+  // The bot's thinking render doubles as the move render: skip the second
+  // serpRender() when serpBotTurn() already rebuilt the board (T-97).
+  if (!serpBotTurn()) serpRender();
   saveSerp();
 }
 
@@ -1408,10 +1409,12 @@ function serpSettlePnp(status) {
   }));
 }
 
+// Schedule the bot's blood move. Returns true when it RENDERED (the thinking
+// state went up), so callers can skip a redundant serpRender() (T-97).
 function serpBotTurn() {
-  if (serpRoundPnp === "pnp") return; // Pass & Play: no bot moves
+  if (serpRoundPnp === "pnp") return false; // Pass & Play: no bot moves
   const status = serpGetStatus(serpGame);
-  if (status.winner || serpGame.turn !== "blood" || serpBotThinking) return;
+  if (status.winner || serpGame.turn !== "blood" || serpBotThinking) return false;
   serpBotThinking = true;
   serpRender();
   const tier = serpTier;
@@ -1437,6 +1440,7 @@ function serpBotTurn() {
       serpBotTurn(); // safety: never stuck mid-turn
     }
   }, delay);
+  return true;
 }
 
 // (Re)start the running round in the current mode. `flip` alternates the
@@ -1456,8 +1460,7 @@ function serpStartRound({ flip }) {
   clearSlot("serpents"); // a fresh round overwrites the old saved slot (D-1)
   serpBotThinking = false;
   serpWasOver = false;
-  if (serpRoundPnp !== "pnp") serpBotTurn();
-  serpRender();
+  if (!serpBotTurn()) serpRender(); // bot-owned opening renders its thinking state
 }
 
 serpNewBattleBtn.addEventListener("click", () => {
@@ -1554,10 +1557,8 @@ function restoreSerp(snapshot) {
   serpSel = null;
   serpBotThinking = false;
   serpWasOver = false;
-  if (serpGame.turn === "blood") {
-    serpBotTurn(); // the bot owns blood: re-arm its turn like a live round
-  }
-  serpRender();
+  // The bot owns blood: re-arm its turn like a live round; its render suffices.
+  if (!serpBotTurn()) serpRender();
   return true;
 }
 
