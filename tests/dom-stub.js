@@ -258,6 +258,10 @@ export function makeWindow({ document, hash = "" } = {}) {
     matchMedia: (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: (fn) => 0, // schedule but never run: no animation loops
     cancelAnimationFrame() {},
+    // Timers ride the window (DR-20 idle life): schedule but never run, so no
+    // stray idle spells linger after the boot tests.
+    setTimeout: () => 0,
+    clearTimeout() {},
     addEventListener(type, fn) {
       (this._listeners ??= new Map()).set(type, fn);
     },

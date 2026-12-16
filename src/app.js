@@ -66,7 +66,7 @@ import {
   remaining as zomRemaining,
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
-import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
+import { initShellFx, initZombieHops, initIdleLife, winMoment, fxEnabled } from "./fx.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
@@ -2933,6 +2933,10 @@ window.addEventListener("hashchange", applyHashDeepLink);
 initShellFx(window);
 // DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
 initZombieHops(window);
+// DR-20 S-1: idle life — >10s quiet on Home wakes the graveyard (fog, hands,
+// darting eyes) and the dock micro-loops; any activity settles it. Holds on a
+// dock icon fire a one-shot bigger reaction.
+initIdleLife(window);
 
 // ---- Language toggle (DR-17 S-1) ----
 // paintStatic fills every data-i18n target from the dictionary; the header
