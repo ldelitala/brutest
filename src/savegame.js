@@ -1,9 +1,12 @@
 // src/savegame.js
-// BRUTEST saved-game snapshots (DR-11 S-1 + S-2): one slot per multi-move
-// game (ttt, cf4, oth). A snapshot carries { game, moves, scores, streaks,
-// botMode, turn, startingPlayer } and the round is replayed from `moves` on
-// resume. Persists under guarded localStorage keys "brutest-save-ttt" /
-// "brutest-save-cf4" / "brutest-save-oth" — pure + Node-testable, mirrors
+// BRUTEST saved-game snapshots (DR-11 S-1 + S-2, DR-18 S-3): one slot per
+// multi-move game (ttt, cf4, oth, serp). A snapshot carries { game, moves,
+// scores, streaks, botMode, turn, startingPlayer } and the round is replayed
+// from `moves` on resume. The Serpents slot carries a distinct shape (bone/
+// blood sides, {from,to} moves, bot tier, no botMode — Pass & Play rounds
+// never save). Persists under guarded localStorage keys "brutest-save-ttt" /
+// "brutest-save-cf4" / "brutest-save-oth" / "brutest-save-serp" — pure +
+// Node-testable, mirrors
 // sound.js / highscore.js storage guarding. Slots clear on round completion,
 // Reset Scores, a fresh round (overwrite), or the Home Discard control.
 //
@@ -15,9 +18,13 @@ export const SAVE_KEYS = {
   "tic-tac-toe": "brutest-save-ttt",
   "connect-four": "brutest-save-cf4",
   "othello": "brutest-save-oth",
+  "serpents": "brutest-save-serp",
 };
 
-export const GAMES = ["tic-tac-toe", "connect-four", "othello"];
+export const GAMES = ["tic-tac-toe", "connect-four", "othello", "serpents"];
+
+const SERP_SIDES = ["bone", "blood"];
+const SERP_TIERS = ["easy", "medium", "hard"];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
 // (Node/tests or blocked browser storage). Returns null when unusable.
@@ -49,6 +56,21 @@ export function createSnapshot({ game, moves, scores, streaks, botMode, turn, st
   };
 }
 
+// Serpents snapshot (DR-18 S-3): {from,to} move pairs (a destination alone is
+// ambiguous when two pieces could capture onto the same cell), the streak
+// counts, the bot tier the round runs at, and the sides. No scores and no
+// botMode: Serpents saves are bot rematches only (P&P skips the save).
+export function createSerpSnapshot({ moves, streaks, tier, turn, startingPlayer }) {
+  return {
+    game: "serpents",
+    moves: moves.map((m) => ({ from: m.from, to: m.to })),
+    streaks: { X: streaks.X, O: streaks.O },
+    tier,
+    turn,
+    startingPlayer,
+  };
+}
+
 export function serializeSnapshot(snapshot) {
   return JSON.stringify(snapshot);
 }
@@ -66,11 +88,36 @@ function isMoveArray(value) {
   return value.every((mv) => Number.isInteger(mv) && mv >= 0);
 }
 
+function isSerpSide(value) {
+  return SERP_SIDES.includes(value);
+}
+
+function isSerpMoveArray(value) {
+  if (!Array.isArray(value)) return false;
+  return value.every(
+    (mv) =>
+      mv && typeof mv === "object" &&
+      Number.isInteger(mv.from) && mv.from >= 0 && mv.from < 64 &&
+      Number.isInteger(mv.to) && mv.to >= 0 && mv.to < 64,
+  );
+}
+
 // Coerce a parsed value into a valid snapshot, or null when the shape is
 // corrupt (unknown game, bad sides, bad numbers, bad moves, non-boolean bot).
 function sanitizeSnapshot(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   if (!GAMES.includes(value.game)) return null;
+  if (value.game === "serpents") {
+    if (!isSerpSide(value.turn) || !isSerpSide(value.startingPlayer)) return null;
+    if (!isSerpMoveArray(value.moves)) return null;
+    if (!SERP_TIERS.includes(value.tier)) return null;
+    const streaks = value.streaks;
+    if (
+      !streaks || typeof streaks !== "object" ||
+      !isFiniteNonNegative(streaks.X) || !isFiniteNonNegative(streaks.O)
+    ) return null;
+    return value;
+  }
   if (!isSide(value.turn) || !isSide(value.startingPlayer)) return null;
   if (!isMoveArray(value.moves)) return null;
   const scores = value.scores;

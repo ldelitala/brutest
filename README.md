@@ -16,9 +16,10 @@ Each day the cabinet picks one game and mode; finish a round of that game to
 bank +1 leaderboard point. Badges unlock from a first win, a three-win streak,
 a win in each game, completing a daily challenge, or playing three days
 straight — a trophy shelf on Home shows what you've earned (decorative only,
-nothing is gated). A multi-move round (Tic-Tac-Toe, Connect Four, Othello)
-that you leave mid-way is saved automatically — Home lists a Continue button
-to pick up exactly where you stopped, and a Discard control drops the slot.
+nothing is gated). A multi-move round (Tic-Tac-Toe, Connect Four, Othello,
+and Serpents vs the bot) that you leave mid-way is saved automatically — Home
+lists a Continue button to pick up exactly where you stopped, and a Discard
+control drops the slot.
 
 ## Games
 
@@ -31,7 +32,8 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   diagonally; reach the far line or wipe the horde to win. Bot tiers Easy,
   Medium, and Hard, or Pass & Play: two humans, one phone, the board rotates
   so the side to move sees their goal row on top. Mode is picked on the home
-  hub; P&P rounds record no scores or streaks. `#serp-pnp` (also `#pass-play`
+  hub; P&P rounds record no scores or streaks, and P&P rounds are not saved —
+  only Serpents vs the bot leaves a Continue row. `#serp-pnp` (also `#pass-play`
   or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
   Play button is that link.
 
