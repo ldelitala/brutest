@@ -14,7 +14,7 @@ import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
-import { play, setMuted, isMuted } from "./sound.js";
+import { play, gamePlay, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
@@ -709,9 +709,10 @@ function flipCoin(onResult) {
 }
 
 function settleTtt(moveGame) {
-  if (moveGame.winner) play("win");
-  else if (moveGame.draw) play("draw");
-  else play("move");
+  // In bot mode the human is X: a bot win is a defeat, not a celebration.
+  if (moveGame.winner) gamePlay(botMode && moveGame.winner === "O" ? "loss" : "win", "ttt");
+  else if (moveGame.draw) gamePlay("draw", "ttt");
+  else gamePlay("move", "ttt");
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
@@ -1031,10 +1032,10 @@ function othPlay(row, col) {
     recordHighScore("oth", othGame.winner ?? "draw", othBotMode);
     maybeScoreMoment("oth", othGame.winner ?? "draw", discCount(othGame.board, "X"));
     recordOthMatch();
-    if (othGame.winner) play("win");
-    else play("draw");
+    if (othGame.winner) gamePlay(othBotMode && othGame.winner === "O" ? "loss" : "win", "oth");
+    else gamePlay("draw", "oth");
   } else {
-    play("move");
+    gamePlay("move", "oth");
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
@@ -1460,7 +1461,7 @@ function serpPlay(mv) {
   serpSel = null;
   serpMoves.push(mv.to);
   serpSnapMoves.push({ from: mv.from, to: mv.to });
-  play("move");
+  gamePlay("move", "serp");
   const status = serpGetStatus(serpGame);
   if (status.winner) {
     if (serpRoundPnp === "pnp") serpSettlePnp(status);
@@ -1479,7 +1480,8 @@ function serpSettle(status) {
   serpStreaks = recordResult(serpStreaks, { winner: result, draw: false });
   recordHighScore("serp", result, true);
   maybeScoreMoment("serp", result, status.counts.bone);
-  play("win");
+  // Human is the bone side: a bot win is a defeat, not a celebration.
+  gamePlay(status.winner === "bone" ? "win" : "loss", "serp");
   matchSeq += 1;
   addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
@@ -1497,7 +1499,7 @@ function serpSettlePnp(status) {
   // P&P: both sides human. No streaks, no high scores, no score moment —
   // only the win cue and match history (mode "Pass & Play").
   const result = status.winner === "bone" ? "X" : "O";
-  play("win");
+  gamePlay("win", "serp");
   matchSeq += 1;
   addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
@@ -1831,9 +1833,9 @@ function spawnCf4SkullDrop(cellEl, row) {
 }
 
 function settleCf4(moveGame) {
-  if (moveGame.winner) play("win");
-  else if (moveGame.draw) play("draw");
-  else play("move");
+  if (moveGame.winner) gamePlay(cf4BotMode && moveGame.winner === "O" ? "loss" : "win", "cf4");
+  else if (moveGame.draw) gamePlay("draw", "cf4");
+  else gamePlay("move", "cf4");
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
@@ -2062,10 +2064,10 @@ const DEMO_GAMES = {
 function demoSound(game) {
   // Serpents carries no winner/draw flags; the status call decides.
   if (game.kind === "serp") {
-    play(serpGetStatus(game).winner ? "win" : "move");
-  } else if (game.winner) play("win");
-  else if (game.draw) play("draw");
-  else play("move");
+    gamePlay(serpGetStatus(game).winner ? "win" : "move", "serp");
+  } else if (game.winner) gamePlay("win", game.kind);
+  else if (game.draw) gamePlay("draw", game.kind);
+  else gamePlay("move", game.kind);
 }
 
 function demoEls(key) {
@@ -2785,9 +2787,9 @@ function zomTap(i) {
   zomMoves.push(i);
   zomOpen(zomGame, i);
   const s = zomGame;
-  if (s.status === "won") play("win");
-  else if (s.status === "lost") play("draw");
-  else play("move");
+  if (s.status === "won") gamePlay("win", "zom");
+  else if (s.status === "lost") gamePlay("loss", "zom");
+  else gamePlay("move", "zom");
   if (s.status === "won" || s.status === "lost") {
     // DR-16 S-2: a win ranks the human; a loss counts the city as played with
     // no win (the Rival takes the O side). The demo loss never gets here.
@@ -2849,7 +2851,7 @@ zomBannerEl.addEventListener("click", (e) => {
 zomDemoBtn.addEventListener("click", () => {
   if (zomGame.status !== "playing") return;
   zomDemoLose(zomGame);
-  play("draw");
+  gamePlay("loss", "zom");
   zomRender();
 });
 // Flag mode state lives in one place: the lit button (.btn.on), the badge

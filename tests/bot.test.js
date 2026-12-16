@@ -27,7 +27,7 @@ describe("Mini Arcade: Easy-tier bot", () => {
 
   it("returns null when the TTT board is full (no legal move)", () => {
     let game = createTtt("X");
-    const moves = [0, 1, 2, 4, 3, 5, 7, 6, 8];
+    const moves = [0, 1, 2, 3, 4, 6, 5, 8, 7];
     for (const cell of moves) game = playMove(game, cell);
     assert.equal(game.draw, true);
     assert.equal(botMove(game), null);
