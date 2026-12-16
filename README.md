@@ -9,7 +9,9 @@ sound effects, a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
-avatar once and the cabinet greets you by name across games and visits; every
+avatar once — initials, a bone or blood mark, or any icon from the bundled
+zombie pack grid (game-icons.net, CC BY) — and the cabinet greets you by name
+across games and visits; every
 win is credited to your name on scorecards, status banners, and match history.
 The leaderboard resets each week (Monday) and crowns that week's champion.
 Each day the cabinet picks one game and mode; finish a round of that game to
@@ -86,7 +88,10 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
 `#highscores`), and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
-changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
+changes. `#profile` (alias `#pack`) stays on the home page but collapses the
+graveyard hero so the Player Profile card — name, base marks and the Zombie
+pack row with its count badge and icon grid — sits at the top of the screen on
+load, without a scroll jump. `#serp?mid` additionally opens the Serpents board seeded mid-play,
 with a selected piece and a highlighted enemy ready to capture.
 
 The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
