@@ -48,10 +48,10 @@ const server = createServer(async (req, res) => {
       body = body.toString().replace(/v@VERSION@/g, `v${VERSION}`);
     }
     const type = MIME[extname(filePath).toLowerCase()] || "application/octet-stream";
-    res.writeHead(200, { "Content-Type": type });
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-cache" });
     res.end(body);
   } catch {
-    res.writeHead(404, { "Content-Type": "text/plain" });
+    res.writeHead(404, { "Content-Type": "text/plain", "Cache-Control": "no-cache" });
     res.end("Not found");
   }
 });

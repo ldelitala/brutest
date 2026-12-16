@@ -20,6 +20,7 @@ function get(path) {
   return fetch(base + path).then(async (res) => ({
     status: res.status,
     type: res.headers.get("content-type") || "",
+    cache: res.headers.get("cache-control") || "",
     body: await res.text(),
   }));
 }
@@ -72,6 +73,17 @@ describe("static server serves the whole app (T-79 QA regression)", () => {
     assert.ok(!html.body.includes("v@VERSION@"), "index.html version substituted");
     assert.ok(!i18n.body.includes("v@VERSION@"), "i18n.js version substituted");
     assert.match(html.body, /v\d+\.\d+\.\d+/, "real version visible");
+  });
+
+  // T-98 hotfix regression: without cache headers, browsers and the CDN
+  // heuristically cached i18n.js / app.js across releases — a returning
+  // visitor saw the old version kicker, the raw "hub.tile.zom.title" key
+  // (stale dictionary) and a dead Zombie tile (stale app.js, no listener).
+  it("every response forces revalidation with Cache-Control: no-cache", async () => {
+    for (const path of ["/", "/styles.css", "/src/app.js", "/src/i18n.js"]) {
+      const res = await get(path);
+      assert.match(res.cache, /no-cache/, `${path} carries no-cache`);
+    }
   });
 
   it("unknown paths still 404", async () => {
