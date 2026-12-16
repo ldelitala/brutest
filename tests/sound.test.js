@@ -239,7 +239,7 @@ describe("BRUTEST: zombie sound engine", () => {
     const homeHandlers = [
       ...appSource.matchAll(/(\w+HomeBtn)\.addEventListener\("click", \(\) => \{([^}]*)\}\);/g),
     ];
-    assert.equal(homeHandlers.length, 3, "expected three game Home buttons");
+    assert.equal(homeHandlers.length, 4, "expected four game Home buttons");
     for (const [, name, body] of homeHandlers) {
       assert.match(
         body,
@@ -377,7 +377,7 @@ describe("BRUTEST: zombie sound engine", () => {
     const tileHandlers = [
       ...appSource.matchAll(/tile\w+\.addEventListener\("click", \(\) => \{([^}]*)\}\);/g),
     ];
-    assert.equal(tileHandlers.length, 3, "expected three game tiles");
+    assert.equal(tileHandlers.length, 4, "expected four game tiles");
     for (const [, body] of tileHandlers) {
       assert.match(
         body,

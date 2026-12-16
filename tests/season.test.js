@@ -139,6 +139,14 @@ describe("BRUTEST season loop (DR-10 S-1)", () => {
     assert.equal(crownChampion(board), "Deli");
   });
 
+  it("crownChampion counts Zombie Sweep wins toward the champion", () => {
+    let board = createLeaderboard();
+    board = recordOutcome(board, "zom", "X", sides); // Deli sweeps a city
+    assert.equal(crownChampion(board), "Deli");
+    board = recordOutcome(board, "zom", "O", sides); // Rival loses → no win
+    assert.equal(crownChampion(board), "Deli");
+  });
+
   it("crownChampion breaks ties deterministically (wins, then draws, then name)", () => {
     // Equal total wins → more draws wins; equal draws → earlier name wins.
     let board = createLeaderboard();

@@ -60,6 +60,7 @@ describe("BRUTEST named leaderboard (DR-9 S-2)", () => {
       ttt: { wins: 1, draws: 0 },
       cf4: { wins: 0, draws: 0 },
       oth: { wins: 0, draws: 0 },
+      zom: { wins: 0, draws: 0 },
     });
     // the rival gets no row until they record a round
     assert.equal(board.players.Rival, undefined);
@@ -179,6 +180,7 @@ describe("BRUTEST named leaderboard (DR-9 S-2)", () => {
           ttt: { wins: 0, draws: 0 },
           cf4: { wins: 0, draws: 0 },
           oth: { wins: 0, draws: 0 },
+          zom: { wins: 0, draws: 0 },
         },
       },
     });
@@ -223,5 +225,48 @@ describe("BRUTEST named leaderboard (DR-9 S-2)", () => {
     assert.throws(() => recordOutcome(createLeaderboard(), "nope", "X", humanSides), /Unknown game/);
     assert.throws(() => bestScore(createLeaderboard(), "nope"), /Unknown game/);
     assert.throws(() => rankedRows(createLeaderboard(), "nope"), /Unknown game/);
+  });
+});
+
+describe("Zombie tally (DR-16 S-2)", () => {
+  it("records a zombie win under the zom key", () => {
+    let board = createLeaderboard();
+    board = recordOutcome(board, "zom", "X", humanSides);
+    board = recordOutcome(board, "zom", "X", humanSides);
+    assert.equal(bestScore(board, "zom"), 2);
+    const rows = rankedRows(board, "zom");
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].name, "Deli");
+    assert.equal(rows[0].wins, 2);
+  });
+
+  it("counts a zombie loss as played with no win (the Rival takes the O side)", () => {
+    let board = createLeaderboard();
+    board = recordOutcome(board, "zom", "O", humanSides);
+    assert.equal(bestScore(board, "zom"), 1); // the Rival's win, not the player's
+    assert.ok(hasPlayed(board, "zom"));
+    const rival = board.players[RIVAL_NAME];
+    assert.equal(rival.zom.wins, 1);
+    assert.ok(!board.players.Deli); // the loser gets no row
+  });
+
+  it("parses legacy rows written before the zombie game (no zom key)", () => {
+    const legacy = {
+      players: { Deli: { ttt: { wins: 2, draws: 1 } } },
+      seasonId: "2026-W50",
+    };
+    const board = sanitizeLeaderboard(legacy);
+    assert.deepEqual(board.players.Deli.zom, { wins: 0, draws: 0 });
+    assert.deepEqual(board.players.Deli.oth, { wins: 0, draws: 0 });
+    assert.equal(board.seasonId, "2026-W50");
+    assert.ok(!hasPlayed(board, "zom"));
+  });
+
+  it("parseLeaderboard round-trips zom through storage", () => {
+    let board = recordOutcome(createLeaderboard(), "zom", "X", humanSides);
+    const storage = fakeStorage();
+    writeLeaderboard(board, storage);
+    const read = readLeaderboard(storage);
+    assert.equal(read.players.Deli.zom.wins, 1);
   });
 });

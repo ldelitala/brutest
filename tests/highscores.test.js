@@ -47,8 +47,8 @@ function throwingStorage() {
 const AT = "2026-12-15T08:00:00.000Z";
 
 describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
-  it("starts with empty tables for all three games", () => {
-    assert.deepEqual(createHighScores(), { ttt: [], cf4: [], oth: [] });
+  it("starts with empty tables for every game", () => {
+    assert.deepEqual(createHighScores(), { ttt: [], cf4: [], oth: [], zom: [] });
   });
 
   describe("scoreFor", () => {
@@ -185,10 +185,10 @@ describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
 
   describe("sanitizeHighScores / parseHighScores", () => {
     it("coerces invalid JSON and junk into empty tables, never throws", () => {
-      assert.deepEqual(parseHighScores(null), { ttt: [], cf4: [], oth: [] });
-      assert.deepEqual(parseHighScores("{not json"), { ttt: [], cf4: [], oth: [] });
-      assert.deepEqual(parseHighScores('"a string"'), { ttt: [], cf4: [], oth: [] });
-      assert.deepEqual(parseHighScores("42"), { ttt: [], cf4: [], oth: [] });
+      assert.deepEqual(parseHighScores(null), { ttt: [], cf4: [], oth: [], zom: [] });
+      assert.deepEqual(parseHighScores("{not json"), { ttt: [], cf4: [], oth: [], zom: [] });
+      assert.deepEqual(parseHighScores('"a string"'), { ttt: [], cf4: [], oth: [], zom: [] });
+      assert.deepEqual(parseHighScores("42"), { ttt: [], cf4: [], oth: [], zom: [] });
     });
 
     it("drops bad entries and keeps valid ones, zeroing scores", () => {
@@ -230,19 +230,19 @@ describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
       const board = createHighScores();
       const next = insertScore(board.ttt, 3, "ABC", AT);
       const written = serializeHighScores({ ...board, ttt: next });
-      assert.deepEqual(parseHighScores(written), { ttt: next, cf4: [], oth: [] });
+      assert.deepEqual(parseHighScores(written), { ttt: next, cf4: [], oth: [], zom: [] });
     });
   });
 
   describe("readHighScores / writeHighScores (guarded)", () => {
     it("reads an empty board when storage is missing (Node)", () => {
-      assert.deepEqual(readHighScores(null), { ttt: [], cf4: [], oth: [] });
+      assert.deepEqual(readHighScores(null), { ttt: [], cf4: [], oth: [], zom: [] });
     });
 
     it("read returns empty tables on corrupt stored data", () => {
       const storage = fakeStorage();
       storage.setItem(HIGHSCORES_KEY, "{{{");
-      assert.deepEqual(readHighScores(storage), { ttt: [], cf4: [], oth: [] });
+      assert.deepEqual(readHighScores(storage), { ttt: [], cf4: [], oth: [], zom: [] });
     });
 
     it("write is a silent no-op when storage is null or blocked", () => {
@@ -275,5 +275,31 @@ describe("BRUTEST arcade high scores (DR-14 S-1)", () => {
     it("throws on an unknown game", () => {
       assert.throws(() => resetTable(createHighScores(), "chess"));
     });
+  });
+});
+describe("Zombie top-5 table (DR-16 S-2)", () => {
+  it("creates an empty zom table alongside the other games", () => {
+    assert.deepEqual(createHighScores(), { ttt: [], cf4: [], oth: [], zom: [] });
+  });
+
+  it("scores a zombie run as one win, zero otherwise", () => {
+    assert.equal(scoreFor("zom", "X", 0), 1);
+    assert.equal(scoreFor("zom", "O", 0), 0);
+    assert.throws(() => scoreFor("zom", "nope", 0));
+  });
+
+  it("sanitizes a legacy board written before the zombie game", () => {
+    const legacy = { ttt: [{ score: 3, initials: "DEL", at: "2026-12-01T00:00:00.000Z" }] };
+    const board = sanitizeHighScores(legacy);
+    assert.deepEqual(board.zom, []);
+    assert.equal(board.ttt.length, 1);
+  });
+
+  it("resetTable clears only the zombie table", () => {
+    let board = createHighScores();
+    board = { ...board, ttt: insertScore(board.ttt, 3, "DEL", "2026-12-01T00:00:00.000Z"), zom: insertScore(board.zom, 1, "ZMB", "2026-12-02T00:00:00.000Z") };
+    const next = resetTable(board, "zom");
+    assert.deepEqual(next.zom, []);
+    assert.equal(next.ttt.length, 1);
   });
 });
