@@ -436,9 +436,6 @@ identitySkipBtn.addEventListener("click", () => {
   renderIdentity();
 });
 
-renderIdentity();
-renderScoreLabels();
-
 // ---- Name attribution (DR-9 S-3) ----
 // Status banners and score-card labels name the human side (X) from the
 // identity; the O side keeps its generic "Player O" label. History rows use
@@ -468,7 +465,10 @@ function renderScoreLabels() {
       const label = oScore.closest(".score-card")?.querySelector(".score-label");
       // TTT's O label wraps #ttt-o-label + the zombie avatar svg: write into
       // the inner element so this never detaches the skin elements (DR-17 QA).
-      if (label) (label.firstElementChild ?? label).textContent = t("score.player-o");
+      // #ttt-o-label itself is owned by renderZombieSkin (Zombie vs Player O
+      // by bot mode), so repaint order can never clobber it (DR-17 QA r2).
+      const target = label ? (label.firstElementChild ?? label) : null;
+      if (target && target !== tttOLabelEl) target.textContent = t("score.player-o");
     }
   }
 }
@@ -494,6 +494,11 @@ const tttInfectedEl = document.getElementById("ttt-infected");
 const tttGrabEl = document.getElementById("ttt-grab");
 const tttOLabelEl = document.getElementById("ttt-o-label");
 const tttZombieAvatarEl = document.getElementById("ttt-zombie-avatar");
+
+// Boot paint — after the zombie-skin elements exist, because
+// renderScoreLabels defers the TTT O label to renderZombieSkin.
+renderIdentity();
+renderScoreLabels();
 // Canonical stored mode values (match records/daily), never displayed raw:
 // modeLabel() maps them to t() keys at render time (DR-17 S-2).
 const TIER_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" };
@@ -834,8 +839,9 @@ let othScores = createOthelloScoreboard();
 let othStreaks = createStreak();
 let othStartingPlayer = "X";
 let othPrevBoard = null; // board before the last move, used to animate flips
-// Pass-note template vars for "oth.pass" ({ a: skipped, b: mover }), resolved
-// at render time so a language switch re-translates a live mid-game note.
+// Pass note stores side codes as { a: skipped, b: mover }; names resolve at
+// paint time (othPassText) so a language switch re-translates a live
+// mid-game note instead of freezing stale strings (DR-17 QA r2).
 let othNote = null;
 let othTier = getDifficulty("oth");
 let othBotMode = false;
@@ -844,6 +850,12 @@ let othBotThinking = false;
 let othWasOver = false;
 let othBotTimer = null;
 let othMoves = [];
+
+// Paint the pass banner from the stored side codes, resolving names through
+// sideName at render time (DR-17 QA r2). Caller guards on othNote.
+function othPassText() {
+  return t("oth.pass", { a: sideName(othNote.a), b: sideName(othNote.b) });
+}
 
 function othRender() {
   const over = othGame.winner !== null || othGame.draw;
@@ -889,7 +901,7 @@ function othRender() {
     othStatusEl.dataset.tone = "draw";
   } else {
     othStatusEl.textContent = othNote
-      ? t("oth.pass", othNote)
+      ? othPassText()
       : t("status.turn", { side: sideName(othGame.turn) });
     othStatusEl.dataset.tone = "active";
   }
@@ -947,7 +959,7 @@ function othPlay(row, col) {
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
-    othNote = { a: sideName(skipped), b: sideName(mover) };
+    othNote = { a: skipped, b: mover };
   }
   saveOth();
 }
@@ -1068,7 +1080,7 @@ function restoreOth(snapshot) {
     const mover = othGame.turn;
     const skipped = mover === "X" ? "O" : "X";
     if (legalMoves(othGame.board, skipped).length === 0) {
-      othNote = { a: sideName(skipped), b: sideName(mover) };
+      othNote = { a: skipped, b: mover };
     }
   }
   othBotMode = snapshot.botMode;
@@ -1522,7 +1534,7 @@ const DEMO_GAMES = {
       if (!(next.winner || next.draw) && next.turn === prev.turn) {
         const mover = next.turn;
         const skipped = mover === "X" ? "O" : "X";
-        othNote = { a: sideName(skipped), b: sideName(mover) };
+        othNote = { a: skipped, b: mover };
       } else {
         othNote = null;
       }
