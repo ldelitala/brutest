@@ -13,7 +13,7 @@ import { botMove } from "./bot.js";
 import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
-import { createNav, go, isActive, isSerpPnpHash, viewFromHash } from "./nav.js";
+import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
@@ -49,6 +49,8 @@ import {
 import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
   createSnapshot,
+  createSerpSnapshot,
+  createSerpShotSave,
   readSlot,
   writeSlot,
   clearSlot,
@@ -56,15 +58,27 @@ import {
 } from "./savegame.js";
 import { initShellFx, winMoment, fxEnabled } from "./fx.js";
 
-// ---- Save & Resume replay api (DR-11 S-2) ----
+// ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
 // Rebuilds a saved round from its move list. Move ids are stored the way each
-// game records them: ttt cell index, cf4 column, oth row*8+col.
+// game records them: ttt cell index, cf4 column, oth row*8+col, serp a
+// {from,to} pair (a destination alone is ambiguous when two pieces could
+// capture onto the same cell).
 const GAME_API = {
   "tic-tac-toe": { create: createGame, move: playMove },
   "connect-four": { create: createCf4Game, move: dropDisc },
   "othello": {
     create: createOthelloGame,
     move: (g, mv) => placeDisc(g, Math.floor(mv / 8), mv % 8),
+  },
+  "serpents": {
+    create: (startingPlayer) => ({ ...createSerpentsGame(), turn: startingPlayer }),
+    // Strict: a recorded move that no longer matches a legal move throws, so
+    // replaySnapshot rejects the slot instead of replaying a wrong board.
+    move: (g, mv) => {
+      const legal = serpLegalMoves(g).find((m) => m.from === mv.from && m.to === mv.to);
+      if (!legal) throw new Error("unreachable Serpents move");
+      return serpApplyMove(g, legal);
+    },
   },
 };
 
@@ -120,6 +134,7 @@ function show(view) {
   if (isActive(nav, "ttt")) saveTtt();
   if (isActive(nav, "cf4")) saveCf4();
   if (isActive(nav, "oth")) saveOth();
+  if (isActive(nav, "serp")) saveSerp();
   nav = go(nav, view);
   for (const [id, el] of Object.entries(viewEls)) {
     el.hidden = !isActive(nav, id);
@@ -1082,21 +1097,26 @@ const savedGamesEl = document.getElementById("saved-games");
 const savedTttEl = document.getElementById("saved-ttt");
 const savedCf4El = document.getElementById("saved-cf4");
 const savedOthEl = document.getElementById("saved-oth");
+const savedSerpEl = document.getElementById("saved-serp");
 const continueTttBtn = document.getElementById("continue-ttt");
 const continueCf4Btn = document.getElementById("continue-cf4");
 const continueOthBtn = document.getElementById("continue-oth");
+const continueSerpBtn = document.getElementById("continue-serp");
 const discardTttBtn = document.getElementById("discard-ttt");
 const discardCf4Btn = document.getElementById("discard-cf4");
 const discardOthBtn = document.getElementById("discard-oth");
+const discardSerpBtn = document.getElementById("discard-serp");
 
 function renderSaved() {
   const hasTtt = readSlot("tic-tac-toe");
   const hasCf4 = readSlot("connect-four");
   const hasOth = readSlot("othello");
-  if (savedGamesEl) savedGamesEl.hidden = !(hasTtt || hasCf4 || hasOth);
+  const hasSerp = readSlot("serpents");
+  if (savedGamesEl) savedGamesEl.hidden = !(hasTtt || hasCf4 || hasOth || hasSerp);
   if (savedTttEl) savedTttEl.hidden = !hasTtt;
   if (savedCf4El) savedCf4El.hidden = !hasCf4;
   if (savedOthEl) savedOthEl.hidden = !hasOth;
+  if (savedSerpEl) savedSerpEl.hidden = !hasSerp;
 }
 
 continueTttBtn.addEventListener("click", () => {
@@ -1120,6 +1140,13 @@ continueOthBtn.addEventListener("click", () => {
   show("oth");
   restoreOth(slot);
 });
+continueSerpBtn.addEventListener("click", () => {
+  const slot = readSlot("serpents");
+  if (!slot) return;
+  play("enter");
+  show("serp");
+  restoreSerp(slot);
+});
 
 discardTttBtn.addEventListener("click", () => {
   play("menu");
@@ -1134,6 +1161,11 @@ discardCf4Btn.addEventListener("click", () => {
 discardOthBtn.addEventListener("click", () => {
   play("menu");
   clearSlot("othello");
+  renderSaved();
+});
+discardSerpBtn.addEventListener("click", () => {
+  play("menu");
+  clearSlot("serpents");
   renderSaved();
 });
 
@@ -1200,7 +1232,8 @@ let serpFirst = "bone"; // rematch alternates the opening side
 let serpStreaks = createStreak();
 let serpTier = getDifficulty("serp");
 let serpSel = null; // selected piece index, or null
-let serpMoves = [];
+let serpMoves = []; // destination cells (match history shape)
+let serpSnapMoves = []; // {from,to} pairs for the save/resume slot (DR-18 S-3)
 let serpBotThinking = false;
 let serpBotTimer = null;
 // DR-18 S-2: Pass & Play. serpPnp is the persisted hub choice; serpRoundPnp
@@ -1325,6 +1358,7 @@ function serpPlay(mv) {
   serpGame = next;
   serpSel = null;
   serpMoves.push(mv.to);
+  serpSnapMoves.push({ from: mv.from, to: mv.to });
   play("move");
   const status = serpGetStatus(serpGame);
   if (status.winner) {
@@ -1333,6 +1367,7 @@ function serpPlay(mv) {
   }
   if (serpRoundPnp !== "pnp") serpBotTurn();
   serpRender();
+  saveSerp();
 }
 
 function serpSettle(status) {
@@ -1392,11 +1427,13 @@ function serpBotTurn() {
     if (mv) {
       serpGame = serpApplyMove(serpGame, mv);
       serpMoves.push(mv.to);
+      serpSnapMoves.push({ from: mv.from, to: mv.to });
       play("move");
       const next = serpGetStatus(serpGame);
       if (next.winner) serpSettle(next);
     }
     serpRender();
+    saveSerp();
     if (serpGetStatus(serpGame).winner === null && serpGame.turn === "blood") {
       serpBotTurn(); // safety: never stuck mid-turn
     }
@@ -1416,6 +1453,8 @@ function serpStartRound({ flip }) {
   serpGame = { ...createSerpentsGame(), turn: serpFirst };
   serpSel = null;
   serpMoves = [];
+  serpSnapMoves = [];
+  clearSlot("serpents"); // a fresh round overwrites the old saved slot (D-1)
   serpBotThinking = false;
   serpWasOver = false;
   if (serpRoundPnp !== "pnp") serpBotTurn();
@@ -1476,6 +1515,66 @@ for (const btn of serpDiffBtns) {
 }
 
 serpSetMode(serpPnp);
+
+// ---- Save & Resume: Serpents (DR-18 S-3) ----
+// Bot-rematch rounds only: Pass & Play rows skip the save — two humans, one
+// phone, short games, and the save schema is bot-rematch-shaped (documented
+// in the DR-18 decisions). The slot snapshots on every move (human and bot),
+// on nav-away, and when the tab hides or unloads; it clears on a win, a fresh
+// round, or the Home Discard control. Serpents games carry no winner/draw
+// flags, so "in progress" is getStatus(...).winner === null.
+function saveSerp() {
+  if (serpRoundPnp === "pnp") return;
+  if (serpGetStatus(serpGame).winner !== null) {
+    clearSlot("serpents");
+    return;
+  }
+  if (serpSnapMoves.length === 0) return; // a fresh round is not a saved game
+  writeSlot("serpents", createSerpSnapshot({
+    moves: serpSnapMoves,
+    streaks: serpStreaks,
+    tier: serpTier,
+    turn: serpGame.turn,
+    startingPlayer: serpFirst,
+  }));
+}
+
+function restoreSerp(snapshot) {
+  const g = replaySnapshot(snapshot, GAME_API);
+  if (!g || serpGetStatus(g).winner !== null) {
+    clearSlot("serpents"); // corrupt, stale, or a replayed-finished round
+    return false;
+  }
+  serpGame = g;
+  serpSnapMoves = snapshot.moves.map((m) => ({ from: m.from, to: m.to }));
+  serpMoves = serpSnapMoves.map((m) => m.to);
+  serpStreaks = { X: snapshot.streaks.X, O: snapshot.streaks.O };
+  serpFirst = snapshot.startingPlayer;
+  selectSerpTier(snapshot.tier); // the resumed round keeps its difficulty tier
+  serpRoundPnp = "bot"; // saved rounds are bot rematches (P&P never saves)
+  serpSel = null;
+  serpBotThinking = false;
+  serpWasOver = false;
+  if (serpGame.turn === "blood") {
+    serpBotTurn(); // the bot owns blood: re-arm its turn like a live round
+  }
+  serpRender();
+  return true;
+}
+
+// Tab-hide / unload safety net: snapshot whatever round is on screen, so a
+// phone that swipes the tab away mid-match still leaves a Continue row. Each
+// move already saves; this only covers the gap between two moves.
+function saveActiveRound() {
+  if (isActive(nav, "ttt")) saveTtt();
+  if (isActive(nav, "cf4")) saveCf4();
+  if (isActive(nav, "oth")) saveOth();
+  if (isActive(nav, "serp")) saveSerp();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") saveActiveRound();
+});
+window.addEventListener("beforeunload", saveActiveRound);
 
 show("home");
 render();
@@ -2299,6 +2398,28 @@ othRender();
 // Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
 // / #cf4 / #connect-four / #history) lands straight on that page instead of
 // the home intro, so a link (or a screenshot) can show a game board directly.
+// #serp-save / #serp-continue seed a canned mid-game slot when none exists and
+// land on Home, so the S-3 Continue row is on screen without playing a round.
+function seedSerpShotSave() {
+  if (readSlot("serpents")) return; // a real saved round always wins the seed
+  writeSlot("serpents", createSerpShotSave());
+}
+
+// Scroll the saved-games section into the viewport. The row sits well below
+// the hero + tiles on both widths, so without this a screenshot (or a first
+// look) at the top of Home shows the hero and never the Continue row.
+// Instant scroll on purpose: nothing animates, so a shot never catches half.
+function revealSavedGames() {
+  const el = savedGamesEl || document.getElementById("saved-games");
+  if (!el || el.hidden) return;
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ block: "center" });
+    return;
+  }
+  const box = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+  if (box) window.scrollTo({ top: Math.max(0, box.top + (window.scrollY || 0) - 80) });
+}
+
 // "#serp?mid" additionally seeds the board mid-play with a selected piece
 // and a highlighted enemy, so the capture highlight is visible at a glance.
 function serpSeedMidShot() {
@@ -2321,7 +2442,13 @@ function applyHashDeepLink() {
     // #serp-pnp / #pass-play: land straight on a fresh two-human round.
     serpEnterPnp();
   }
+  const isShotSave = isSerpSaveHash(window.location.hash);
+  if (isShotSave) {
+    // #serp-save: seed the Continue-row shot, then Home (renderSaved shows it).
+    seedSerpShotSave();
+  }
   if (deepLinkView) show(deepLinkView);
+  if (isShotSave && deepLinkView === "home") revealSavedGames();
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
   }

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createNav, go, isActive, isSerpPnpHash, viewFromHash } from "../src/nav.js";
+import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "../src/nav.js";
 
 const views = [
   { id: "home", type: "home" },
@@ -80,6 +80,17 @@ describe("Mini Arcade: hash deep-links", () => {
     assert.equal(isSerpPnpHash("#serp"), false);
     assert.equal(isSerpPnpHash("#oth"), false);
     assert.equal(isSerpPnpHash(undefined), false);
+  });
+
+  it("routes the seeded Continue-row deep links to home", () => {
+    assert.equal(viewFromHash("#serp-save", views), "home");
+    assert.equal(viewFromHash("#serp-continue", views), "home");
+    assert.equal(viewFromHash("#Serp-Save", views), "home");
+    assert.equal(isSerpSaveHash("#serp-save"), true);
+    assert.equal(isSerpSaveHash("#serp-continue"), true);
+    assert.equal(isSerpSaveHash("#serp"), false);
+    assert.equal(isSerpSaveHash("#serp-pnp"), false);
+    assert.equal(isSerpSaveHash(undefined), false);
   });
 
   it("ignores a ?query suffix after the alias", () => {
