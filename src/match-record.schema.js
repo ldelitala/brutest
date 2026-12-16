@@ -10,6 +10,8 @@
  * @property {"tic-tac-toe"|"connect-four"|"othello"|"zombie-sweep"} game
  * @property {"X"|"O"|"draw"} result
  * @property {number[]} moves   - Played moves in order (replay source of truth).
+ *   Zombie-sweep only (DR-16 S-2, T-88): a quarantine toggle rides as a
+ *   negative marker (~cell), so a replay rebuilds the flags too.
  * @property {number[]}? initialZombies - Zombie-sweep only (DR-16 S-2): the
  *   starting horde cells, so a replay rebuilds the same city.
  * @property {string} mode      - "Easy" | "Human vs Human".

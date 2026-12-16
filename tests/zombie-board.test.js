@@ -3,6 +3,7 @@
 // wiring must all line up.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createGame, open, toggleFlag } from "../src/zombie-sweep.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -160,6 +161,26 @@ describe("zombie board — HUD, banners and controls", () => {
     assert.match(appSource, /createZomGame\("easy"\)/, "zomGame defaults to easy");
     assert.ok(html.includes('id="zom-difficulty"'), "difficulty selector exists");
     assert.ok(navSource.includes("zombie-sweep"), "hash deep-links know the game");
+  });
+
+  it("the replay keeps quarantined flags: toggles ride the moves as negative markers", () => {
+    assert.match(appSource, /zomMoves\.push\(~i\)/, "zomFlag records the toggle as ~i");
+    assert.match(appSource, /mv < 0 \? zomToggleFlag\(g, ~mv\) : zomOpen\(g, mv\)/, "replay quarantines on negative markers");
+  });
+
+  it("replaying flag+tap keeps the quarantine; tapping blind opens the zombie", () => {
+    // Same encoding the app uses: zomFlag pushes ~i, zomTap pushes i.
+    const s = createGame("easy", () => 0.5); // one zombie repeated until placed
+    const z = [...s.zombies][0];
+    // Faithful replay: zomFlag pushes ~z, replay decodes ~mv before toggling.
+    const marker = ~z;
+    toggleFlag(s, ~marker);
+    open(s, z); // tap while flagged is a no-op
+    assert.equal(s.status, "playing", "flag+tap replay never hits the zombie");
+    // Blind replay (old moves-only record): the tap opens the zombie.
+    const blind = createGame("easy", () => 0.5);
+    open(blind, [...blind.zombies][0]);
+    assert.equal(blind.status, "lost", "a tap without the flag hits the zombie");
   });
 
   it("strings default to Italian with EN ready in the same table", () => {
