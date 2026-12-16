@@ -206,6 +206,21 @@ describe("zombie board — HUD, banners and controls", () => {
     assert.match(zomNew, /zomInitialZombies = \[\.\.\.zomGame\.zombies\]/, "zomNew snapshots the fresh horde");
   });
 
+  it("cell aria-labels localize through the T table, like the chips", () => {
+    const table = appSource.slice(appSource.indexOf("const ZOM_T"), appSource.indexOf("const zomLang"));
+    assert.match(table, /cellZom: "Zombie"/, "IT zombie label");
+    assert.match(table, /cellQuar: "Quarantinato"/, "IT quarantined label");
+    assert.match(table, /cellBlock: "Blocco"/, "IT block label");
+    assert.match(table, /cellZom: "Zombie",[\s\S]*cellQuar: "Quarantined"[\s\S]*cellBlock: "Block"/,
+      "EN labels ready in the same table");
+    assert.match(appSource, /aria-label", t\.cellZom/, "revealed zombie label reads the table");
+    assert.match(appSource, /aria-label", s\.flags\.has\(i\) \? t\.cellQuar : t\.cellBlock/,
+      "closed/flagged labels read the table");
+    assert.ok(!/aria-label", "(Zombie|Quarantined|Block)"/.test(appSource), "no hardcoded EN labels");
+    assert.match(appSource, /aria-label="' \+ ZOM_T\[zomLang\]\.newCity \+ '"/, "retry label reads the table");
+    assert.ok(!/aria-label="New city"/.test(appSource), "retry label not hardcoded");
+  });
+
   it("strings default to Italian with EN ready in the same table", () => {
     assert.match(appSource, /let zomLang = zomReadLang\(\)/, "lang is mutable, resolved from the store");
     assert.match(appSource, /ZOM_LANG_KEY = "brutest-lang"/, "the site language storage key");

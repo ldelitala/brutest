@@ -2017,6 +2017,9 @@ const ZOM_T = {
     lost: "La città è caduta",
     lostT: (cap) => `L'infezione ha superato il ${cap}%. Riprova — vai più veloce.`,
     lostZom: "Hai aperto uno zombie. La città è caduta.",
+    cellZom: "Zombie",
+    cellQuar: "Quarantinato",
+    cellBlock: "Blocco",
   },
   en: {
     sub: "Clear every safe block before the infection takes the city.",
@@ -2038,6 +2041,9 @@ const ZOM_T = {
     lost: "The city has fallen",
     lostT: (cap) => `Infection passed ${cap}%. Try again — move faster.`,
     lostZom: "You opened a zombie. The city has fallen.",
+    cellZom: "Zombie",
+    cellQuar: "Quarantined",
+    cellBlock: "Block",
   },
 };
 // The site language lives in one guarded storage slot ("brutest-lang",
@@ -2139,7 +2145,7 @@ function zomLabels() {
 function zomBannerRebuild() {
   zomBannerEl.innerHTML =
     '<h2 id="zom-banner-title"></h2><p id="zom-banner-text"></p>' +
-    '<button id="zom-retry" type="button" class="btn" aria-label="New city">↻</button>';
+    '<button id="zom-retry" type="button" class="btn" aria-label="' + ZOM_T[zomLang].newCity + '">↻</button>';
   zomBannerTitleEl = document.getElementById("zom-banner-title");
   zomBannerTextEl = document.getElementById("zom-banner-text");
 }
@@ -2164,7 +2170,7 @@ function zomRender() {
       cell.classList.add("zom");
       if (s.hit === i) cell.classList.add("hit");
       cell.innerHTML = '<svg viewBox="0 0 60 100" aria-hidden="true"><use href="#zombie"/></svg>';
-      cell.setAttribute("aria-label", "Zombie");
+      cell.setAttribute("aria-label", t.cellZom);
     } else if (s.opened.has(i)) {
       cell.classList.add("open");
       const n = zomCount(s, i);
@@ -2187,7 +2193,7 @@ function zomRender() {
         wins += `<span class="w${on ? " lit" + (hot && i % 8 === 0 ? " red" : "") : ""}"></span>`;
       }
       cell.innerHTML = `<span class="bldg"><span class="roof"></span><span class="wins" style="--cols:${cols}">${wins}</span></span>`;
-      cell.setAttribute("aria-label", s.flags.has(i) ? "Quarantined" : "Block");
+      cell.setAttribute("aria-label", s.flags.has(i) ? t.cellQuar : t.cellBlock);
     }
     if (s.fresh.has(i)) cell.classList.add("new");
     cell.disabled = over;
