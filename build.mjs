@@ -31,3 +31,9 @@ for (const name of await readdir(SRC)) {
 }
 
 console.log(`built dist/ (v${VERSION})`);
+
+// T-98: force revalidation on Cloudflare Pages. Without cache headers the
+// browser/edge served stale i18n.js and app.js across releases (the v2.3.0
+// hotfix: old version kicker, raw hub.tile.zom.title key, dead Zombie tile).
+// Pages reads this file and applies the rule to every path.
+await writeFile(join(DIST, "_headers"), "/*\n  Cache-Control: no-cache\n");
