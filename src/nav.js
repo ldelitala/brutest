@@ -45,6 +45,9 @@ const HASH_ALIASES = {
   zombie: "zom",
   "zombie-sweep": "zom",
   history: "history",
+  // Ledger-page aliases (T-113 re-shoot): "Registro" opens the same page.
+  ledger: "history",
+  registro: "history",
   // Scores page (DR-16 S-2): the high-scores/leaderboard tables open directly,
   // so a link (or a screenshot) can show where a zombie win lands.
   scores: "scores",
@@ -76,4 +79,20 @@ export function viewFromHash(hash, views = []) {
   const id = HASH_ALIASES[hash.replace(/^#/, "").split("?")[0].trim().toLowerCase()];
   if (!id) return null;
   return views.some((v) => v.id === id) ? id : null;
+}
+
+// Scroll-target hashes (T-113 re-shoot): names a block on Home that should be
+// scrolled into the viewport at load, so on-screen captures show the animated
+// elements (the trophy-shelf sway) instead of only the hero landing. Returns
+// "trophy" for #trophy/#shelf/#trophy-shelf/#badges, else null. Never throws.
+const SCROLL_ALIASES = {
+  trophy: "trophy",
+  shelf: "trophy",
+  "trophy-shelf": "trophy",
+  badges: "trophy",
+};
+
+export function hashScrollTarget(hash) {
+  if (typeof hash !== "string") return null;
+  return SCROLL_ALIASES[hash.replace(/^#/, "").split("?")[0].trim().toLowerCase()] ?? null;
 }

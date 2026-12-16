@@ -13,7 +13,7 @@ import { botMove } from "./bot.js";
 import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
-import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
+import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash, hashScrollTarget } from "./nav.js";
 import { play, gamePlay, playCue, setMuted, isMuted } from "./sound.js";
 import { createMusicPlayer, isMusicOn, setMusicOn } from "./music.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
@@ -3096,8 +3096,45 @@ function serpSeedMidShot() {
   serpRender();
 }
 
+// Reveal a deep-link block after the page has loaded, painted and settled.
+// Used by the #serp-save shot seed: the boot-time scrollIntoView used to land
+// in the cold-load frame, and cold captures of the scrolled document (headless
+// screenshot pipelines that grab the frame right after load) rendered the whole
+// page black. (#trophy no longer scrolls at all — it collapses the hero and
+// lifts the shelf, see .trophy-focus.) Waiting for load + a short settle + one
+// fresh frame means the cold frame paints the top of the page and the scroll
+// lands after it, settled.
+const REVEAL_SETTLE_MS = 220;
+
+function revealAfterSettle(win, doc, fn) {
+  const frame = (next) => {
+    if (win && typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(next);
+    else setTimeout(next, 0);
+  };
+  const settle = () => frame(() => frame(fn));
+  const loading = doc && doc.readyState && doc.readyState !== "complete";
+  if (loading && win && typeof win.addEventListener === "function") {
+    win.addEventListener("load", () => setTimeout(settle, REVEAL_SETTLE_MS));
+    return;
+  }
+  setTimeout(settle, REVEAL_SETTLE_MS);
+}
+
+function pinTopOverFrames(win, frames = 2) {
+  // T-113 QA: keep the page at scrollY 0 across the next frames, in case the
+  // browser's native anchor scroll (:target) runs after this handler.
+  const pin = (n) => {
+    win.scrollTo(0, 0);
+    if (n > 0 && typeof win.requestAnimationFrame === "function") {
+      win.requestAnimationFrame(() => pin(n - 1));
+    }
+  };
+  pin(frames);
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
+  const scrollTarget = hashScrollTarget(window.location.hash);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
     // #serp-pnp / #pass-play: land straight on a fresh two-human round.
     serpEnterPnp();
@@ -3108,7 +3145,21 @@ function applyHashDeepLink() {
     seedSerpShotSave();
   }
   if (deepLinkView) show(deepLinkView);
-  if (isShotSave && deepLinkView === "home") revealSavedGames();
+  if (isShotSave && deepLinkView === "home") revealAfterSettle(window, document, () => revealSavedGames());
+  homePageEl.classList.toggle("trophy-focus", scrollTarget === "trophy");
+  if (scrollTarget === "trophy") {
+    // #trophy/#shelf: Home, shelf at the top (T-113 re-shoot). Never scroll:
+    // an instant OR settled boot-time scrollIntoView left the page at
+    // scrollY > 0, and headless cold captures of the scrolled surface
+    // composited stale black frames (the whole page black at desktop 1280 —
+    // the same artifact T-112 fixed on #profile). Instead .trophy-focus
+    // collapses the graveyard hero and lifts the shelf section, so the shelf
+    // paints at the top with the page at scrollY 0, at any width. The hash is
+    // stripped so the native anchor scroll never runs either.
+    show("home");
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    pinTopOverFrames(window);
+  }
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
   }

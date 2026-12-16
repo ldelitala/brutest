@@ -280,7 +280,7 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     removeItem: (k) => sessionStore.delete(k),
     clear: () => sessionStore.clear(),
   };
-  return {
+  const win = {
     document,
     location: { hash, href: "http://localhost/#" + hash, pathname: "/", search: "" },
     localStorage,
@@ -288,6 +288,15 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     innerWidth: 1280,
     innerHeight: 800,
     devicePixelRatio: 1,
+    // history.replaceState (T-113 trophy deep link strips the hash): keep the
+    // stub's location in step, like a real browser's history API.
+    history: {
+      replaceState(_state, _title, url) {
+        const next = String(url ?? "");
+        win.location.hash = next.includes("#") ? next.slice(next.indexOf("#") + 1) : "";
+        win.location.href = "http://localhost/" + (win.location.hash ? "#" + win.location.hash : "");
+      },
+    },
     scrollTo() {},
     // Unref'd timers: real-clock timers that never hold the test process open
     // (greeting holds, fallback cleanups). They fire while the loop is busy.
@@ -306,6 +315,7 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     _listeners: new Map(),
     _fire(type, event = {}) { this._listeners.get(type)?.(event); },
   };
+  return win;
 }
 
 // Install stubs as globals for a dynamic `import()` of src/app.js. Returns a
