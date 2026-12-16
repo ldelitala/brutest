@@ -1,6 +1,7 @@
 // src/sound.js
-// Zombie sound engine: synthesized Web Audio for move|win|draw|menu|enter|nav,
-// plus a persistent mute flag stored in localStorage (key "brutest-muted").
+// Zombie sound engine: synthesized Web Audio for move|win|draw|loss|menu|
+// enter|nav, per-game voice characters, per-play pitch jitter, and a
+// persistent mute flag stored in localStorage (key "brutest-muted").
 //
 // Sounds are built from a formant-filtered voice: a sawtooth "glottal" buzz
 // runs through three bandpass formants (the throat/mouth resonances that make
@@ -16,7 +17,7 @@
 // access is guarded so the module runs in Node tests without a browser.
 
 export const MUTE_KEY = "brutest-muted";
-export const SOUND_KINDS = ["move", "win", "draw", "menu", "enter", "nav"];
+export const SOUND_KINDS = ["move", "win", "draw", "loss", "menu", "enter", "nav"];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
 // (Node/tests or blocked browser storage). Returns null when unusable.
@@ -65,6 +66,26 @@ export function setMuted(muted, storage = defaultStorage()) {
   return value;
 }
 
+// ---- Voice characters (T-102) ----
+// Every sound jitters its pitch/formants slightly per play, so a long session
+// never marches on one fixed note. In-game sounds (move|win|draw|loss) also
+// take a per-game "pack" that reshapes the voice: ttt sounds wiry and high,
+// cf4 heavy and low, oth smooth and dark, zom carries a grave rasp, serp
+// slithers with a wider wobble. UI sounds (menu|enter|nav) stay neutral.
+const NEUTRAL = Object.freeze({ pitch: 1, formants: 1, breath: 1, jitter: 0.05, rasp: 0 });
+
+const GAME_PACKS = {
+  ttt: { pitch: 1.16, formants: 1.2, breath: 0.8, jitter: 0.06, rasp: 0 },
+  cf4: { pitch: 0.84, formants: 0.85, breath: 1.1, jitter: 0.04, rasp: 0 },
+  oth: { pitch: 1.0, formants: 1.05, breath: 1.2, jitter: 0.05, rasp: 0 },
+  zom: { pitch: 0.92, formants: 1.0, breath: 1.3, jitter: 0.05, rasp: 0.18 },
+  serp: { pitch: 1.06, formants: 1.5, breath: 1.0, jitter: 0.09, rasp: 0 },
+};
+
+function resolveShape(game) {
+  return GAME_PACKS[game] ?? NEUTRAL;
+}
+
 // ---- Web Audio synthesis helpers (browser only) ----
 
 // Minimum fades every voice/layer gets. An instant start reads as a click, and
@@ -102,7 +123,10 @@ function noiseLayer(
     rasp = 0,
     raspRate = 7,
   },
+  s = NEUTRAL,
 ) {
+  // Noise sweeps follow the pack's register, with the per-play jitter.
+  const pf = s.pitch * (1 + (Math.random() * 2 - 1) * s.jitter);
   const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
   const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -115,7 +139,7 @@ function noiseLayer(
 
   const filter = ctx.createBiquadFilter();
   filter.type = type;
-  filter.frequency.value = freq;
+  filter.frequency.value = freq * pf;
   filter.Q.value = q;
 
   const g = ctx.createGain();
@@ -123,8 +147,8 @@ function noiseLayer(
   fadeGain(g.gain, t0, dur, gain, { attack, release });
 
   if (endFreq !== null) {
-    filter.frequency.setValueAtTime(freq, t0);
-    filter.frequency.exponentialRampToValueAtTime(endFreq, t0 + dur);
+    filter.frequency.setValueAtTime(freq * pf, t0);
+    filter.frequency.exponentialRampToValueAtTime(endFreq * pf, t0 + dur);
   }
 
   src.connect(filter).connect(g).connect(ctx.destination);
@@ -167,8 +191,11 @@ function zombieVoice(
     release = 0.24,
     echo = 0,
   },
+  s = NEUTRAL,
 ) {
   const t0 = ctx.currentTime + delay;
+  // The pack sets the register; jitter gives every play its own slight detune.
+  const jit = () => 1 + (Math.random() * 2 - 1) * s.jitter;
 
   const master = ctx.createGain();
   fadeGain(master.gain, t0, dur, gain, { attack, release });
@@ -182,10 +209,10 @@ function zombieVoice(
 
   const glottal = ctx.createOscillator();
   glottal.type = "sawtooth";
-  glottal.frequency.setValueAtTime(pitch[0][1], t0);
+  glottal.frequency.setValueAtTime(pitch[0][1] * s.pitch * jit(), t0);
   for (let i = 1; i < pitch.length; i++) {
     glottal.frequency.exponentialRampToValueAtTime(
-      pitch[i][1],
+      pitch[i][1] * s.pitch * jit(),
       t0 + pitch[i][0] * dur,
     );
   }
@@ -194,12 +221,13 @@ function zombieVoice(
   formants.forEach((freq, i) => {
     const formant = ctx.createBiquadFilter();
     formant.type = "bandpass";
-    formant.frequency.value = freq;
+    const f = freq * s.formants * jit();
+    formant.frequency.value = f;
     formant.Q.value = i === 0 ? 5.5 : 8;
     if (formantsEnd) {
-      formant.frequency.setValueAtTime(freq, t0);
+      formant.frequency.setValueAtTime(f, t0);
       formant.frequency.exponentialRampToValueAtTime(
-        formantsEnd[i],
+        formantsEnd[i] * s.formants * jit(),
         t0 + dur * 0.9,
       );
     }
@@ -224,12 +252,12 @@ function zombieVoice(
   if (breath > 0) {
     noiseLayer(ctx, {
       dur: Math.min(dur, 0.55),
-      gain: breath,
+      gain: breath * s.breath,
       freq: 900,
       type: "highpass",
       delay,
       attack: 0.08,
-    });
+    }, s);
   }
 
   // A quieter, shorter answer voice reads as a cavern echo, not a second zombie.
@@ -245,7 +273,7 @@ function zombieVoice(
       vibrato: vibrato * 1.1,
       wobble: wobble * 0.7,
       echo: 0,
-    });
+    }, s);
   }
 
   return t0 + dur;
@@ -254,7 +282,7 @@ function zombieVoice(
 // move: wet squelch — a short damp noise burst plus a clipped little grunt.
 // Quick and quiet enough to fire on every move, but still swells in and tails
 // off instead of clicking on and off.
-function playMove(ctx) {
+function playMove(ctx, s = NEUTRAL) {
   noiseLayer(ctx, {
     dur: 0.24,
     gain: 0.34,
@@ -263,7 +291,8 @@ function playMove(ctx) {
     q: 1.6,
     attack: 0.03,
     release: 0.18,
-  });
+    rasp: s.rasp,
+  }, s);
   zombieVoice(ctx, {
     dur: 0.28,
     gain: 0.3,
@@ -277,12 +306,12 @@ function playMove(ctx) {
     wobble: 5,
     attack: 0.03,
     release: 0.18,
-  });
+  }, s);
 }
 
 // win: a long, rising-then-falling groan. The formants slide from an "oo" into
 // an open "aah" and back, which is what makes it read as a voice, not a sting.
-function playWin(ctx) {
+function playWin(ctx, s = NEUTRAL) {
   zombieVoice(ctx, {
     dur: 1.45,
     gain: 0.52,
@@ -300,12 +329,47 @@ function playWin(ctx) {
     attack: 0.06,
     release: 0.4,
     echo: 0.14,
-  });
+  }, s);
+}
+
+// loss: the counterparty's win lands on the human — a deep death wail. The
+// voice starts mid-throat and slides down past the bottom into a slow, breathy
+// collapse, over a low settling rumble. Bigger and lower than the draw rattle,
+// and clearly a fall, not a rattle.
+function playLoss(ctx, s = NEUTRAL) {
+  zombieVoice(ctx, {
+    dur: 1.25,
+    gain: 0.5,
+    pitch: [
+      [0, 78],
+      [0.4, 52],
+      [1, 30],
+    ],
+    formants: [300, 700, 1900],
+    formantsEnd: [240, 560, 1500],
+    breath: 0.14,
+    vibrato: 4.4,
+    wobble: 4.5,
+    attack: 0.07,
+    release: 0.5,
+    echo: 0.12,
+  }, s);
+  noiseLayer(ctx, {
+    delay: 0.15,
+    dur: 1.05,
+    gain: 0.16,
+    freq: 220,
+    endFreq: 90,
+    q: 0.8,
+    type: "lowpass",
+    attack: 0.12,
+    release: 0.5,
+  }, s);
 }
 
 // draw: a dying rattle — a low groan under a gated noise rattle that slows as
 // the breath runs out.
-function playDraw(ctx) {
+function playDraw(ctx, s = NEUTRAL) {
   zombieVoice(ctx, {
     dur: 0.78,
     gain: 0.34,
@@ -321,7 +385,7 @@ function playDraw(ctx) {
     wobble: 4,
     attack: 0.05,
     release: 0.32,
-  });
+  }, s);
 
   const steps = 8;
   const step = 0.072;
@@ -335,7 +399,7 @@ function playDraw(ctx) {
   src.buffer = buffer;
   const filter = ctx.createBiquadFilter();
   filter.type = "bandpass";
-  filter.frequency.value = 640;
+  filter.frequency.value = 640 * s.pitch;
   filter.Q.value = 3;
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t0);
@@ -485,6 +549,7 @@ const PLAYERS = {
   move: playMove,
   win: playWin,
   draw: playDraw,
+  loss: playLoss,
   menu: playMenu,
   enter: playEnter,
   nav: playNav,
@@ -504,17 +569,26 @@ function getContext() {
   }
 }
 
-// play(kind): kind ∈ move|win|draw|menu|enter|nav. Tests may pass an explicit fake
-// AudioContext (ctx) and storage; otherwise a browser AudioContext is created
-// lazily. Silently no-ops when muted or when no audio is available. Never throws.
-export function play(kind, ctx = null, storage = defaultStorage()) {
+// play(kind): kind ∈ move|win|draw|loss|menu|enter|nav. game (optional) picks
+// a per-game voice character (ttt|cf4|oth|zom|serp). Tests may pass an explicit
+// fake AudioContext (ctx) and storage; otherwise a browser AudioContext is
+// created lazily. Silently no-ops when muted or when no audio is available.
+// Never throws.
+export function play(kind, ctx = null, storage = defaultStorage(), game = null) {
   if (!SOUND_KINDS.includes(kind)) return;
   if (isMuted(storage)) return; // muted: no sound
   const ac = ctx || getContext();
   if (!ac) return; // no AudioContext (Node/tests): safe no-op
   try {
-    PLAYERS[kind](ac);
+    PLAYERS[kind](ac, resolveShape(game));
   } catch {
     // audio synthesis failed (e.g. context suspended): stay silent
   }
+}
+
+// gamePlay(kind, game): call-site handle for in-game sounds — same safety as
+// play(), with the storage/ctx plumbing hidden. Unknown kinds/games no-op or
+// fall back to the shared voice.
+export function gamePlay(kind, game, storage = defaultStorage(), ctx = null) {
+  return play(kind, ctx, storage, game);
 }
