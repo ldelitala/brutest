@@ -19,7 +19,7 @@ describe("DR-12 game skins — tic-tac-toe zombie pass", () => {
 
   it("the bot is labelled Zombie with a head avatar", () => {
     assert.ok(html.includes("zombie-avatar"), "zombie head avatar exists");
-    assert.match(appSource, /"Zombie"/, "bot label becomes Zombie");
+    assert.match(appSource, /t\("score\.zombie"\)/, "bot label becomes Zombie (i18n key)");
   });
 
   it("loss shows the INFECTED band and a zombie hand grab", () => {
