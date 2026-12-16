@@ -18,7 +18,7 @@ export function recordMatch(history, match) {
 // per D-4, so it never gets a name). Replay still uses only `moves` + `game`
 // (+ `initialZombies` for zombie-sweep, when present; zombie-sweep moves carry
 // negative quarantine markers, ~cell, so a replay rebuilds the flags too).
-export function buildAttributedMatch({ id, timestamp, game, result, moves, mode, sides, avatar, initialZombies }) {
+export function buildAttributedMatch({ id, timestamp, game, result, moves, mode, sides, avatar, initialZombies, infections }) {
   const players = [];
   if (sides && sides.X) players.push({ side: "X", name: sides.X, avatar });
   if (sides && sides.O) players.push({ side: "O", name: sides.O });
@@ -38,6 +38,7 @@ export function buildAttributedMatch({ id, timestamp, game, result, moves, mode,
     players,
     winnerName,
     ...(Array.isArray(initialZombies) ? { initialZombies: [...initialZombies] } : {}),
+    ...(Array.isArray(infections) ? { infections: [...infections] } : {}),
   };
 }
 

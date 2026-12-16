@@ -26,6 +26,7 @@ function mk(w, h, opts = {}) {
     opened: new Set(opts.opened ?? []),
     flags: new Set(opts.flags ?? []),
     fresh: new Set(),
+    infections: opts.infections ?? [],
     movesLeft: opts.movesLeft ?? 2,
     moves: 0,
     status: "playing",
@@ -153,7 +154,7 @@ describe("zombie-sweep engine — rumble", () => {
     // (neighbours of 0: 1,3,4; of 8: 4,5,7) except 4 -> only 4 can infect.
     const s = mk(3, 3, { zombies: [0, 8], rumbleEvery: 1, cap: 90 });
     for (const i of [1, 3, 5, 7]) toggleFlag(s, i);
-    rumble(s, () => 0);
+    rumble(s, (c) => c[0]);
     assert.ok(s.zombies.has(4));
     for (const i of [1, 3, 5, 7]) assert.ok(!s.zombies.has(i));
   });
@@ -165,14 +166,39 @@ describe("zombie-sweep engine — rumble", () => {
     const s = mk(5, 5, { zombies: [0, 24], cap: 90 });
     for (const i of [0, 18, 19, 23]) s.flags.add(i);
     s.opened.add(1); // count(1)=1, flaggedAround(1)=1 (zombie 0) -> satisfied
-    rumble(s, () => 0);
+    rumble(s, (c) => c[0]);
     assert.equal(s.zombies.size, 2); // nothing infects: all shielded or flagged
     // Control: un-flag corner 0 so number 1 goes unsatisfied; 5 becomes the
     // only candidate left (6 is unflagged too but comes later in scan order).
     s.flags.delete(0);
-    rumble(s, () => 0);
+    rumble(s, (c) => c[0]);
     assert.equal(s.zombies.size, 3);
     assert.ok([5, 6].includes([...s.fresh][0]));
+  });
+
+  it("picks the exact target the hook returns (replay determinism)", () => {
+    // 3x3, zombie at 0: candidates are its neighbours [1, 3, 4].
+    const s = mk(3, 3, { zombies: [0], rumbleEvery: 1, cap: 90 });
+    rumble(s, (c) => c[2]);
+    assert.ok(s.zombies.has(4));
+    assert.deepEqual([...s.infections], [4]);
+    assert.deepEqual([...s.fresh], [4]);
+  });
+
+  it("open forwards the pick hook to the rumble", () => {
+    const s = mk(3, 3, { zombies: [0], rumbleEvery: 1, cap: 90, movesLeft: 1 });
+    open(s, 4, (c) => c[0]); // candidates after opening 4: [1, 3]
+    assert.equal(s.moves, 1);
+    assert.deepEqual([...s.infections], [1]);
+    assert.ok(s.zombies.has(1));
+  });
+
+  it("a hook target outside the candidates falls back to a legal random pick", () => {
+    const s = mk(3, 3, { zombies: [0], rumbleEvery: 1, cap: 90 });
+    rumble(s, () => -1);
+    assert.equal(s.zombies.size, 2);
+    assert.equal(s.infections.length, 1);
+    assert.ok([1, 3, 4].includes(s.infections[0]));
   });
 
   it("defers when no candidate qualifies and retries on the next move", () => {
@@ -187,7 +213,7 @@ describe("zombie-sweep engine — rumble", () => {
     assert.equal(s.movesLeft, 0); // counter stays at 0 while deferred
     // Retry: unflag 1 and the rumble takes it.
     s.flags.delete(1);
-    rumble(s, () => 0);
+    rumble(s, (c) => c[0]);
     assert.ok(s.zombies.has(1));
     assert.equal(s.zombies.size, zBefore + 1);
   });
@@ -203,7 +229,7 @@ describe("zombie-sweep engine — infection cap and win", () => {
   it("reaching the cap loses the city", () => {
     // 4x4 grid, cap 20% -> 4 zombies = 25% >= cap. One rumble crosses it.
     const s = mk(4, 4, { zombies: [0, 5, 10], cap: 20, rumbleEvery: 1 });
-    rumble(s, () => 0);
+    rumble(s, (c) => c[0]);
     assert.equal(s.zombies.size, 4);
     assert.equal(infectionPct(s), 25);
     assert.equal(s.status, "lost");

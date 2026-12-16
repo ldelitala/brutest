@@ -111,9 +111,11 @@ describe("DR-12 game skins — shared constraints", () => {
       const src = readFileSync(join(here, "..", "src", f), "utf8");
       assert.ok(!/zombie|infection|clot|blaze/.test(src), `${f} has no skin code`);
     }
-    // history.js gained zombie-sweep replay support in DR-16 S-2, but no skin code.
+    // history.js gained zombie-sweep replay support in DR-16 S-2 (and the
+    // infection replay log in T-90), but no skin code: "infections" there is
+    // a game term, so the skin check looks for the skin tokens only.
     const history = readFileSync(join(here, "..", "src", "history.js"), "utf8");
-    assert.ok(!/infection|clot|blaze/.test(history), "history.js has no skin code");
+    assert.ok(!/clot|blaze|zombie-meter/.test(history), "history.js has no skin code");
   });
 
   it("all skin motion dies under prefers-reduced-motion", () => {

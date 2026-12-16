@@ -14,6 +14,9 @@
  *   negative marker (~cell), so a replay rebuilds the flags too.
  * @property {number[]}? initialZombies - Zombie-sweep only (DR-16 S-2): the
  *   starting horde cells, so a replay rebuilds the same city.
+ * @property {number[]}? infections - Zombie-sweep only (T-90): the rumble-
+ *   infected cells in order, so a replay re-plays the same infections and
+ *   lands on the same win/loss. Absent on legacy rows (random fallback).
  * @property {string} mode      - "Easy" | "Human vs Human".
  * @property {Array<{side:"X"|"O", name:string, avatar?:string}>} players
  * @property {string} winnerName - Identity name of the winner, or "Rival"; "draw" → "".

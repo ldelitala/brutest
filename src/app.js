@@ -1836,9 +1836,20 @@ function replayMatch(id) {
         ? { kind: "zom", state: { zomGame: cloneZom(zomGame), zomTier } }
         : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
+  // Zombie replay re-plays the recorded rumble infections in order, so the
+  // replayed city lands on the same win/loss as the recorded run (T-90).
+  // Legacy rows without the log fall back to random picks, as before.
+  const zomReplayQ = isZom && Array.isArray(match.infections) ? [...match.infections] : [];
+  const zomReplayPick = (cands) => {
+    const t = zomReplayQ[0];
+    return t !== undefined && cands.includes(t)
+      ? t
+      : cands[Math.floor(Math.random() * cands.length) % cands.length];
+  };
   if (isZom) {
     // Zombie replay rebuilds the same city from the recorded starting horde;
-    // the rumble spreads on its own, so later infections may differ.
+    // the rumbles re-play the recorded infections, so the city matches the
+    // recorded run exactly.
     g = createZomGame(tierFromZomMode(match.mode));
     if (Array.isArray(match.initialZombies)) g.zombies = new Set(match.initialZombies);
   } else if (isOth) {
@@ -1861,7 +1872,13 @@ function replayMatch(id) {
     }
     const mv = match.moves[i];
     if (isOth) othPrevBoard = g.board;
-    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : isZom ? (mv < 0 ? zomToggleFlag(g, ~mv) : zomOpen(g, mv)) : placeDisc(g, Math.floor(mv / 8), mv % 8);
+    if (isZom) {
+      const infectsBefore = g.infections.length;
+      g = mv < 0 ? zomToggleFlag(g, ~mv) : zomOpen(g, mv, zomReplayPick);
+      if (g.infections.length > infectsBefore) zomReplayQ.shift();
+    } else {
+      g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : placeDisc(g, Math.floor(mv / 8), mv % 8);
+    }
     i++;
     if (isTtt) {
       game = g;
@@ -2013,6 +2030,7 @@ function cloneZom(s) {
     opened: new Set(s.opened),
     flags: new Set(s.flags),
     fresh: new Set(s.fresh),
+    infections: [...(s.infections ?? [])],
   };
 }
 
@@ -2177,6 +2195,7 @@ function recordZomMatch() {
     sides: resolveSides(false, displayName(identity)),
     avatar: identityAvatar,
     initialZombies: [...zomInitialZombies],
+    infections: [...zomGame.infections],
   }));
 }
 
