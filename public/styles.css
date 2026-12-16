@@ -717,8 +717,11 @@ h2 {
 }
 
 /* ---------- Zombie pack picker (DR-22) ---------- */
-/* Full-width rows inside the wrapping profile-fields column. */
+/* Full-width rows inside the wrapping profile-fields column.
+   .pack-head is the #profile/#pack deep-link target: clear the sticky header
+   so the count badge + grid land at the top of the viewport. */
 .pack-head {
+  scroll-margin-top: 64px;
   width: 100%;
   display: flex;
   justify-content: space-between;

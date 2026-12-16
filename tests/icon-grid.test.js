@@ -110,19 +110,29 @@ describe("DR-22 zombie pack picker (rendered home page)", () => {
     }
   });
 
-  it("#profile deep-link scrolls the profile card (grid) into view on load", async () => {
+  it("#profile deep-link scrolls the pack row (badge + grid) into view on load", async () => {
     const reenv = await boot(undefined, { hash: "#profile" });
     try {
-      const card = reenv.document.getElementById("profile");
-      assert.ok(card, "profile card carries the deep-link id");
-      assert.ok(card._scrolledIntoView, "boot scrolled the profile card into view");
+      const packHead = reenv.document.querySelector("#profile .pack-head");
+      assert.ok(packHead, "profile card carries the pack row");
+      assert.ok(packHead._scrolledIntoView, "boot scrolled the pack row into view");
       assert.equal(cells(reenv.document).length, ZOMBIE_PACK.length, "grid built on the deep-linked page");
     } finally {
       reenv.restore();
     }
   });
 
+  it("#pack alias deep-links to the same pack row", async () => {
+    const reenv = await boot(undefined, { hash: "#pack" });
+    try {
+      const packHead = reenv.document.querySelector("#profile .pack-head");
+      assert.ok(packHead._scrolledIntoView, "#pack scrolls the pack row");
+    } finally {
+      reenv.restore();
+    }
+  });
+
   it("plain cold load does not scroll — hero stays first", () => {
-    assert.ok(!doc.getElementById("profile")._scrolledIntoView, "no scroll without the hash");
+    assert.ok(!doc.querySelector("#profile .pack-head")._scrolledIntoView, "no scroll without the hash");
   });
 });

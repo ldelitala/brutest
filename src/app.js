@@ -2990,11 +2990,14 @@ function serpSeedMidShot() {
   serpRender();
 }
 
-// Section deep-link: "#profile" is not a nav view, it scrolls the home-page
-// profile card (icon pack grid) into view — below the sticky header.
+// Section deep-link: "#profile" (alias "#pack") is not a nav view — it scrolls
+// the home-page "Zombie pack" row (count badge + icon grid) to the top of the
+// viewport, so the grid fills the screen at any width. The pack row sits
+// below the sticky header (scroll-margin-top).
 function hashSectionTarget() {
   const slug = window.location.hash.replace(/^#/, "").split("?")[0].trim().toLowerCase();
-  return slug === "profile" ? document.getElementById("profile") : null;
+  if (slug !== "profile" && slug !== "pack") return null;
+  return document.querySelector("#profile .pack-head") || document.getElementById("profile");
 }
 
 function applyHashDeepLink() {
