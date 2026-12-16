@@ -18,7 +18,8 @@ import { play, gamePlay, playCue, setMuted, isMuted } from "./sound.js";
 import { createMusicPlayer, isMusicOn, setMusicOn } from "./music.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
-import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
+import { readIdentity, writeIdentity, displayName, initialsOf, isAvatar, DEFAULT_PLAYER_NAME } from "./identity.js";
+import { ZOMBIE_PACK, PACK_IDS, PACK_PATH } from "./icons-pack.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
 import { initGreeting } from "./greeting.js";
 import { renderChampionShrine } from "./tombstone.js";
@@ -459,12 +460,14 @@ const identitySkipBtn = document.getElementById("identity-skip-btn");
 const profileAvatarEl = document.getElementById("profile-avatar");
 const profileNameEl = document.getElementById("profile-name");
 const identitySaveBtn = document.getElementById("identity-save-btn");
-const avatarOptionEls = document.querySelectorAll(".avatar-option");
+const profileCardEl = document.getElementById("profile");
+const profileFieldsEl = document.querySelector(".profile-fields");
 const topNameEl = document.getElementById("top-name");
 const topAvatarEl = document.getElementById("top-avatar");
+const whoChipEl = document.getElementById("who-chip");
 
 let identity = readIdentity();
-let identityAvatar = AVATARS.includes(identity.avatar) ? identity.avatar : "initials";
+let identityAvatar = isAvatar(identity.avatar) ? identity.avatar : "initials";
 let promptDismissed = false;
 
 // Procedural avatar marks only — initials text or inline bone/blood SVG, no
@@ -475,47 +478,184 @@ const AVATAR_MARKS = {
   blood: `<svg class="avatar-svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path style="fill: var(--o)" d="M24 6 C33 18 39 26 39 33 a15 15 0 0 1 -30 0 C9 26 15 18 24 6 Z"/></svg>`,
 };
 
+function avatarMarkup(avatar, opts = {}) {
+  if (PACK_IDS.has(avatar)) {
+    // Zombie-pack mark (DR-22): CSS-masked SVG, recolored with the palette
+    // like the Othello tokens. Path is root-relative — ships in dist/ too.
+    const path = PACK_PATH(avatar);
+    const cls = opts.small ? "avatar-mark top-avatar-mark" : "avatar-mark";
+    return `<span class="${cls}" style="mask-image:url(${path});-webkit-mask-image:url(${path})"></span>`;
+  }
+  if (avatar === "initials") {
+    return AVATAR_MARKS.initials(initialsOf({ name: opts.name }));
+  }
+  return AVATAR_MARKS[avatar]; // legacy bone/blood stored identities
+}
+
 function renderAvatar() {
   if (!profileAvatarEl) return;
-  if (identityAvatar === "initials") {
-    const previewName = profileNameEl ? profileNameEl.value : identity.name;
-    profileAvatarEl.innerHTML = AVATAR_MARKS.initials(initialsOf({ name: previewName }));
-  } else {
-    profileAvatarEl.innerHTML = AVATAR_MARKS[identityAvatar];
-  }
+  const previewName = profileNameEl ? profileNameEl.value : identity.name;
+  profileAvatarEl.innerHTML = avatarMarkup(identityAvatar, { name: previewName });
 }
 
 function renderIdentity() {
   if (topNameEl) topNameEl.textContent = humanName();
-  if (topAvatarEl) topAvatarEl.textContent = initialsOf(identity);
+  // T-116: the top-right user icon carries the picked avatar — the pack mark
+  // (or initials), not the initials-only chip of the old top bar.
+  if (topAvatarEl) topAvatarEl.innerHTML = avatarMarkup(identityAvatar, { name: identity.name, small: true });
   const hasIdentity = identity.name.trim() !== "";
   if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
   if (profileNameEl) profileNameEl.value = identity.name;
-  avatarOptionEls.forEach((btn) => {
-    const active = btn.dataset.avatar === identityAvatar;
-    btn.setAttribute("aria-pressed", String(active));
-  });
+  for (const btn of avatarCellEls) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.avatar === identityAvatar));
+  }
   renderAvatar();
 }
 
-avatarOptionEls.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    playCue("menu", null, { variant: "toggle", on: true });
-    identityAvatar = btn.dataset.avatar;
-    renderIdentity();
-  });
-});
+// ---- Zombie icon pack picker (DR-22, reworked in T-116) ----
+// The grid lives in the pack menu overlay (opened by the Zombie-pack button)
+// instead of an inline scrolling row. Manifest-driven: one button per
+// ZOMBIE_PACK entry, built at boot, with an "Initials" cell first so the
+// default mark stays reachable. A click applies instantly AND persists (the
+// menu closes on pick); unknown stored ids fall back to initials, so no cell
+// can be pre-pressed.
+const iconGridEl = document.getElementById("icon-grid");
+const packCountEl = document.getElementById("pack-count");
+const packMenuEl = document.getElementById("pack-menu");
+const packOpenBtn = document.getElementById("pack-open-btn");
+const packCloseBtn = document.getElementById("pack-menu-close");
+const packBackdropEl = document.querySelector(".pack-menu-backdrop");
+const avatarCellEls = [];
+let initialsCellLabelEl = null;
+let packMenuOpen = false;
 
-identitySaveBtn.addEventListener("click", () => {
-  playCue("fanfare", null, { variant: "profile" });
-  const name = profileNameEl.value.trim();
+function persistIdentity() {
+  const name = profileNameEl ? profileNameEl.value.trim() : identity.name;
   identity = writeIdentity({
     name,
     avatar: identityAvatar,
     createdAt: identity.createdAt || new Date().toISOString(),
   });
+}
+
+function setPackMenu(open) {
+  packMenuOpen = open;
+  packMenuEl.hidden = !open;
+  // Focus contract: entering the dialog lands on Close (first stop), leaving
+  // returns to the button that opened it.
+  if (open) packCloseBtn.focus();
+  else packOpenBtn.focus();
+}
+
+function applyAvatar(id) {
+  identityAvatar = id;
+  persistIdentity();
   renderIdentity();
   renderScoreLabels();
+  if (packMenuOpen) setPackMenu(false);
+}
+
+if (iconGridEl) {
+  // Initials first: the default mark stays one click away without the old
+  // Initials/Bone/Blood label buttons (T-116).
+  const ini = document.createElement("button");
+  ini.type = "button";
+  ini.className = "icon-cell icon-cell-initials";
+  ini.dataset.avatar = "initials";
+  const iniLabel = t("hub.profile.avatar.initials");
+  ini.setAttribute("title", iniLabel);
+  ini.setAttribute("aria-label", iniLabel);
+  ini.setAttribute("aria-pressed", "false");
+  initialsCellLabelEl = document.createElement("span");
+  initialsCellLabelEl.className = "icon-cell-initials-label";
+  initialsCellLabelEl.textContent = iniLabel;
+  ini.appendChild(initialsCellLabelEl);
+  ini.addEventListener("click", () => {
+    // T-115 sound overhaul: the toggle blip (on-state) carries the pick.
+    playCue("menu", null, { variant: "toggle", on: true });
+    applyAvatar("initials");
+  });
+  iconGridEl.appendChild(ini);
+  avatarCellEls.push(ini);
+
+  for (const { id, name } of ZOMBIE_PACK) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "icon-cell";
+    btn.dataset.avatar = id;
+    btn.setAttribute("title", name);
+    btn.setAttribute("aria-label", name);
+    btn.setAttribute("aria-pressed", "false");
+    const mask = document.createElement("span");
+    mask.className = "icon-mask";
+    mask.style.maskImage = `url("${PACK_PATH(id)}")`;
+    mask.style.webkitMaskImage = `url("${PACK_PATH(id)}")`;
+    btn.appendChild(mask);
+    btn.addEventListener("click", () => {
+      playCue("menu", null, { variant: "toggle", on: true });
+      applyAvatar(id);
+    });
+    iconGridEl.appendChild(btn);
+    avatarCellEls.push(btn);
+  }
+}
+
+packOpenBtn.addEventListener("click", () => {
+  play("menu");
+  setPackMenu(true);
+});
+packCloseBtn.addEventListener("click", () => {
+  play("menu");
+  setPackMenu(false);
+});
+packBackdropEl.addEventListener("click", () => setPackMenu(false));
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && packMenuOpen) setPackMenu(false);
+});
+
+// The count badge carries the live manifest length ({count} interpolation),
+// so it cannot drift from the grid. Repainted on language change.
+function paintPackCount() {
+  if (packCountEl) packCountEl.textContent = t("hub.profile.pack.count", { count: ZOMBIE_PACK.length });
+  if (initialsCellLabelEl) {
+    const label = t("hub.profile.avatar.initials");
+    initialsCellLabelEl.textContent = label;
+    const cell = initialsCellLabelEl.parentElement;
+    if (cell) {
+      cell.setAttribute("title", label);
+      cell.setAttribute("aria-label", label);
+    }
+  }
+}
+paintPackCount();
+
+// ---- Collapsible profile card (T-116) ----
+// Once saved, the card folds down to its head so it never crowds the hub; the
+// top-right name/icon chip toggles it back open (from any view).
+function setProfileCollapsed(collapsed) {
+  profileCardEl.classList.toggle("collapsed", collapsed);
+  if (profileFieldsEl) profileFieldsEl.hidden = collapsed;
+}
+const profileSaved = () => identity.name.trim() !== "";
+setProfileCollapsed(profileSaved());
+
+whoChipEl.addEventListener("click", () => {
+  play("menu");
+  show("home");
+  const collapsed = profileCardEl.classList.contains("collapsed");
+  setProfileCollapsed(!collapsed);
+  if (!profileCardEl.classList.contains("collapsed")) profileCardEl.scrollIntoView({ block: "start" });
+});
+
+identitySaveBtn.addEventListener("click", () => {
+  // T-115 sound overhaul: the save fanfare, profile variant (develop side of
+  // the T-118 merge), with T-116's fold-away behaviour.
+  playCue("fanfare", null, { variant: "profile" });
+  persistIdentity();
+  renderIdentity();
+  renderScoreLabels();
+  // T-116: saving folds the card away; the top-right chip brings it back.
+  setProfileCollapsed(true);
 });
 
 identitySkipBtn.addEventListener("click", () => {
@@ -3096,6 +3236,18 @@ function serpSeedMidShot() {
   serpRender();
 }
 
+// Section deep-link: "#profile" (alias "#pack") is not a nav view — it lands
+// the home-page profile card (with the Zombie pack row) at the top. Instead of
+// scrolling past the graveyard hero at boot — which raced frame production and
+// left headless captures compositing stale black/offset surfaces — the hero
+// collapses (`.pack-focus` on the home page), so the profile paints first with
+// the page still at scrollY 0. No scroll, no artifact, any capture path.
+function hashSectionTarget() {
+  const slug = window.location.hash.replace(/^#/, "").split("?")[0].trim().toLowerCase();
+  if (slug !== "profile" && slug !== "pack") return null;
+  return document.getElementById("profile");
+}
+
 // Reveal a deep-link block after the page has loaded, painted and settled.
 // Used by the #serp-save shot seed: the boot-time scrollIntoView used to land
 // in the cold-load frame, and cold captures of the scrolled document (headless
@@ -3162,6 +3314,26 @@ function applyHashDeepLink() {
   }
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
+  }
+  const section = hashSectionTarget();
+  homePageEl.classList.toggle("pack-focus", Boolean(section));
+  if (section) {
+    // T-116: a deep link means the owner wants the card — unfold it even when
+    // a saved identity boots collapsed.
+    setProfileCollapsed(false);
+    // Drop the hash so the browser's native :target anchor scroll never runs:
+    // a boot-time scroll offset makes some headless captures composite a
+    // stale, shifted/black surface. The collapsed hero already paints the
+    // profile card at the top with the page at scrollY 0.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // A same-page hash change may run its native anchor scroll after this
+    // handler; pin back to the top on the next tick so the collapsed layout
+    // stands at scrollY 0.
+    window.scrollTo(0, 0);
+    window.requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      window.requestAnimationFrame(() => window.scrollTo(0, 0));
+    });
   }
 }
 applyHashDeepLink();
@@ -3242,6 +3414,7 @@ function repaintAll() {
   othRender();
   serpRender();
   zomSetLang(getLang());
+  paintPackCount();
   renderIdentity();
   renderScoreLabels();
   renderSaved();

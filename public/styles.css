@@ -190,6 +190,22 @@ h2 {
   font-size: 11px;
   user-select: none;
 }
+button.who {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button.who:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 2px;
+}
+button.who:hover #top-avatar {
+  border-color: var(--blood);
+}
 .who i {
   width: 30px;
   height: 30px;
@@ -201,6 +217,12 @@ h2 {
   font-family: var(--display);
   font-size: 16px;
   border: 2px solid var(--bone);
+}
+/* T-116: the chip icon carries the picked pack mark (bone on blood). */
+.who i .top-avatar-mark {
+  width: 20px;
+  height: 20px;
+  background: var(--bone);
 }
 
 /* ---------- Ticker: the blood banner ABOVE the title ---------- */
@@ -615,6 +637,16 @@ h2 {
   flex-direction: column;
   gap: 10px;
 }
+/* #profile is the deep-link target (#profile / #pack): on a deep link the
+   home page carries .pack-focus, which collapses the graveyard hero so the
+   profile card paints at the top with the page at scrollY 0 (a boot-time
+   scroll raced headless frame captures). */
+#home-page.pack-focus > .hero {
+  display: none;
+}
+#profile {
+  scroll-margin-top: 64px;
+}
 .profile-head {
   display: flex;
   align-items: center;
@@ -691,25 +723,114 @@ h2 {
   outline: 2px solid var(--blood);
   outline-offset: 1px;
 }
-.profile-avatars {
-  display: flex;
-  gap: 6px;
+/* ---------- Zombie pack picker (DR-22, T-116: menu overlay) ---------- */
+/* T-116: the card folds away once saved; the top-right chip unfolds it. */
+.profile-card.collapsed .profile-fields {
+  display: none;
 }
-.avatar-option {
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--muted);
-  padding: 6px 8px;
+.profile-fields[hidden] {
+  display: none;
+}
+.pack-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.pack-menu[hidden] {
+  display: none;
+}
+.pack-menu-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 9, 8, 0.88);
+}
+.pack-menu-panel {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid var(--bone);
+  background: var(--bg-2);
+  overflow-y: auto; /* small screens only — the full pack fits otherwise */
+}
+.pack-menu-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pack-menu-close {
+  margin-left: auto;
+}
+.pack-count {
   font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.avatar-option[aria-pressed="true"] {
+.icon-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 44px);
+  justify-content: center;
+  gap: 6px;
+  padding: 4px;
+}
+.icon-cell {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.icon-cell:hover {
+  border-color: var(--muted);
+}
+.icon-cell:focus-visible {
+  outline: 2px solid var(--o);
+  outline-offset: 1px;
+}
+.icon-cell-initials .icon-cell-initials-label {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.icon-cell[aria-pressed="true"] {
   border: 2px solid var(--blood);
-  color: var(--text);
-  background: var(--bg-2);
+  background: var(--surface);
+}
+.icon-mask,
+.avatar-mark {
+  width: 30px;
+  height: 30px;
+  background: var(--o);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+}
+.icon-cell[aria-pressed="true"] .icon-mask {
+  background: var(--x);
+}
+.avatar-mark {
+  width: 32px;
+  height: 32px;
 }
 
 /* ---------- Game tiles: numbered mockup cards ---------- */

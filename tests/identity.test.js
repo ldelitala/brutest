@@ -11,6 +11,7 @@ import {
   initialsOf,
   IDENTITY_KEY,
   AVATARS,
+  isAvatar,
 } from "../src/identity.js";
 
 // A minimal in-memory storage that mimics localStorage's get/set API.
@@ -105,5 +106,33 @@ describe("BRUTEST player identity (DR-9 S-1)", () => {
 
   it("exposes only the allowed procedural avatar kinds", () => {
     assert.deepEqual(AVATARS, ["initials", "bone", "blood"]);
+  });
+});
+
+describe("DR-22 zombie pack avatar acceptance", () => {
+  it("isAvatar accepts the base three and any pack slug", () => {
+    assert.ok(isAvatar("initials") && isAvatar("bone") && isAvatar("blood"));
+    assert.ok(isAvatar("brain"), "a real pack slug is accepted");
+    assert.ok(isAvatar("shambling-zombie"));
+    assert.ok(!isAvatar("ghost-icon"), "unknown ids are rejected");
+    assert.ok(!isAvatar("") && !isAvatar(null) && !isAvatar(42));
+  });
+
+  it("sanitizeIdentity keeps a pack id", () => {
+    const kept = sanitizeIdentity({ name: "Deli", avatar: "brain", createdAt: "" });
+    assert.equal(kept.avatar, "brain");
+  });
+
+  it("an unknown or removed pack id falls back to initials", () => {
+    const kept = sanitizeIdentity({ name: "Deli", avatar: "ghost-icon", createdAt: "" });
+    assert.equal(kept.avatar, "initials");
+    assert.equal(kept.name, "Deli", "the rest of the identity survives");
+  });
+
+  it("a pack id round-trips through storage", () => {
+    const storage = fakeStorage();
+    writeIdentity({ name: "Deli", avatar: "gas-mask", createdAt: "" }, storage);
+    const back = readIdentity(storage);
+    assert.equal(back.avatar, "gas-mask");
   });
 });

@@ -70,13 +70,17 @@ export class El {
     this.attributes.set(name, String(value));
     if (name === "id") this.id = String(value);
     if (name === "class") this.className = value;
+    if (name === "hidden") this.hidden = true;
     if (name.startsWith("data-")) {
       const key = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       this.dataset[key] = String(value);
     }
   }
   getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
-  removeAttribute(name) { this.attributes.delete(name); }
+  removeAttribute(name) {
+    this.attributes.delete(name);
+    if (name === "hidden") this.hidden = false;
+  }
   hasAttribute(name) { return this.attributes.has(name); }
 
   appendChild(child) {
@@ -310,10 +314,13 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     requestAnimationFrame: (fn) => 0, // schedule but never run: no animation loops
     cancelAnimationFrame() {},
     addEventListener(type, fn) {
-      (this._listeners ??= new Map()).set(type, fn);
+      const map = (this._listeners ??= new Map());
+      map.set(type, [...(map.get(type) ?? []), fn]);
     },
     _listeners: new Map(),
-    _fire(type, event = {}) { this._listeners.get(type)?.(event); },
+    _fire(type, event = {}) {
+      for (const fn of this._listeners.get(type) ?? []) fn(event);
+    },
   };
   return win;
 }

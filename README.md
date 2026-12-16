@@ -9,7 +9,11 @@ sound effects, a generative zombie-metal soundtrack (see below), a persistent le
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
-avatar once and the cabinet greets you by name across games and visits; every
+avatar once — initials or any icon from the bundled zombie pack (game-icons.net,
+CC BY), picked from a menu opened by the Zombie pack button — and the cabinet
+greets you by name across games and visits; the top-right user icon carries the
+picked mark, and clicking it (or your name) reopens the profile card, which
+folds away after saving; every
 win is credited to your name on scorecards, status banners, and match history.
 The leaderboard resets each week (Monday) and crowns that week's champion.
 Each day the cabinet picks one game and mode; finish a round of that game to
@@ -105,7 +109,10 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#highscores`), `#history` (or `#ledger`, `#registro`), and `#trophy` (or
 `#shelf`, `#badges`) open straight
 on that page instead of the home intro — on first load and on same-page hash
-changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
+changes. `#profile` (alias `#pack`) stays on the home page but collapses the
+graveyard hero and unfolds the Player Profile card — name and the Zombie pack
+button (which opens the full icon menu with its count badge) — at the top of
+the screen on load, without a scroll jump. `#serp?mid` additionally opens the Serpents board seeded mid-play,
 with a selected piece and a highlighted enemy ready to capture. `#trophy` lands
 on Home with the graveyard hero collapsed and the trophy shelf lifted to the
 top, so the shelf's constant sway (and the dock's constant ledger page-turn,
