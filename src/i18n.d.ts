@@ -11,7 +11,9 @@ export type Language = "it" | "en";
  */
 export declare function getLang(): Language;
 
-/** Set, persist and notify. Triggers onLangChange listeners; no reload. */
+/** Set, persist and notify. Triggers onLangChange listeners; no reload.
+ * Blocked storage: the choice still applies for the session via an in-memory
+ * fallback until a later persist succeeds. */
 export declare function setLang(lang: Language): void;
 
 /**
