@@ -23,7 +23,7 @@ control drops the slot.
 
 ## Games
 
-- **Tic-Tac-Toe** — two-player local 3×3 board with an optional bot that plays Easy, Medium, or Hard.
+- **Tic-Tac-Toe** — two-player local 3×3 board with an optional bot that plays Easy, Medium, or Hard. The round ends as a draw the moment neither side can still complete a line, even before the board is full.
 - **Connect Four** — two-player drop-disc board with win streaks and an optional
   bot that plays Easy, Medium, or Hard.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,

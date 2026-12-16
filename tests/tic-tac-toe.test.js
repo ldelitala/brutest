@@ -69,6 +69,30 @@ describe("Mini Arcade: Tic-Tac-Toe", () => {
     assert.equal(isDraw(board), true);
   });
 
+  it("detects an early draw once no line can still be completed", () => {
+    // X0 O1 X2 O3 X4 O6 X7 O8 -> board "XOXOX.OXO": every line holds both
+    // marks, so neither side can ever complete a tris. The round must end
+    // as a draw with cell 5 still empty (one move before the board fills).
+    let game = createGame("X");
+    for (const cell of [0, 1, 2, 3, 4, 6, 7, 8]) game = playMove(game, cell);
+    assert.equal(game.winner, null);
+    assert.equal(game.draw, true);
+    assert.equal(game.board[5], null);
+    assert.equal(game.moves, 8);
+    assert.throws(() => playMove(game, 5), /already over/);
+
+    const scores = recordOutcome(createScoreboard(), game);
+    assert.deepEqual(scores, { X: 0, O: 0, draws: 1 });
+  });
+
+  it("keeps the round live while any line is still free of the opponent", () => {
+    // Block the top row, but column 2-5-8 and the diagonals stay winnable.
+    let game = createGame("X");
+    for (const cell of [0, 1, 2, 4]) game = playMove(game, cell);
+    assert.equal(game.draw, false);
+    assert.equal(game.turn, "X");
+  });
+
   it("tracks scoreboard totals across wins and draws", () => {
     let scores = createScoreboard();
     let winX = createGame("X");
@@ -77,7 +101,7 @@ describe("Mini Arcade: Tic-Tac-Toe", () => {
     assert.deepEqual(scores, { X: 1, O: 0, draws: 0 });
 
     let drawGame = createGame("X");
-    for (const cell of [0, 1, 2, 4, 3, 5, 7, 6, 8]) drawGame = playMove(drawGame, cell);
+    for (const cell of [0, 1, 2, 3, 4, 6, 5, 8, 7]) drawGame = playMove(drawGame, cell);
     assert.equal(drawGame.draw, true);
     scores = recordOutcome(scores, drawGame);
     assert.deepEqual(scores, { X: 1, O: 0, draws: 1 });
