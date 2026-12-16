@@ -2346,11 +2346,11 @@ a.btn {
   display: flex;
 }
 /* T-107: a zombie hit waits for its lunge — the owner reviews asked for a
-   five-second watch before the banner rises. The backwards fill hides it
-   during the delay; the reduced-motion kill switch drops the animation, so
-   the banner returns to instant. */
+   three-second watch before the banner rises (five seconds felt like too
+   much). The backwards fill hides it during the delay; the reduced-motion
+   kill switch drops the animation, so the banner returns to instant. */
 .zom-banner.late.show {
-  animation: zom-banner-in 0.3s var(--ease) 5s backwards;
+  animation: zom-banner-in 0.3s var(--ease) 3s backwards;
 }
 @keyframes zom-banner-in {
   from { opacity: 0; transform: translateY(10px); }
