@@ -29,6 +29,8 @@ export declare function onLangChange(fn: (lang: Language) => void): () => void;
  *   "ticker.line1" | "hub.section.daily" | "status.turn" | "status.win"
  *   "ach.<slug>.name" | "ach.<slug>.desc" | "daily.label.<game>"
  *   "taunt.<tier>.<n>" | "hs.msg" | "season.msg" | "dialog.<slug>.<field>"
+ *   S-2 additions: "ach.aria.<state>" | "season.line" | "season.none"
+ *   | "mode.hvh" | "lbl.rival" | "doc.title".
  * Both dictionaries MUST share the identical key set (parity test).
  * Module-level data stores keys; render-time code resolves via t().
  */

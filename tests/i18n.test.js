@@ -222,7 +222,7 @@ describe("DR-17 QA regression — toggle keeps active state and localizes names"
   it("home leaderboard game names come from t(), not hardcoded labels", () => {
     const renderHighScores = appSource.match(/function renderHighScores\(\) \{[\s\S]*?\n\n(?=function|\/\/)/);
     assert.ok(renderHighScores, "renderHighScores exists");
-    assert.match(renderHighScores[0], /t\("game\." \+ key\)/, "labels resolved via t(\"game.\" + key)");
+    assert.match(renderHighScores[0], /t\(`game\.\$\{key\}`\)/, "labels resolved via t(`game.${key}`)");
     assert.doesNotMatch(renderHighScores[0], /\{ key, label \}/, "no destructured hardcoded label");
   });
 });

@@ -99,6 +99,8 @@ export const STRINGS = {
     "board.aria.ttt": "Tic-Tac-Toe board",
     "board.aria.cf4": "Connect Four board",
     "board.aria.oth": "Othello board",
+    "oth.discs.aria": "Disc counts",
+    "brand.aria": "BRUTEST",
     "page.scoreboard.aria.ttt": "Tic-Tac-Toe scoreboard",
     "page.scoreboard.aria.cf4": "Connect Four scoreboard",
     "page.scoreboard.aria.oth": "Othello scoreboard",
@@ -188,6 +190,25 @@ export const STRINGS = {
 
     // contract fixture (S-2 high-score messages)
     "hs.msg": "{n} skulli collected",
+
+    // S-2 sweep — achievements, season, daily modes, rival, doc title
+    "ach.first-win.name": "First Win",
+    "ach.first-win.desc": "Won your first round",
+    "ach.streak-x3.name": "Streak x3",
+    "ach.streak-x3.desc": "Three wins in a row",
+    "ach.win-each-game.name": "Game Master",
+    "ach.win-each-game.desc": "Won in all three games",
+    "ach.daily-complete.name": "Daily Grind",
+    "ach.daily-complete.desc": "Completed a daily challenge",
+    "ach.play-3-days.name": "Regular",
+    "ach.play-3-days.desc": "Played three days straight",
+    "ach.aria.unlocked": "{name} — unlocked",
+    "ach.aria.locked": "{name} — locked",
+    "season.line": "Season {id} · Champion: {champion}",
+    "season.none": "No champion yet",
+    "mode.hvh": "Human vs Human",
+    "lbl.rival": "Rival",
+    "doc.title": "BRUTEST — Zombie Arcade",
   },
 
   it: {
@@ -274,6 +295,8 @@ export const STRINGS = {
     "board.aria.ttt": "Planca di Tris",
     "board.aria.cf4": "Planca di Forza 4",
     "board.aria.oth": "Planca di Othello",
+    "oth.discs.aria": "Conteggio dischi",
+    "brand.aria": "BRUTEST",
     "page.scoreboard.aria.ttt": "Punteggi di Tris",
     "page.scoreboard.aria.cf4": "Punteggi di Forza 4",
     "page.scoreboard.aria.oth": "Punteggi di Othello",
@@ -363,6 +386,25 @@ export const STRINGS = {
 
     // contract fixture (S-2 high-score messages)
     "hs.msg": "{n} cranî raccolti",
+
+    // S-2 sweep — achievements, season, daily modes, rival, doc title
+    "ach.first-win.name": "Prima Vittoria",
+    "ach.first-win.desc": "Vinto il tuo primo round",
+    "ach.streak-x3.name": "Serie x3",
+    "ach.streak-x3.desc": "Tre vittorie di fila",
+    "ach.win-each-game.name": "Maestro di Gioco",
+    "ach.win-each-game.desc": "Vinto in tutti e tre i giochi",
+    "ach.daily-complete.name": "Tigna Quotidiana",
+    "ach.daily-complete.desc": "Completata una sfida giornaliera",
+    "ach.play-3-days.name": "Cliente Assiduo",
+    "ach.play-3-days.desc": "Giocato tre giorni di fila",
+    "ach.aria.unlocked": "{name} — sbloccato",
+    "ach.aria.locked": "{name} — bloccato",
+    "season.line": "Stagione {id} · Campione: {champion}",
+    "season.none": "Ancora nessun campione",
+    "mode.hvh": "Uomo contro Uomo",
+    "lbl.rival": "Rivale",
+    "doc.title": "BRUTEST — Arcade zombie",
   },
 };
 

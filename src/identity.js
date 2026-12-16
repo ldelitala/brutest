@@ -10,6 +10,11 @@
 export const IDENTITY_KEY = "brutest-identity";
 export const AVATARS = ["initials", "bone", "blood"];
 
+// Canonical default name stored when the player never set one (mirrors
+// RIVAL_NAME in highscore.js): records keep "Player", display translates it
+// via t("profile.default") (DR-17).
+export const DEFAULT_PLAYER_NAME = "Player";
+
 // Resolve a storage that silently no-ops when localStorage is unavailable
 // (Node/tests or blocked browser storage). Returns null when unusable.
 function defaultStorage() {
@@ -76,7 +81,7 @@ export function writeIdentity(identity, storage = defaultStorage()) {
 // Human-facing label: the stored name, or the default "Player" when unset.
 export function displayName(identity) {
   const name = identity?.name?.trim() ?? "";
-  return name || "Player";
+  return name || DEFAULT_PLAYER_NAME;
 }
 
 // Initials for the "initials" avatar mark: first letters of the first two
