@@ -70,13 +70,17 @@ export class El {
     this.attributes.set(name, String(value));
     if (name === "id") this.id = String(value);
     if (name === "class") this.className = value;
+    if (name === "hidden") this.hidden = true;
     if (name.startsWith("data-")) {
       const key = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       this.dataset[key] = String(value);
     }
   }
   getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
-  removeAttribute(name) { this.attributes.delete(name); }
+  removeAttribute(name) {
+    this.attributes.delete(name);
+    if (name === "hidden") this.hidden = false;
+  }
   hasAttribute(name) { return this.attributes.has(name); }
 
   appendChild(child) {
@@ -87,7 +91,12 @@ export class El {
   }
   append(...nodes) {
     for (const n of nodes) {
-      this.children.push(n instanceof El ? n : { textContent: String(n), parent: this });
+      const child = n instanceof El ? n : { textContent: String(n), parent: this };
+      if (child instanceof El) {
+        child.parent = this;
+        child.ownerDocument = this.ownerDocument;
+      }
+      this.children.push(child);
     }
   }
   removeChild(child) {
@@ -120,8 +129,20 @@ export class El {
   getBoundingClientRect() {
     return { left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 };
   }
-  focus() {}
-  blur() {}
+  focus() {
+    // Track the focused element like the real DOM. Owner-document links can
+    // lag on freshly appended subtrees, so walk the parent chain for the doc.
+    let top = this;
+    while (top.parent) top = top.parent;
+    const d = top.ownerDocument;
+    if (d) d.activeElement = this;
+  }
+  blur() {
+    let top = this;
+    while (top.parent) top = top.parent;
+    const d = top.ownerDocument;
+    if (d && d.activeElement === this) d.activeElement = null;
+  }
   setSelectionRange() {}
   // Records the last scrollIntoView options so tests can assert a reveal
   // (real browsers get the same call; the stub keeps it observable).
@@ -234,12 +255,20 @@ export function makeDocument(html) {
     querySelector: (sel) => root.querySelector(sel),
     querySelectorAll: (sel) => root.querySelectorAll(sel),
     addEventListener() {},
+    activeElement: null,
     readyState: "complete",
   };
+  // Wire ownerDocument through the whole tree so El.focus() can record the
+  // focused element on the document (dialog focus contracts).
+  const wireOwner = (el) => {
+    el.ownerDocument = document;
+    for (const child of el.children) if (child instanceof El) wireOwner(child);
+  };
+  wireOwner(root);
   return document;
 }
 
-export function makeWindow({ document, hash = "" } = {}) {
+export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
   const store = new Map();
   const localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
@@ -247,30 +276,61 @@ export function makeWindow({ document, hash = "" } = {}) {
     removeItem: (k) => store.delete(k),
     clear: () => store.clear(),
   };
-  return {
+  // Session storage: a separate, non-persistent store (T-105 greeting guard).
+  const sessionStore = new Map();
+  const sessionStorage = {
+    getItem: (k) => (sessionStore.has(k) ? sessionStore.get(k) : null),
+    setItem: (k, v) => sessionStore.set(k, String(v)),
+    removeItem: (k) => sessionStore.delete(k),
+    clear: () => sessionStore.clear(),
+  };
+  const win = {
     document,
     location: { hash, href: "http://localhost/#" + hash, pathname: "/", search: "" },
     localStorage,
+    sessionStorage,
     innerWidth: 1280,
     innerHeight: 800,
     devicePixelRatio: 1,
+    // history.replaceState (T-113 trophy deep link strips the hash): keep the
+    // stub's location in step, like a real browser's history API.
+    history: {
+      replaceState(_state, _title, url) {
+        const next = String(url ?? "");
+        win.location.hash = next.includes("#") ? next.slice(next.indexOf("#") + 1) : "";
+        win.location.href = "http://localhost/" + (win.location.hash ? "#" + win.location.hash : "");
+      },
+    },
     scrollTo() {},
-    matchMedia: (q) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }),
+    // Unref'd timers: real-clock timers that never hold the test process open
+    // (greeting holds, fallback cleanups). They fire while the loop is busy.
+    setTimeout: (fn, ms) => {
+      const id = setTimeout(fn, ms);
+      if (typeof id?.unref === "function") id.unref();
+      return id;
+    },
+    clearTimeout: (id) => clearTimeout(id),
+    matchMedia: (q) => ({ matches: reduceMotion && String(q).includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: (fn) => 0, // schedule but never run: no animation loops
     cancelAnimationFrame() {},
     addEventListener(type, fn) {
-      (this._listeners ??= new Map()).set(type, fn);
+      const map = (this._listeners ??= new Map());
+      map.set(type, [...(map.get(type) ?? []), fn]);
     },
     _listeners: new Map(),
-    _fire(type, event = {}) { this._listeners.get(type)?.(event); },
+    _fire(type, event = {}) {
+      for (const fn of this._listeners.get(type) ?? []) fn(event);
+    },
   };
+  return win;
 }
 
 // Install stubs as globals for a dynamic `import()` of src/app.js. Returns a
 // restore() that removes them again.
-export function installGlobals({ html, hash = "" }) {
+export function installGlobals({ html, hash = "", reduceMotion = false, seed = {} }) {
   const document = makeDocument(html);
-  const win = makeWindow({ document, hash });
+  const win = makeWindow({ document, hash, reduceMotion });
+  for (const [key, value] of Object.entries(seed)) win.localStorage.setItem(key, String(value));
   const saved = {};
   const put = (key, value) => {
     saved[key] = Object.getOwnPropertyDescriptor(globalThis, key);

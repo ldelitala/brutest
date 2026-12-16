@@ -4,22 +4,32 @@ BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
 sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
-logo, a bottom dock (Cabinet / Ledger / Sound), six playable games, zombie-themed
-sound effects, a persistent leaderboard
+logo, a bottom dock (Cabinet / Ledger / Sound / Music), six playable games, zombie-themed
+sound effects, a generative zombie-metal soundtrack (see below), a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
-avatar once and the cabinet greets you by name across games and visits; every
+avatar once — initials or any icon from the bundled zombie pack (game-icons.net,
+CC BY), picked from a menu opened by the Zombie pack button — and the cabinet
+greets you by name across games and visits; the top-right user icon carries the
+picked mark, and clicking it (or your name) reopens the profile card, which
+folds away after saving; every
 win is credited to your name on scorecards, status banners, and match history.
 The leaderboard resets each week (Monday) and crowns that week's champion.
 Each day the cabinet picks one game and mode; finish a round of that game to
 bank +1 leaderboard point. Badges unlock from a first win, a three-win streak,
 a win in each game, completing a daily challenge, or playing three days
 straight — a trophy shelf on Home shows what you've earned (decorative only,
-nothing is gated). A multi-move round (Tic-Tac-Toe, Connect Four, Othello,
+nothing is gated). The blood ticker slips rumours, moon phases and tiny
+haiku between its battle cries, a tap on any trophy badge rattles it,
+and typing `norte` anywhere on Home raises a cratered red moon with a blood
+shadow under the logo for a moment (see `src/sparks.js`). A multi-move round (Tic-Tac-Toe, Connect Four, Othello,
 and Serpents vs the bot) that you leave mid-way is saved automatically — Home
 lists a Continue button to pick up exactly where you stopped, and a Discard
-control drops the slot.
+control drops the slot. While the zombie clutch is on (`clutch` on
+`#saved-games`), a little guard also holds each saved row: tap the guard and
+it hands the round over (same as Continue), or hit Discard and the guard tugs
+the row back — the round stays (drop the class for the plain Discard).
 
 ## Games
 
@@ -45,7 +55,10 @@ control drops the slot.
   button), and beat the infection that rumbles outward as you move. Easy,
   Medium and Hard tiers; win by clearing every safe block, lose by opening a
   zombie or letting the infection hit its cap (the toolbar's Demo button
-  shows a losing run on demand). Zombie wins count on the weekly leaderboard
+  shows a losing run on demand). A zombie the player opens springs out of its
+  block with a short lunge and a small blood burst; the lose banner rises a
+  beat later so the lunge is seen first. Zombie wins count on the weekly
+  leaderboard
   and the High Scores page like the other games; a loss counts the city as
   played with no win.
 - **Scacchi vs Dama** — asymmetric hot-seat duel on one 8×8 board: the chess
@@ -72,6 +85,21 @@ bat tokens blaze as they flip and the
 board flares dark on a win. Every win lands a gore burst with a short screen
 shake — all of it still under the reduced-motion and small-particle budget.
 
+## Music
+
+The cabinet plays its own soundtrack, synthesized live in the browser (no
+audio files, `src/music.js`): zombie metal — an 8-bar drop-D Phrygian riff of
+distorted power chords and palm-muted chugs (through a hard-clipping amp),
+leaning on the flat second and the tritone, with pounding drums, an anvil
+clang and a screaming bent lead. Home, Ledger and Scores play it as 72 BPM
+doom ("crypt": ringing chords, half-time drums, a sub drop each loop); inside
+a game it turns into 152 BPM thrash ("hunt": sixteenth chugs, kick on every
+eighth with double-kick fills, backbeat snare), and each game plays it in its
+own key. Music is on by default and starts on the
+first tap (browsers block audio before that); the dock's Music button turns it
+off (remembered as `brutest-music-off`), the Sound button mutes everything,
+and it pauses while the tab is hidden.
+
 ## Run locally
 
 ```sh
@@ -90,10 +118,19 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
 `#vsd` (also `#chess`, `#dama`, `#checkers`, `#scacchi`) for Scacchi vs Dama,
 `#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
-`#highscores`), and `#history` open straight
+`#highscores`), `#history` (or `#ledger`, `#registro`), and `#trophy` (or
+`#shelf`, `#badges`) open straight
 on that page instead of the home intro — on first load and on same-page hash
-changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
-with a selected piece and a highlighted enemy ready to capture.
+changes. `#profile` (alias `#pack`) stays on the home page but collapses the
+graveyard hero and unfolds the Player Profile card — name and the Zombie pack
+button (which opens the full icon menu with its count badge) — at the top of
+the screen on load, without a scroll jump. `#serp?mid` additionally opens the Serpents board seeded mid-play,
+with a selected piece and a highlighted enemy ready to capture. `#trophy` lands
+on Home with the graveyard hero collapsed and the trophy shelf lifted to the
+top, so the shelf's constant sway (and the dock's constant ledger page-turn,
+sound ripples and Cabinet jiggle) are on screen at load — no scroll jump, the
+page stands at scrollY 0 at any width (a boot-time scroll, instant or settled,
+once rendered cold headless captures wholly black).
 
 The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
 Italian, everyone else in English; the `IT | EN` pill in the header switches
