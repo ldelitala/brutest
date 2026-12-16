@@ -111,16 +111,57 @@ describe("DR-19 zombie hop (CSS, public/styles.css)", () => {
     assert.match(frame, /translateY\(var\(--hop-ry/, "hop rides translateY");
   });
 
-  it("varies the hop per zombie within the 350-450ms budget", () => {
+  it("jumps much higher than the v2.4.0 hop, keeping per-zombie variety", () => {
+    // T-100 review: "jump much higher still" — every zombie clears the first
+    // review pass (base -30, z2 -26, z3 -32, z4 -20) by a wide margin.
+    const heights = [".zed {", ".zed.z2 {", ".zed.z3 {", ".zed.z4 {"].map((sel) => {
+      const m = blockOf(sel).match(/--hop-ry:\s*-(\d+)px/);
+      return m ? Number(m[1]) : null;
+    });
+    for (const h of heights) {
+      assert.ok(h !== null && h >= 38, `hop height ${h}px beats the first review pass (>=38)`);
+    }
+    assert.equal(heights[0], 54);
+    assert.deepEqual(heights, [54, 46, 58, 38], "each zombie keeps a distinct height");
+    // The graveyard strip gains headroom so taller hops do not clip heads.
+    const gh = blockOf(".graveyard {").match(/height:\s*(\d+)px/);
+    assert.ok(gh && Number(gh[1]) >= 185, `graveyard headroom ${gh && gh[1]}px clears the tall hops`);
+  });
+
+  it("airtime grows with jump height, staying varied per zombie", () => {
+    // Realistic gravity: the airtime roughly tracks sqrt(height), so the
+    // taller hops get longer durations (vs the old 350-450ms budget).
     const durations = [".zed {", ".zed.z2 {", ".zed.z3 {", ".zed.z4 {"].map((sel) => {
-      const block = blockOf(sel);
-      const m = block.match(/--hop-dur:\s*(\d+)ms/);
+      const m = blockOf(sel).match(/--hop-dur:\s*(\d+)ms/);
       return m ? Number(m[1]) : null;
     });
     for (const d of durations) {
-      assert.ok(d !== null && d >= 350 && d <= 470, `hop duration ${d}ms in budget`);
+      assert.ok(d !== null && d >= 480 && d <= 660, `hop duration ${d}ms in the taller-airtime budget`);
     }
     assert.ok(new Set(durations).size >= 3, "hops feel slightly different per zombie");
+    // Base (-54px) hops longer airtime than the small z4 (-38px).
+    assert.ok(durations[0] > durations[3], "taller jump -> longer airtime");
+  });
+
+  it("shapes the hop like gravity: eased rise, accelerating fall, per segment", () => {
+    // The whole-animation timing must be linear so each keyframe segment's
+    // own animation-timing-function drives the arc.
+    const hopRule = blockOf(".zed.hop {");
+    assert.match(hopRule, /hop var\(--hop-dur\) linear/, "shorthand is linear; easing lives in keyframes");
+    const frames = css.slice(css.indexOf("@keyframes hop"));
+    const frame = frames.slice(0, frames.indexOf("\n}"));
+    const segs = [...frame.matchAll(/animation-timing-function:\s*cubic-bezier\(([^)]+)\)/g)]
+      .map((m) => m[1].split(",").map(Number));
+    assert.ok(segs.length >= 2, "rise and fall segments carry their own easing");
+    // Rise segment (toward the apex): control points ride high vs. x —
+    // leaves fast, decelerates into the hang. Fall segment: y1 hugs zero,
+    // gathering speed under gravity (near-symmetric airtime with the rise).
+    const rise = segs[1];
+    const fall = segs[2];
+    assert.ok(rise[1] > rise[0] + 0.2, "rise easing decelerates toward the apex");
+    assert.ok(fall[1] <= 0.15 && fall[0] > 0.4, "fall easing accelerates under gravity");
+    // Squash on contact, settle back to rest.
+    assert.match(frame, /scale\(calc\(var\(--zs.*?\* ?1\.0[5-9]/, "landing squash compresses x");
   });
 });
 
