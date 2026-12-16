@@ -66,7 +66,7 @@ import {
   remaining as zomRemaining,
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
-import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
+import { initShellFx, initZombieHops, winMoment, fxEnabled, shake, burstAtElement } from "./fx.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
@@ -2772,6 +2772,14 @@ function zomTap(i) {
     recordZomMatch();
   }
   zomRender();
+  // T-107: the zombie the player opened springs out of its block (the CSS
+  // lunge rides the .hit skin) and shakes with a small blood burst — the
+  // shared fx layer owns the particle budget and the reduced-motion gate.
+  if (s.hit !== null) {
+    const hitCell = zomBoardEl.querySelector(".cell.zom.hit");
+    shake(hitCell);
+    burstAtElement(window, hitCell);
+  }
 }
 
 // History record for a finished run (DR-16 S-2). The starting horde rides

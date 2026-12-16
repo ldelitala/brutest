@@ -2297,6 +2297,16 @@ a.btn {
 }
 .board-zom .cell.zom.hit svg {
   fill: var(--blood);
+  transform-origin: 50% 92%;
+  animation: zom-hit-lunge 0.55s var(--ease) 1;
+}
+/* T-107: the hit zombie springs out of its block, lunges at the player and
+   settles — one short lunge, dead under the reduced-motion kill switch. */
+@keyframes zom-hit-lunge {
+  0% { transform: translateY(46%) scale(0.55); }
+  45% { transform: translateY(-16%) scale(1.28) rotate(-7deg); }
+  70% { transform: translateY(6%) scale(0.94) rotate(5deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
 }
 /* Fresh infection flash. */
 .board-zom .cell.new {

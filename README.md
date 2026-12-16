@@ -45,7 +45,8 @@ control drops the slot.
   button), and beat the infection that rumbles outward as you move. Easy,
   Medium and Hard tiers; win by clearing every safe block, lose by opening a
   zombie or letting the infection hit its cap (the toolbar's Demo button
-  shows a losing run on demand). Zombie wins count on the weekly leaderboard
+  shows a losing run on demand). A zombie the player opens springs out of its
+block with a short lunge and a small blood burst before the city falls. Zombie wins count on the weekly leaderboard
   and the High Scores page like the other games; a loss counts the city as
   played with no win.
 
