@@ -69,11 +69,16 @@ describe("Serpents cabinet — hub, page and deep link", () => {
   });
 
 
-  it("the bot tier row on the hub is the only tier picker for Serpents", () => {
-    // The tier lives on Home per the mockup; the game page points at it.
-    assert.match(html, /The bot tier lives on Home/, "game page says where the tier lives");
+  it("tiers + Pass & Play live on the hub card and repeat as an in-game mode row", () => {
+    // Hub card: tiers + Pass & Play per the mockup (DR-18). The game page
+    // repeats them as an in-game mode row (QA bounce, T-82) so the mode can
+    // flip without returning Home.
+    assert.match(html, /id="serp-hub-pnp"/, "hub card has a Pass & Play button");
     const page = html.match(/<section id="game-serp"[\s\S]*?<\/section>\s*\n\s*<!-- ===== History/)[0];
-    assert.ok(!page.includes('id="serp-difficulty"'), "no duplicate tier row on the game page");
+    assert.match(page, /serp-mode-row/, "in-game mode row exists");
+    assert.match(page, /id="serp-pnp-btn-game"/, "in-game Pass & Play toggle");
+    assert.match(page, /data-tier="easy"/, "in-game tier buttons");
+    assert.ok(!page.includes('id="serp-difficulty"'), "the hub tier row keeps its own id");
   });
 });
 

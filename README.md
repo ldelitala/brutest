@@ -29,7 +29,12 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
 - **Serpents** — Breakthrough-style 8×8 battle: advance forward or capture
   diagonally; reach the far line or wipe the horde to win. Bot tiers Easy,
-  Medium, and Hard; the tier is picked on the home hub.
+  Medium, and Hard, or Pass & Play: two humans, one phone, the board rotates
+  so the side to move sees their goal row on top. Mode is picked on the home
+  hub or in the mode row above the in-game board; P&P rounds record no scores
+  or streaks. `#serp-pnp` (also `#pass-play`
+  or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
+  Play button is that link.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are
@@ -57,8 +62,9 @@ holds the page shell, `src/` holds the game logic and the app entry point
 running page.
 
 Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
-`#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serpents` (or `#serp`), and
-`#history` open straight on that page instead of the home intro — on first load and on same-page hash
+`#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
+`#serp-pnp` for Serpents Pass & Play, and `#history` open straight
+on that page instead of the home intro — on first load and on same-page hash
 changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
 with a selected piece and a highlighted enemy ready to capture.
 

@@ -13,7 +13,7 @@ import { botMove } from "./bot.js";
 import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
-import { createNav, go, isActive, viewFromHash } from "./nav.js";
+import { createNav, go, isActive, isSerpPnpHash, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
@@ -46,6 +46,7 @@ import {
   replayStart as serpReplayStart,
   seedMidPlay as serpSeedMidPlay,
 } from "./serpents.js";
+import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
   createSnapshot,
   readSlot,
@@ -359,7 +360,13 @@ function recordHighScore(game, result, isBot) {
 tileTtt.addEventListener("click", () => { play("enter"); show("ttt"); });
 tileCf4.addEventListener("click", () => { play("enter"); show("cf4"); });
 tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
-tileSerp.addEventListener("click", () => { play("enter"); show("serp"); });
+tileSerp.addEventListener("click", () => {
+  play("enter");
+  // Opening the page after a mode change starts a fresh round in the new mode
+  // (no first-side flip: that alternation belongs to rematches).
+  if (serpRoundPnp !== serpPnp) serpStartRound({ flip: false });
+  show("serp");
+});
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
@@ -1173,7 +1180,16 @@ const serpChipStreakEl = document.getElementById("serp-chip-streak");
 const serpWinBandEl = document.getElementById("serp-win-band");
 const serpBandTextEl = document.getElementById("serp-band-text");
 const serpNewBattleBtn = document.getElementById("serp-new-battle-btn");
-const serpDiffBtns = document.querySelectorAll("#serp-difficulty .diff-btn");
+// Mode controls live in two places that must stay in sync: the hub card
+// (#serp-difficulty tiers + #serp-hub-pnp link) and the in-game mode row
+// above the board (#game-serp .serp-mode-row), so the shot never lands
+// below the fold (T-82 QA bounce).
+const serpDiffBtns = document.querySelectorAll(
+  "#serp-difficulty .diff-btn, #game-serp .serp-mode-row .diff-btn",
+);
+const serpPnpBtns = ["serp-pnp-btn", "serp-pnp-btn-game"].map((id) => document.getElementById(id));
+const serpTurnBandEl = document.getElementById("serp-turn-band");
+const serpTurnSideEl = document.getElementById("serp-turn-side");
 
 function serpOther(side) {
   return side === "bone" ? "blood" : "bone";
@@ -1183,35 +1199,49 @@ let serpGame = createSerpentsGame();
 let serpFirst = "bone"; // rematch alternates the opening side
 let serpStreaks = createStreak();
 let serpTier = getDifficulty("serp");
-let serpSel = null; // selected bone piece index, or null
+let serpSel = null; // selected piece index, or null
 let serpMoves = [];
 let serpBotThinking = false;
 let serpBotTimer = null;
+// DR-18 S-2: Pass & Play. serpPnp is the persisted hub choice; serpRoundPnp
+// is the mode the running round uses (a mode change restarts the round).
+// Both are "bot" | "pnp" STRINGS: always compare with === "pnp", never test
+// truthiness — "bot" is truthy too (QA bounce, T-82).
+let serpPnp = getSerpMode();
+let serpRoundPnp = serpPnp;
 // DR-12: win/lose moment gate (see tttWasOver).
 let serpWasOver = false;
 
 function serpRender() {
   const status = serpGetStatus(serpGame);
   const over = status.winner !== null;
-  const humanTurn = !over && serpGame.turn === "bone" && !serpBotThinking;
+  const pnp = serpRoundPnp === "pnp";
+  const humanTurn = !over && (pnp || serpGame.turn === "bone") && !serpBotThinking;
+  // The side whose pieces the human taps: both sides in P&P, bone vs bot.
+  const mySide = pnp ? serpGame.turn : "bone";
   // Selected piece -> its legal destinations; captures highlighted apart.
   const selMoves =
-    humanTurn && serpSel !== null && serpGame.board[serpSel] === "bone"
+    humanTurn && serpSel !== null && serpGame.board[serpSel] === mySide
       ? serpLegalMoves(serpGame).filter((m) => m.from === serpSel)
       : [];
   const legalTo = new Map(selMoves.map((m) => [m.to, m]));
+  // P&P render rotation: the board shows the side-to-move's goal row on top
+  // (pure view mapping; goal stripes follow the BOARD row, so they rotate too).
+  const order = pnp ? screenOrder(serpGame.turn) : null;
 
   serpBoardEl.innerHTML = "";
-  serpGame.board.forEach((cell, idx) => {
+  for (let screen = 0; screen < 64; screen++) {
+    const idx = order ? order[screen] : screen;
+    const cell = serpGame.board[idx];
     const row = Math.floor(idx / 8);
     const col = idx % 8;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "cell cell-serp";
     button.setAttribute("role", "gridcell");
-    button.setAttribute("aria-label", `Cell ${row},${col}`);
-    if (row <= 1) button.classList.add("goal-blood"); // blood goal band: top rows (mockup)
-    if (row >= 6) button.classList.add("goal-bone"); // bone goal band: bottom rows
+    button.setAttribute("aria-label", `Cell ${Math.floor(screen / 8)},${screen % 8}`);
+    if (row <= 1) button.classList.add("goal-blood"); // blood goal band (mockup)
+    if (row >= 6) button.classList.add("goal-bone"); // bone goal band
     if (serpSel === idx) button.classList.add("sel");
     const target = legalTo.get(idx);
     if (target) button.classList.add(target.capture !== null ? "cap" : "legal");
@@ -1223,15 +1253,25 @@ function serpRender() {
     button.disabled = over || serpBotThinking;
     button.addEventListener("click", () => handleSerpClick(idx));
     serpBoardEl.appendChild(button);
-  });
+  }
 
-  serpChipTurnEl.textContent = over ? (status.winner === "bone" ? "Bone" : "Blood") : serpGame.turn === "bone" ? "Bone" : "Blood";
+  const turnSide = over ? status.winner : serpGame.turn;
+  serpChipTurnEl.textContent = turnSide === "bone" ? "Bone" : "Blood";
+  serpChipTurnEl.dataset.side = turnSide;
+  // P&P turn band (mockup-pass-play): "NOW MOVING <side>", colored per side,
+  // visible while the two-human game runs and hidden on the win band.
+  const bandOn = pnp && !over;
+  serpTurnBandEl.hidden = !bandOn;
+  if (bandOn) {
+    serpTurnBandEl.dataset.side = turnSide;
+    serpTurnSideEl.textContent = turnSide === "bone" ? "Bone" : "Blood";
+  }
   serpChipBoneEl.textContent = String(status.counts.bone);
   serpChipBloodEl.textContent = String(status.counts.blood);
-  serpChipStreakEl.hidden = serpStreaks.X < 2;
-  if (serpStreaks.X >= 2) serpChipStreakEl.textContent = `Streak ×${serpStreaks.X}`;
+  serpChipStreakEl.hidden = pnp || serpStreaks.X < 2; // P&P never feeds streaks
+  if (!pnp && serpStreaks.X >= 2) serpChipStreakEl.textContent = `Streak ×${serpStreaks.X}`;
 
-  if (scoreMoment && scoreMoment.game === "serp") {
+  if (!pnp && scoreMoment && scoreMoment.game === "serp") {
     renderScoreMoment(serpStatusEl, "serp", serpRender);
   } else if (over) {
     const band = status.reason === "eliminated" ? "ELIMINATED" : "BREAKTHROUGH";
@@ -1241,6 +1281,10 @@ function serpRender() {
     serpWinBandEl.hidden = false;
     serpWinBandEl.dataset.side = status.winner;
     serpBandTextEl.textContent = band;
+  } else if (pnp) {
+    serpStatusEl.textContent = `${turnSide === "bone" ? "Bone" : "Blood"} to move — tap a piece`;
+    serpStatusEl.dataset.tone = "active";
+    serpWinBandEl.hidden = true;
   } else {
     serpStatusEl.textContent = serpGame.turn === "bone" ? "Bone to move — tap a piece" : "Blood is moving…";
     serpStatusEl.dataset.tone = "active";
@@ -1251,17 +1295,21 @@ function serpRender() {
   serpWasOver = over;
 }
 
-// Tap flow: the pure engine reducer (serpTapAction) decides — bone piece ->
+// Tap flow: the pure engine reducer (serpTapAction) decides — own piece ->
 // select/deselect; any legal destination (advance OR diagonal-forward
 // capture onto an enemy piece) -> move; other taps clear the selection.
+// Bot mode: the human taps side "bone" (blood belongs to the bot). P&P: the
+// side to move taps.
 function handleSerpClick(idx) {
   if (demoState) return;
-  const tap = serpTapAction(serpGame, serpSel, idx, "bone");
+  const mySide = serpRoundPnp === "pnp" ? serpGame.turn : "bone";
+  const tap = serpTapAction(serpGame, serpSel, idx, mySide);
   serpSel = tap.sel;
   if (tap.move) {
     serpPlay(tap.move);
     return;
   }
+  serpRender();
   serpRender();
 }
 
@@ -1280,9 +1328,10 @@ function serpPlay(mv) {
   play("move");
   const status = serpGetStatus(serpGame);
   if (status.winner) {
-    serpSettle(status);
+    if (serpRoundPnp === "pnp") serpSettlePnp(status);
+    else serpSettle(status);
   }
-  serpBotTurn();
+  if (serpRoundPnp !== "pnp") serpBotTurn();
   serpRender();
 }
 
@@ -1307,7 +1356,26 @@ function serpSettle(status) {
   }));
 }
 
+function serpSettlePnp(status) {
+  // P&P: both sides human. No streaks, no high scores, no score moment —
+  // only the win cue and match history (mode "Pass & Play").
+  const result = status.winner === "bone" ? "X" : "O";
+  play("win");
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "serp",
+    result,
+    moves: [...serpMoves],
+    mode: "Pass & Play",
+    sides: resolveSides(false, displayName(identity)),
+    avatar: identityAvatar,
+  }));
+}
+
 function serpBotTurn() {
+  if (serpRoundPnp === "pnp") return; // Pass & Play: no bot moves
   const status = serpGetStatus(serpGame);
   if (status.winner || serpGame.turn !== "blood" || serpBotThinking) return;
   serpBotThinking = true;
@@ -1335,39 +1403,79 @@ function serpBotTurn() {
   }, delay);
 }
 
-serpNewBattleBtn.addEventListener("click", () => {
-  play("menu");
-  scoreMoment = null; // an unclaimed score moment never survives a new round
+// (Re)start the running round in the current mode. `flip` alternates the
+// opening side (rematch); the bot takes blood when the round is not P&P.
+function serpStartRound({ flip }) {
+  if (flip) serpFirst = serpOther(serpFirst);
   if (serpBotTimer) {
     clearTimeout(serpBotTimer);
     serpBotTimer = null;
   }
-  serpFirst = serpOther(serpFirst); // rematch flips the opening side
+  scoreMoment = null; // an unclaimed score moment never survives a new round
+  serpRoundPnp = serpPnp;
   serpGame = { ...createSerpentsGame(), turn: serpFirst };
   serpSel = null;
   serpMoves = [];
   serpBotThinking = false;
   serpWasOver = false;
-  serpBotTurn();
+  if (serpRoundPnp !== "pnp") serpBotTurn();
   serpRender();
+}
+
+serpNewBattleBtn.addEventListener("click", () => {
+  play("menu");
+  serpStartRound({ flip: true });
 });
 
 function selectSerpTier(tier) {
   serpTier = tier;
   setDifficulty("serp", tier);
+  serpSetMode("bot"); // picking a tier leaves Pass & Play
+}
+
+// Mode toggle: "bot" (tier buttons lit) vs "pnp" (mode button lit). Mirrored
+// across the hub card and the in-game mode row.
+function serpSetMode(mode) {
+  serpPnp = mode;
+  setSerpMode(mode);
+  for (const btn of serpPnpBtns) btn.setAttribute("aria-pressed", String(mode === "pnp"));
   for (const btn of serpDiffBtns) {
-    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+    if (btn.classList.contains("mode-btn")) continue;
+    btn.setAttribute("aria-pressed", String(mode !== "pnp" && btn.dataset.tier === serpTier));
   }
 }
 
-for (const btn of serpDiffBtns) {
+// Enter a fresh two-human round and show it. Shared by the hub "Pass & Play"
+// link (an <a href="#serp-pnp">, so the deep link is followable) and the hash
+// deep-link boot path, keeping one entry point for the mode.
+function serpEnterPnp() {
+  serpSetMode("pnp");
+  serpStartRound({ flip: false });
+  show("serp");
+}
+
+for (const btn of serpPnpBtns) {
   btn.addEventListener("click", () => {
     play("menu");
-    selectSerpTier(btn.dataset.tier);
+    // The hub control is an anchor; it also moves the hash and a following
+    // hashchange re-runs serpEnterPnp() idempotently (same mode, fresh round).
+    serpEnterPnp();
   });
 }
 
-selectSerpTier(serpTier);
+for (const btn of serpDiffBtns) {
+  if (btn.classList.contains("mode-btn")) continue;
+  const onGamePage = !!btn.closest(".serp-mode-row");
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectSerpTier(btn.dataset.tier);
+    // In-game: the tier applies at once with a fresh round. On the hub the
+    // next tile tap starts the round in the new mode (tileSerp handler).
+    if (onGamePage) serpStartRound({ flip: false });
+  });
+}
+
+serpSetMode(serpPnp);
 
 show("home");
 render();
@@ -2209,6 +2317,10 @@ function serpSeedMidShot() {
 
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
+  if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
+    // #serp-pnp / #pass-play: land straight on a fresh two-human round.
+    serpEnterPnp();
+  }
   if (deepLinkView) show(deepLinkView);
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
