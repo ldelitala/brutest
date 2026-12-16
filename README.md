@@ -16,14 +16,20 @@ Each day the cabinet picks one game and mode; finish a round of that game to
 bank +1 leaderboard point. Badges unlock from a first win, a three-win streak,
 a win in each game, completing a daily challenge, or playing three days
 straight — a trophy shelf on Home shows what you've earned (decorative only,
-nothing is gated). A multi-move round (Tic-Tac-Toe, Connect Four, Othello,
+nothing is gated). The blood ticker slips rumours, moon phases and tiny
+haiku between its battle cries, a tap on any trophy badge rattles it,
+and typing `norte` anywhere on Home raises a cratered red moon with a blood
+shadow under the logo for a moment (see `src/sparks.js`). A multi-move round (Tic-Tac-Toe, Connect Four, Othello,
 and Serpents vs the bot) that you leave mid-way is saved automatically — Home
 lists a Continue button to pick up exactly where you stopped, and a Discard
-control drops the slot.
+control drops the slot. While the zombie clutch is on (`clutch` on
+`#saved-games`), a little guard also holds each saved row: tap the guard and
+it hands the round over (same as Continue), or hit Discard and the guard tugs
+the row back — the round stays (drop the class for the plain Discard).
 
 ## Games
 
-- **Tic-Tac-Toe** — two-player local 3×3 board with an optional bot that plays Easy, Medium, or Hard.
+- **Tic-Tac-Toe** — two-player local 3×3 board with an optional bot that plays Easy, Medium, or Hard. The round ends as a draw the moment neither side can still complete a line, even before the board is full.
 - **Connect Four** — two-player drop-disc board with win streaks and an optional
   bot that plays Easy, Medium, or Hard.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,

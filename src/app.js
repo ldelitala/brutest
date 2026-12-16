@@ -14,11 +14,13 @@ import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
-import { play, setMuted, isMuted } from "./sound.js";
+import { play, gamePlay, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
+import { initGreeting } from "./greeting.js";
+import { renderChampionShrine } from "./tombstone.js";
 import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel, modeLabel, MODE_HVH } from "./daily.js";
 import {
   readAchievements,
@@ -66,7 +68,9 @@ import {
   remaining as zomRemaining,
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
-import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
+import { initShellFx, initZombieHops, initIdleLife, winMoment, fxEnabled, prefersReducedMotion } from "./fx.js";
+import { renderTicker, dayRng, initCodewordFx, initTrophyPoke } from "./sparks.js";
+import { initClutch } from "./clutch.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
@@ -322,6 +326,17 @@ function evaluateDaily(match) {
 // (streak, won games, play-day run) survives reloads inside the same store.
 const trophyShelfEl = document.getElementById("trophy-shelf");
 let achievements = readAchievements();
+
+// ---- Champion tombstone (DR-20 S-3) ----
+// The stone between the leaderboard and the trophy shelf: crowned -> name +
+// week, tap opens the epitaph dialog; no champion -> empty soil. Rendered on
+// every repaint so the language switch swaps its strings too.
+const championTombEl = document.getElementById("champion-tomb");
+
+function renderChampion() {
+  if (!championTombEl) return;
+  renderChampionShrine(window, championTombEl, { season, highScores });
+}
 
 function renderAchievements() {
   if (!trophyShelfEl) return;
@@ -694,9 +709,10 @@ function flipCoin(onResult) {
 }
 
 function settleTtt(moveGame) {
-  if (moveGame.winner) play("win");
-  else if (moveGame.draw) play("draw");
-  else play("move");
+  // In bot mode the human is X: a bot win is a defeat, not a celebration.
+  if (moveGame.winner) gamePlay(botMode && moveGame.winner === "O" ? "loss" : "win", "ttt");
+  else if (moveGame.draw) gamePlay("draw", "ttt");
+  else gamePlay("move", "ttt");
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
@@ -1016,10 +1032,10 @@ function othPlay(row, col) {
     recordHighScore("oth", othGame.winner ?? "draw", othBotMode);
     maybeScoreMoment("oth", othGame.winner ?? "draw", discCount(othGame.board, "X"));
     recordOthMatch();
-    if (othGame.winner) play("win");
-    else play("draw");
+    if (othGame.winner) gamePlay(othBotMode && othGame.winner === "O" ? "loss" : "win", "oth");
+    else gamePlay("draw", "oth");
   } else {
-    play("move");
+    gamePlay("move", "oth");
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
@@ -1174,6 +1190,13 @@ const discardCf4Btn = document.getElementById("discard-cf4");
 const discardOthBtn = document.getElementById("discard-oth");
 const discardSerpBtn = document.getElementById("discard-serp");
 
+// DR-20 S-4: the zombie clutch. Under `.clutch` each guard holds its saved
+// row: guard tap = the row's Continue, Discard = a tug (round persists).
+// Drop `.clutch` on #saved-games and tugRow defers to plain discard.
+const clutch = initClutch(savedGamesEl, {
+  reducedMotion: () => prefersReducedMotion(),
+});
+
 function renderSaved() {
   const hasTtt = readSlot("tic-tac-toe");
   const hasCf4 = readSlot("connect-four");
@@ -1216,21 +1239,25 @@ continueSerpBtn.addEventListener("click", () => {
 });
 
 discardTttBtn.addEventListener("click", () => {
+  if (clutch.tugRow(savedTttEl)) return;
   play("menu");
   clearSlot("tic-tac-toe");
   renderSaved();
 });
 discardCf4Btn.addEventListener("click", () => {
+  if (clutch.tugRow(savedCf4El)) return;
   play("menu");
   clearSlot("connect-four");
   renderSaved();
 });
 discardOthBtn.addEventListener("click", () => {
+  if (clutch.tugRow(savedOthEl)) return;
   play("menu");
   clearSlot("othello");
   renderSaved();
 });
 discardSerpBtn.addEventListener("click", () => {
+  if (clutch.tugRow(savedSerpEl)) return;
   play("menu");
   clearSlot("serpents");
   renderSaved();
@@ -1434,7 +1461,7 @@ function serpPlay(mv) {
   serpSel = null;
   serpMoves.push(mv.to);
   serpSnapMoves.push({ from: mv.from, to: mv.to });
-  play("move");
+  gamePlay("move", "serp");
   const status = serpGetStatus(serpGame);
   if (status.winner) {
     if (serpRoundPnp === "pnp") serpSettlePnp(status);
@@ -1453,7 +1480,8 @@ function serpSettle(status) {
   serpStreaks = recordResult(serpStreaks, { winner: result, draw: false });
   recordHighScore("serp", result, true);
   maybeScoreMoment("serp", result, status.counts.bone);
-  play("win");
+  // Human is the bone side: a bot win is a defeat, not a celebration.
+  gamePlay(status.winner === "bone" ? "win" : "loss", "serp");
   matchSeq += 1;
   addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
@@ -1471,7 +1499,7 @@ function serpSettlePnp(status) {
   // P&P: both sides human. No streaks, no high scores, no score moment —
   // only the win cue and match history (mode "Pass & Play").
   const result = status.winner === "bone" ? "X" : "O";
-  play("win");
+  gamePlay("win", "serp");
   matchSeq += 1;
   addMatch(buildAttributedMatch({
     id: Date.now().toString(36) + "-" + matchSeq,
@@ -1805,9 +1833,9 @@ function spawnCf4SkullDrop(cellEl, row) {
 }
 
 function settleCf4(moveGame) {
-  if (moveGame.winner) play("win");
-  else if (moveGame.draw) play("draw");
-  else play("move");
+  if (moveGame.winner) gamePlay(cf4BotMode && moveGame.winner === "O" ? "loss" : "win", "cf4");
+  else if (moveGame.draw) gamePlay("draw", "cf4");
+  else gamePlay("move", "cf4");
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
@@ -2036,10 +2064,10 @@ const DEMO_GAMES = {
 function demoSound(game) {
   // Serpents carries no winner/draw flags; the status call decides.
   if (game.kind === "serp") {
-    play(serpGetStatus(game).winner ? "win" : "move");
-  } else if (game.winner) play("win");
-  else if (game.draw) play("draw");
-  else play("move");
+    gamePlay(serpGetStatus(game).winner ? "win" : "move", "serp");
+  } else if (game.winner) gamePlay("win", game.kind);
+  else if (game.draw) gamePlay("draw", game.kind);
+  else gamePlay("move", game.kind);
 }
 
 function demoEls(key) {
@@ -2759,9 +2787,9 @@ function zomTap(i) {
   zomMoves.push(i);
   zomOpen(zomGame, i);
   const s = zomGame;
-  if (s.status === "won") play("win");
-  else if (s.status === "lost") play("draw");
-  else play("move");
+  if (s.status === "won") gamePlay("win", "zom");
+  else if (s.status === "lost") gamePlay("loss", "zom");
+  else gamePlay("move", "zom");
   if (s.status === "won" || s.status === "lost") {
     // DR-16 S-2: a win ranks the human; a loss counts the city as played with
     // no win (the Rival takes the O side). The demo loss never gets here.
@@ -2823,7 +2851,7 @@ zomBannerEl.addEventListener("click", (e) => {
 zomDemoBtn.addEventListener("click", () => {
   if (zomGame.status !== "playing") return;
   zomDemoLose(zomGame);
-  play("draw");
+  gamePlay("loss", "zom");
   zomRender();
 });
 // Flag mode state lives in one place: the lit button (.btn.on), the badge
@@ -2933,6 +2961,18 @@ window.addEventListener("hashchange", applyHashDeepLink);
 initShellFx(window);
 // DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
 initZombieHops(window);
+// DR-20 S-1: idle life — >10s quiet on Home wakes the graveyard (fog, hands,
+// darting eyes) and the dock micro-loops; any activity settles it. Holds on a
+// dock icon fire a one-shot bigger reaction.
+initIdleLife(window);
+// DR-20 S-3: the sign-holder greets a returning player by name — once per
+// session, only when a name is set. Wired after the hops so the clone never
+// joins the hop traffic.
+initGreeting(window, { name: identity.name });
+// DR-20 S-2: the `norte` codeword (cratered red moon + blood shadow) and the
+// trophy-shelf poke. Decorative; nothing gated, reduced-motion aware.
+initCodewordFx({ win: window, doc: document });
+initTrophyPoke({ win: window, shelf: trophyShelfEl });
 
 // ---- Language toggle (DR-17 S-1) ----
 // paintStatic fills every data-i18n target from the dictionary; the header
@@ -2979,6 +3019,10 @@ function paintBotToggles() {
 
 function repaintAll() {
   paintStatic();
+  // DR-20 S-2: the ticker span is content-swapped (base cries + flavour
+  // segments), not left to paintStatic — same marquee, new personality.
+  const tickerNow = new Date();
+  renderTicker({ doc: document, t, date: tickerNow, rng: dayRng(tickerNow) });
   paintBotToggles();
   renderLangToggle();
   render();
@@ -2990,6 +3034,7 @@ function repaintAll() {
   renderScoreLabels();
   renderSaved();
   renderHighScores();
+  renderChampion();
   renderSeason();
   renderDaily();
   renderAchievements();

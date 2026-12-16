@@ -41,7 +41,7 @@
         </div>
       </div>
     </header>
-    <div class="ticker" aria-hidden="true"><span data-i18n="ticker.line">INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp; INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp;&nbsp;</span></div>
+    <div class="ticker" aria-hidden="true"><span>INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp; INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp;&nbsp;</span></div>
     <main class="shell">
 
       <!-- ===== Home hub ===== -->
@@ -53,6 +53,8 @@
             <span class="l2 glitch" data-t="TEST">TEST</span>
           </h1>
           <div class="eyes" id="eyes" aria-hidden="true"></div>
+          <!-- DR-20 S-2 codeword: hidden until the `norte` word lands .moonred on .hero. -->
+          <div class="moon" aria-hidden="true"></div>
           <div class="graveyard" aria-hidden="true">
             <div class="zed z1"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
             <div class="zed z2"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
@@ -60,6 +62,13 @@
             <div class="zed z4"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
             <div class="stone s1" data-i18n="home.rip">RIP</div>
             <div class="stone s2" data-i18n="home.rip">RIP</div>
+            <div class="hand h1"><svg viewBox="0 0 50 95"><use href="#hand"/></svg></div>
+            <div class="hand h2"><svg viewBox="0 0 50 95"><use href="#hand"/></svg></div>
+            <div class="hand h3"><svg viewBox="0 0 50 95"><use href="#hand"/></svg></div>
+            <div class="hand h4"><svg viewBox="0 0 50 95"><use href="#hand"/></svg></div>
+            <div class="hand h5"><svg viewBox="0 0 50 95"><use href="#hand"/></svg></div>
+            <div class="hand h6"><svg viewBox="0 0 50 95"><use href="#hand"/></svg></div>
+            <div class="hand h7"><svg viewBox="0 0 50 95"><use href="#hand"/></svg></div>
           </div>
         </section>
 
@@ -141,9 +150,10 @@
           <p class="serp-hub-note" data-i18n="serp.hub.note">Pass &amp; Play = two humans, one phone. No bot, no scores.</p>
         </section>
 
-        <section id="saved-games" class="saved-games" data-i18n-aria-label="hub.saved.aria" aria-label="Continue saved games" hidden>
+        <section id="saved-games" class="saved-games clutch" data-i18n-aria-label="hub.saved.aria" aria-label="Continue saved games" hidden>
           <div class="sec-h"><h2 class="panel-title" data-i18n="hub.saved.title">Unfinished business</h2><small data-i18n="hub.saved.tag">saved</small></div>
           <div id="saved-ttt" class="saved-row" hidden>
+            <span class="clutch-zed" aria-hidden="true"><svg class="gb" viewBox="0 0 60 100"><path d="M19 24l16 1c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4z"/></svg><svg class="ghead" viewBox="0 0 60 100"><path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4L36 32L19 32L17 20c0-5 2-9 2-11z"/><circle cx="35" cy="12" r="1.8"/></svg></span>
             <span class="saved-title" data-i18n="game.ttt">Tic-Tac-Toe</span>
             <div class="saved-actions">
               <button id="continue-ttt" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
@@ -151,6 +161,7 @@
             </div>
           </div>
           <div id="saved-cf4" class="saved-row" hidden>
+            <span class="clutch-zed" aria-hidden="true"><svg class="gb" viewBox="0 0 60 100"><path d="M19 24l16 1c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4z"/></svg><svg class="ghead" viewBox="0 0 60 100"><path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4L36 32L19 32L17 20c0-5 2-9 2-11z"/><circle cx="35" cy="12" r="1.8"/></svg></span>
             <span class="saved-title" data-i18n="game.cf4">Connect Four</span>
             <div class="saved-actions">
               <button id="continue-cf4" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
@@ -158,6 +169,7 @@
             </div>
           </div>
           <div id="saved-oth" class="saved-row" hidden>
+            <span class="clutch-zed" aria-hidden="true"><svg class="gb" viewBox="0 0 60 100"><path d="M19 24l16 1c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4z"/></svg><svg class="ghead" viewBox="0 0 60 100"><path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4L36 32L19 32L17 20c0-5 2-9 2-11z"/><circle cx="35" cy="12" r="1.8"/></svg></span>
             <span class="saved-title" data-i18n="game.oth">Othello</span>
             <div class="saved-actions">
               <button id="continue-oth" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
@@ -165,6 +177,7 @@
             </div>
           </div>
           <div id="saved-serp" class="saved-row" hidden>
+            <span class="clutch-zed" aria-hidden="true"><svg class="gb" viewBox="0 0 60 100"><path d="M19 24l16 1c4 1 9 2 14 2l8 1c3 0 3 4 0 4l-9 1 9 3c3 1 2 5-1 4l-13-3c-2 0-3 1-3 3l0 9c0 4 1 8 2 12l3 17 4 14c1 2-1 3-3 3h-5l-5-16-4-11-3 10-1 17h-7c-1 0-2-1-1-3l2-15 1-14-1-13c-1-6 0-11 2-15-3-1-5-4-5-7-1-2 0-3 0-4z"/></svg><svg class="ghead" viewBox="0 0 60 100"><path d="M24 6c6-4 15-1 15 7 0 4-2 7-5 8l1 4L36 32L19 32L17 20c0-5 2-9 2-11z"/><circle cx="35" cy="12" r="1.8"/></svg></span>
             <span class="saved-title" data-i18n="game.serp">Serpents</span>
             <div class="saved-actions">
               <button id="continue-serp" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
@@ -192,6 +205,11 @@
             </thead>
             <tbody id="highscore-body"></tbody>
           </table>
+        </section>
+
+        <section class="champion-shrine" data-i18n-aria-label="hub.tomb.aria" aria-label="Champion tombstone">
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.tomb.title">The champion's rest</h2><small data-i18n="hub.tomb.tag">season</small></div>
+          <div id="champion-tomb" class="tomb-zone"></div>
         </section>
 
         <section class="trophy-shelf" data-i18n-aria-label="hub.trophy.aria" aria-label="Trophy shelf">
@@ -600,12 +618,14 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg><span data-i18n="dock.home">Cabinet</span>
       </button>
       <button id="history-btn" class="dock-btn" type="button" data-i18n-aria-label="dock.ledger.aria" aria-label="Open the match history page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg><span data-i18n="dock.ledger">Ledger</span>
+        <svg class="ledger-book" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2c-2.3-1.3-5.6-1.3-8-.4v14.3c2.4-.9 5.7-.9 8 .4 2.3-1.3 5.6-1.3 8-.4V4.8c-2.4-.9-5.7-.9-8 .4Z"/><path d="M12 5.2v14.3M6.5 8.5c1.3-.3 2.7-.3 3.8.2M6.5 11.5c1.3-.3 2.7-.3 3.8.2M6.5 14.5c1.3-.3 2.7-.3 3.8.2"/></svg>
+        <svg class="ledger-flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2c2.3-1.3 5.6-1.3 8-.4v14.3c-2.4-.9-5.7-.9-8 .4V5.2Z"/></svg>
+        <span data-i18n="dock.ledger">Ledger</span>
       </button>
       <button id="mute-toggle" class="dock-btn sound-toggle" type="button" aria-pressed="false" data-i18n-aria-label="dock.sound.aria" aria-label="Mute sound effects">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9h4l5-4v14l-5-4H4z"/>
-          <g class="waves"><path d="M17 8a5 5 0 0 1 0 8"/></g>
+          <g class="waves"><path class="wave wave-1" d="M17 8a5 5 0 0 1 0 8"/><path class="wave wave-2" d="M19.5 5.5a9 9 0 0 1 0 13"/></g>
           <g class="slash"><path d="M16.5 9.5l6 6M22.5 9.5l-6 6"/></g>
         </svg><span data-i18n="dock.sound">Sound</span>
       </button>
