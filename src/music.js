@@ -1,14 +1,16 @@
 // src/music.js
-// BRUTEST soundtrack: a small generative horror-arcade score synthesized live
-// with Web Audio (no audio files). An 8-bar D-minor theme — music-box lullaby
-// over a cold drone and a sub bass, with a cracked bell tolling each loop —
-// plays in two moods:
-//   crypt: home, ledger and scores. Slow (76 BPM), sparse, eerie.
-//   hunt:  inside a game. Faster (108 BPM), pulsing bass, heartbeat kick and
-//          ticking hats. Every game plays the theme in its own key.
+// BRUTEST soundtrack: generative zombie-metal synthesized live with Web Audio
+// (no audio files). An 8-bar riff in drop-D Phrygian — distorted power chords
+// and palm-muted chugs leaning on the flat second (Eb) and the tritone (Ab),
+// pounding drums, an anvil clang and a screaming bent lead — plays in two moods:
+//   crypt: home, ledger and scores. Doom/sludge at 72 BPM: huge ringing chords,
+//          half-time drums, a sub drop each loop. Slow, heavy, menacing.
+//   hunt:  inside a game. Thrash at 152 BPM: sixteenth-note chugs and stabs,
+//          kick on every eighth (double-kick fills), backbeat snare, hats.
+//          Every game plays the riff in its own key.
 // The composer (composeBar) is pure data so it can be tested in Node; the
-// player schedules one bar at a time on its own quiet music bus, which feeds
-// the shared master compressor in sound-synth.js.
+// player schedules one bar at a time on its own music bus — guitars through a
+// hard-clipping amp — which feeds the shared master compressor in sound-synth.js.
 //
 // Preference: music is on by default; turning it off persists in localStorage
 // under "brutest-music-off". The master Sound mute silences music too.
@@ -19,20 +21,23 @@ import { getContext, ensureUnlocked, getBus, getNoiseBuffer } from "./sound-synt
 export const MUSIC_KEY = "brutest-music-off";
 export const BAR_COUNT = 8;
 export const BEATS_PER_BAR = 4;
-export const MUSIC_LEVEL = 0.2;
-const ROOT_MIDI = 50; // D3
-const FADE_IN = 1.6;
+export const MUSIC_LEVEL = 0.32;
+const ROOT_MIDI = 38; // D2 — drop-D low string
+const FADE_IN = 1.2;
 const FADE_OUT = 0.7;
 const LOOKAHEAD = 0.35; // seconds of audio scheduled ahead of the clock
 const TICK_MS = 100;
 
 export const MOODS = Object.freeze({
-  crypt: Object.freeze({ bpm: 76 }),
-  hunt: Object.freeze({ bpm: 108 }),
+  crypt: Object.freeze({ bpm: 72 }),
+  hunt: Object.freeze({ bpm: 152 }),
 });
 
-// Each game plays the hunt theme in its own key (semitones from D).
+// Each game plays the hunt riff in its own key (semitones from D).
 export const GAME_KEYS = Object.freeze({ ttt: 0, cf4: -2, oth: 3, serp: 5, zom: -3 });
+
+// Power chord: root, fifth, octave.
+export const POWER_CHORD = Object.freeze([0, 7, 12]);
 
 // view id -> { mood, transpose }
 export function moodForView(view) {
@@ -43,31 +48,45 @@ export function moodForView(view) {
 }
 
 // ---- The score ----
-// Chords: Dm | Bb | Gm | A | Dm | Bb | Gm | A — the A major (harmonic-minor V)
-// keeps pulling back to Dm, so the loop never settles.
-const CHORDS = [
-  [0, 3, 7],
-  [-4, 0, 3],
-  [-7, -4, 0],
-  [-5, -1, 2],
-  [0, 3, 7],
-  [-4, 0, 3],
-  [-7, -4, 0],
-  [-5, -1, 2],
-];
-const BASS = [0, -4, -7, -5, 0, -4, -7, -5];
+// Chord roots are semitones above low D: 1 = Eb (Phrygian b2), 6 = Ab (the
+// tritone), 3 = F, 5 = G, 7 = A, 10 = C.
 
-// Music-box melody in eighth notes, semitones above D (null = rest). The b9
-// (Bb over A) in bars 4 and 8 is the "something is wrong" note.
-const MELODY = [
-  [12, null, 15, 14, 12, null, 7, null],
-  [8, null, 12, 10, 8, null, 3, null],
-  [7, null, 10, 8, 7, 5, 3, null],
-  [14, null, 11, null, 8, 7, null, null],
-  [12, 15, 19, null, 17, 15, 14, null],
-  [15, 12, 8, null, 10, 12, 15, null],
-  [17, null, 15, 14, 15, null, 10, null],
-  [11, null, 7, null, 8, null, 7, null],
+// Hunt riff in sixteenth steps: X = palm-muted chug on low D, a number = power
+// chord stab on that root (rings until the next hit), _ = let it ring / rest.
+const X = "x";
+const _ = null;
+const HUNT_RIFF = [
+  [0, _, X, X, X, X, X, X, 1, _, X, X, X, X, X, X],
+  [0, _, X, X, X, X, 3, _, X, X, 1, _, X, X, X, X],
+  [0, _, X, X, X, X, X, X, 6, _, X, X, 5, _, X, X],
+  [3, _, _, _, 1, _, _, _, 0, _, X, X, 10, _, 1, _],
+  [0, _, X, X, X, X, X, X, 1, _, X, X, X, X, X, X],
+  [0, _, X, X, 6, _, X, X, 0, _, X, X, 7, _, 6, _],
+  [0, _, X, X, X, X, X, X, 6, _, X, X, 5, _, X, X],
+  [1, _, _, _, _, _, _, _, 6, _, _, _, 5, _, 1, _],
+];
+
+// Crypt (doom) chords per bar: [atBeat, beats, root].
+const CRYPT_RIFF = [
+  [[0, 3, 0], [3, 1, 1]],
+  [[0, 2, 0], [2, 2, 6]],
+  [[0, 3, 3], [3, 1, 1]],
+  [[0, 4, 1]],
+  [[0, 3, 0], [3, 1, 1]],
+  [[0, 2, 0], [2, 2, 6]],
+  [[0, 2, 5], [2, 1, 6], [3, 1, 7]],
+  [[0, 4, 6]],
+];
+
+// Screaming lead: [bar, atBeat, beats, semitones above D5, bend in semitones].
+const HUNT_LEAD = [
+  [3, 0, 2, 6, -1],
+  [7, 0, 2, 1, -1],
+  [7, 2, 2, 6, -2],
+];
+const CRYPT_LEAD = [
+  [3, 0, 4, 6, -1],
+  [7, 0, 4, 1, -1],
 ];
 
 export function midiToHz(midi) {
@@ -75,52 +94,57 @@ export function midiToHz(midi) {
 }
 
 // composeBar(mood, bar, transpose) -> { bpm, beats, events[] }. Each event is
-// { at, dur } in beats from the bar start, plus { voice, midi, gain }.
-// Voices: box (music box), pad (drone chord), bass, bell, beat (heartbeat), tick.
+// { at, dur } in beats from the bar start, plus { voice, midi, gain } and,
+// for guitars, the chord intervals and for the lead the bend.
+// Voices: gtr (distorted power chord), chug (palm mute), lead (screaming bend),
+// kick, snare, tick (hat), clang (anvil), boom (sub drop).
 export function composeBar(mood = "crypt", bar = 0, transpose = 0) {
   const m = MOODS[mood] ? mood : "crypt";
   const i = ((bar % BAR_COUNT) + BAR_COUNT) % BAR_COUNT;
   const root = ROOT_MIDI + transpose;
   const events = [];
   const hunt = m === "hunt";
+  const gtr = (at, dur, n, gain) => events.push({ voice: "gtr", at, dur, midi: root + n, chord: [...POWER_CHORD], gain });
 
-  for (const n of CHORDS[i]) {
-    events.push({ voice: "pad", at: 0, dur: BEATS_PER_BAR, midi: root + 12 + n, gain: hunt ? 0.05 : 0.07 });
-  }
-
-  const bassMidi = root - 12 + BASS[i];
   if (hunt) {
-    // Pulsing eighth-note bass, jumping the octave on the offbeat.
-    for (let k = 0; k < 8; k++) {
-      events.push({ voice: "bass", at: k / 2, dur: 0.42, midi: bassMidi + (k % 2 ? 12 : 0), gain: k % 2 ? 0.1 : 0.16 });
+    const steps = HUNT_RIFF[i];
+    steps.forEach((step, k) => {
+      if (step === null) return;
+      const at = k / 4;
+      if (step === X) {
+        events.push({ voice: "chug", at, dur: 0.2, midi: root, gain: k % 2 ? 0.34 : 0.42 });
+        return;
+      }
+      let len = 1;
+      while (k + len < steps.length && steps[k + len] === null) len++;
+      gtr(at, len / 4 + 0.05, step, 0.3);
+    });
+    // Kick on every eighth; double-kick sixteenths through the fill bars.
+    const kicks = i % 4 === 3 ? 16 : 8;
+    for (let k = 0; k < kicks; k++) {
+      events.push({ voice: "kick", at: (k * 4) / kicks, dur: 0.3, midi: 28, gain: k % 2 ? 0.62 : 0.8 });
     }
-    // Heartbeat: lub-dub on beats 1 and 3.
-    for (const beat of [0, 2]) {
-      events.push({ voice: "beat", at: beat, dur: 0.3, midi: 31, gain: 0.5 });
-      events.push({ voice: "beat", at: beat + 0.28, dur: 0.25, midi: 29, gain: 0.32 });
-    }
-    // Ticking hats on the offbeats.
-    for (let k = 0; k < 4; k++) {
-      events.push({ voice: "tick", at: k + 0.5, dur: 0.06, midi: 0, gain: 0.05 });
+    // Snare cracks the backbeat: beats 2 and 4.
+    for (const at of [1, 3]) events.push({ voice: "snare", at, dur: 0.4, midi: 54, gain: 0.55 });
+    for (let k = 0; k < 8; k++) events.push({ voice: "tick", at: k / 2, dur: 0.06, midi: 0, gain: k % 2 ? 0.08 : 0.05 });
+    if (i % 4 === 0) events.push({ voice: "clang", at: 0, dur: 2, midi: root + 36, gain: 0.16 });
+    for (const [b, at, dur, n, bend] of HUNT_LEAD) {
+      if (b === i) events.push({ voice: "lead", at, dur, midi: root + 36 + n, bend, gain: 0.12 });
     }
   } else {
-    events.push({ voice: "bass", at: 0, dur: 2, midi: bassMidi, gain: 0.18 });
-    events.push({ voice: "bass", at: 2, dur: 2, midi: bassMidi, gain: 0.13 });
-    if (i === 0) events.push({ voice: "bell", at: 0, dur: 4, midi: root + 12, gain: 0.12 });
+    for (const [at, dur, n] of CRYPT_RIFF[i]) gtr(at, dur, n, 0.34);
+    // Half-time doom: kick on 1 and the and-of-2, snare slams beat 3.
+    events.push({ voice: "kick", at: 0, dur: 0.5, midi: 28, gain: 0.85 });
+    events.push({ voice: "kick", at: 1.5, dur: 0.5, midi: 28, gain: 0.7 });
+    if (i % 2 === 1) events.push({ voice: "kick", at: 2.5, dur: 0.5, midi: 28, gain: 0.6 });
+    events.push({ voice: "snare", at: 2, dur: 0.8, midi: 54, gain: 0.6 });
+    for (let k = 0; k < 4; k++) events.push({ voice: "tick", at: k + 0.5, dur: 0.08, midi: 0, gain: 0.06 });
+    if (i % 4 === 0) events.push({ voice: "clang", at: 0, dur: 4, midi: root + 36, gain: 0.2 });
+    if (i === 0) events.push({ voice: "boom", at: 0, dur: 3, midi: root, gain: 0.5 });
+    for (const [b, at, dur, n, bend] of CRYPT_LEAD) {
+      if (b === i) events.push({ voice: "lead", at, dur, midi: root + 36 + n, bend, gain: 0.13 });
+    }
   }
-
-  // Crypt lets the music box breathe: only every other note on odd bars.
-  MELODY[i].forEach((step, k) => {
-    if (step === null) return;
-    if (!hunt && i % 2 === 1 && k % 2 === 1) return;
-    events.push({
-      voice: "box",
-      at: k / 2,
-      dur: hunt ? 0.9 : 1.6,
-      midi: root + 12 + step,
-      gain: hunt ? 0.11 : 0.14,
-    });
-  });
 
   return { bpm: MOODS[m].bpm, beats: BEATS_PER_BAR, events };
 }
@@ -157,6 +181,37 @@ export function setMusicOn(on, storage = defaultStorage()) {
   return value;
 }
 
+// ---- Amp ----
+// Hard-clipping distortion curve: odd-symmetric, and a tenth of full scale
+// already comes out near the rails — the guitar's wall of fuzz.
+export function distortionCurve(amount = 60, n = 1025) {
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = ((1 + amount) * x) / (1 + amount * Math.abs(x));
+  }
+  return curve;
+}
+
+// drive -> waveshaper -> cabinet lowpass -> level -> out. Returns the input
+// node guitars play into (or `out` itself when Web Audio has no waveshaper).
+function createAmp(ctx, out) {
+  if (typeof ctx.createWaveShaper !== "function") return out;
+  const drive = ctx.createGain();
+  drive.gain.value = 6;
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = distortionCurve();
+  shaper.oversample = "4x";
+  const cab = ctx.createBiquadFilter();
+  cab.type = "lowpass";
+  cab.frequency.value = 3400;
+  cab.Q.value = 0.9;
+  const level = ctx.createGain();
+  level.gain.value = 0.2;
+  drive.connect(shaper).connect(cab).connect(level).connect(out);
+  return drive;
+}
+
 // ---- Voices ----
 
 function envelope(param, t, peak, attack, dur) {
@@ -165,17 +220,17 @@ function envelope(param, t, peak, attack, dur) {
   param.exponentialRampToValueAtTime(0.0001, t + Math.max(dur, attack + 0.02));
 }
 
-function osc(ctx, out, { type, hz, t, dur, peak, attack, filter = null, endHz = null, detune = 0 }) {
+function osc(ctx, out, { type, hz, t, dur, peak, attack, filter = null, filterType = "lowpass", endHz = null, sweep = 0.6, detune = 0 }) {
   const o = ctx.createOscillator();
   o.type = type;
   o.frequency.setValueAtTime(hz, t);
-  if (endHz) o.frequency.exponentialRampToValueAtTime(endHz, t + dur * 0.6);
+  if (endHz) o.frequency.exponentialRampToValueAtTime(endHz, t + dur * sweep);
   if (detune && o.detune) o.detune.value = detune;
   const g = ctx.createGain();
   envelope(g.gain, t, peak, attack, dur);
   if (filter) {
     const f = ctx.createBiquadFilter();
-    f.type = "lowpass";
+    f.type = filterType;
     f.frequency.value = filter;
     f.Q.value = 0.7;
     o.connect(f).connect(g);
@@ -187,46 +242,68 @@ function osc(ctx, out, { type, hz, t, dur, peak, attack, filter = null, endHz = 
   o.stop(t + dur + 0.05);
 }
 
-function voice(ctx, out, ev, t, beatSec) {
+function noise(ctx, out, { t, dur, peak, type, hz, q = 0.8 }) {
+  if (typeof ctx.createBufferSource !== "function") return;
+  const { buffer, offset } = getNoiseBuffer(ctx, dur + 0.05);
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const f = ctx.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = hz;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  envelope(g.gain, t, peak, 0.002, dur);
+  src.connect(f).connect(g).connect(out);
+  src.start(t, offset, dur + 0.05);
+  src.stop(t + dur + 0.05);
+}
+
+function voice(ctx, out, amp, ev, t, beatSec) {
   const hz = midiToHz(ev.midi);
   const dur = ev.dur * beatSec;
   switch (ev.voice) {
-    case "box":
-      osc(ctx, out, { type: "sine", hz, t, dur, peak: ev.gain, attack: 0.006 });
-      osc(ctx, out, { type: "sine", hz: hz * 2.003, t, dur: dur * 0.5, peak: ev.gain * 0.35, attack: 0.004 });
-      osc(ctx, out, { type: "triangle", hz: hz * 4.01, t, dur: dur * 0.2, peak: ev.gain * 0.12, attack: 0.003 });
-      return;
-    case "pad":
-      for (const cents of [-8, 8]) {
-        osc(ctx, out, { type: "sawtooth", hz, t, dur: dur + 0.4, peak: ev.gain, attack: Math.min(0.9, dur * 0.4), filter: 640, detune: cents });
+    case "gtr":
+      // Two detuned saws per string, into the amp: a wide, fuzzed power chord.
+      for (const n of ev.chord || POWER_CHORD) {
+        for (const cents of [-9, 9]) {
+          osc(ctx, amp, { type: "sawtooth", hz: hz * Math.pow(2, n / 12), t, dur, peak: ev.gain, attack: 0.004, detune: cents });
+        }
       }
       return;
-    case "bass":
-      osc(ctx, out, { type: "triangle", hz, t, dur, peak: ev.gain, attack: 0.02, filter: 420 });
+    case "chug":
+      // Palm mute: low string, dark and short, still through the amp.
+      osc(ctx, amp, { type: "sawtooth", hz, t, dur, peak: ev.gain, attack: 0.003, filter: 900 });
+      osc(ctx, amp, { type: "square", hz: hz * 1.4983, t, dur, peak: ev.gain * 0.5, attack: 0.003, filter: 900 });
       return;
-    case "bell":
-      osc(ctx, out, { type: "sine", hz, t, dur, peak: ev.gain, attack: 0.005 });
-      osc(ctx, out, { type: "sine", hz: hz * 2.76, t, dur: dur * 0.6, peak: ev.gain * 0.45, attack: 0.004 });
-      osc(ctx, out, { type: "sine", hz: hz * 5.4, t, dur: dur * 0.3, peak: ev.gain * 0.2, attack: 0.003 });
+    case "lead":
+      // Screaming bend: distorted saw that sags down by `bend` semitones.
+      for (const cents of [-12, 12]) {
+        osc(ctx, amp, {
+          type: "sawtooth", hz, t, dur, peak: ev.gain, attack: 0.03, detune: cents,
+          endHz: hz * Math.pow(2, (ev.bend || -1) / 12), sweep: 0.8,
+        });
+      }
       return;
-    case "beat":
-      osc(ctx, out, { type: "sine", hz: hz * 2, endHz: hz, t, dur, peak: ev.gain, attack: 0.005 });
+    case "kick":
+      osc(ctx, out, { type: "sine", hz: hz * 4, endHz: hz, sweep: 0.25, t, dur: Math.min(dur, 0.32), peak: ev.gain, attack: 0.002 });
+      osc(ctx, out, { type: "triangle", hz: 1400, t, dur: 0.02, peak: ev.gain * 0.3, attack: 0.001 });
       return;
-    case "tick": {
-      if (typeof ctx.createBufferSource !== "function") return;
-      const { buffer, offset } = getNoiseBuffer(ctx, 0.1);
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      const f = ctx.createBiquadFilter();
-      f.type = "highpass";
-      f.frequency.value = 7000;
-      const g = ctx.createGain();
-      envelope(g.gain, t, ev.gain, 0.002, Math.max(dur, 0.04));
-      src.connect(f).connect(g).connect(out);
-      src.start(t, offset, 0.1);
-      src.stop(t + 0.1);
+    case "snare":
+      noise(ctx, out, { t, dur: Math.min(dur, 0.22), peak: ev.gain, type: "bandpass", hz: 1900 });
+      osc(ctx, out, { type: "triangle", hz: hz * 2.5, endHz: hz * 2, t, dur: 0.09, peak: ev.gain * 0.6, attack: 0.001 });
       return;
-    }
+    case "tick":
+      noise(ctx, out, { t, dur: Math.max(ev.dur * beatSec, 0.04), peak: ev.gain, type: "highpass", hz: 7000 });
+      return;
+    case "clang":
+      // Anvil / rusted gate: inharmonic square partials ringing out.
+      [1, 2.76, 5.4, 8.93].forEach((ratio, k) => {
+        osc(ctx, out, { type: "square", hz: hz * ratio, t, dur: dur / (k + 1), peak: ev.gain / (k + 1.5), attack: 0.002, filter: 2400, filterType: "highpass" });
+      });
+      return;
+    case "boom":
+      osc(ctx, out, { type: "sine", hz: hz * 2, endHz: hz / 2, sweep: 0.9, t, dur, peak: ev.gain, attack: 0.01 });
+      return;
     default:
   }
 }
@@ -243,6 +320,7 @@ export function createMusicPlayer({
 } = {}) {
   let ctx = null;
   let out = null;
+  let amp = null;
   let timer = null;
   let bar = 0;
   let nextBarTime = 0;
@@ -259,7 +337,7 @@ export function createMusicPlayer({
     }
     const score = composeBar(current.mood, bar, current.transpose);
     const beatSec = 60 / score.bpm;
-    for (const ev of score.events) voice(ctx, out, ev, at + ev.at * beatSec, beatSec);
+    for (const ev of score.events) voice(ctx, out, amp, ev, at + ev.at * beatSec, beatSec);
     bar = (bar + 1) % BAR_COUNT;
     return at + score.beats * beatSec;
   }
@@ -288,8 +366,10 @@ export function createMusicPlayer({
       out.gain.setValueAtTime(0.0001, t);
       out.gain.exponentialRampToValueAtTime(MUSIC_LEVEL, t + FADE_IN);
       out.connect(getBus(ctx));
+      amp = createAmp(ctx, out);
     } catch {
       out = null;
+      amp = null;
       return false;
     }
     bar = 0;
@@ -323,6 +403,7 @@ export function createMusicPlayer({
       }
     }
     out = null;
+    amp = null;
   }
 
   const player = {

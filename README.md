@@ -5,7 +5,7 @@ arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
 sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
 logo, a bottom dock (Cabinet / Ledger / Sound / Music), four playable games, zombie-themed
-sound effects, a generative horror soundtrack (see below), a persistent leaderboard
+sound effects, a generative zombie-metal soundtrack (see below), a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
@@ -70,11 +70,14 @@ shake — all of it still under the reduced-motion and small-particle budget.
 ## Music
 
 The cabinet plays its own soundtrack, synthesized live in the browser (no
-audio files, `src/music.js`): an 8-bar D-minor theme — a music-box lullaby
-over a cold drone and sub bass, with a cracked bell tolling each loop. Home,
-Ledger and Scores play it slow and sparse ("crypt"); inside a game it turns
-into a faster "hunt" with a pulsing bass, heartbeat kick and ticking hats, and
-each game plays it in its own key. Music is on by default and starts on the
+audio files, `src/music.js`): zombie metal — an 8-bar drop-D Phrygian riff of
+distorted power chords and palm-muted chugs (through a hard-clipping amp),
+leaning on the flat second and the tritone, with pounding drums, an anvil
+clang and a screaming bent lead. Home, Ledger and Scores play it as 72 BPM
+doom ("crypt": ringing chords, half-time drums, a sub drop each loop); inside
+a game it turns into 152 BPM thrash ("hunt": sixteenth chugs, kick on every
+eighth with double-kick fills, backbeat snare), and each game plays it in its
+own key. Music is on by default and starts on the
 first tap (browsers block audio before that); the dock's Music button turns it
 off (remembered as `brutest-music-off`), the Sound button mutes everything,
 and it pauses while the tab is hidden.

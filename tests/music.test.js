@@ -1,4 +1,5 @@
-// T-115: generative soundtrack. Covers the score (moods, keys, loop), the
+// T-115: generative zombie-metal soundtrack. Covers the score (doom vs
+// thrash moods, power chords, drums, keys, loop), the distortion amp, the
 // Web Audio player against a fake AudioContext (starts only when allowed,
 // follows the view, fades out on mute/off/hidden tab), and the Music dock
 // toggle in the real booted page.
@@ -18,6 +19,8 @@ import {
   MUSIC_KEY,
   BAR_COUNT,
   GAME_KEYS,
+  POWER_CHORD,
+  distortionCurve,
 } from "../src/music.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -44,8 +47,12 @@ function param(initial = 0) {
   return p;
 }
 
-function fakeCtx({ state = "running" } = {}) {
-  const node = (extra = {}) => ({ connect: (t) => t, disconnect() { node.disconnected = true; }, ...extra });
+function fakeCtx({ state = "running", shaper = false } = {}) {
+  const node = (extra = {}) => {
+    const n = { to: [], disconnect() { n.disconnected = true; }, ...extra };
+    n.connect = (t) => { n.to.push(t); return t; };
+    return n;
+  };
   const ctx = {
     currentTime: 0,
     sampleRate: 8000,
@@ -75,6 +82,14 @@ function fakeCtx({ state = "running" } = {}) {
       return node({ start() {}, stop() {} });
     },
   };
+  if (shaper) {
+    ctx.shapers = [];
+    ctx.createWaveShaper = () => {
+      const w = node({ kind: "shaper", curve: null, oversample: "none" });
+      ctx.shapers.push(w);
+      return w;
+    };
+  }
   return ctx;
 }
 
@@ -99,12 +114,10 @@ function fakeWin() {
   return win;
 }
 
-function pitchesInBar(events, voice) {
-  return events.filter((e) => e.voice === voice).map((e) => e.midi);
-}
-
 describe("music score", () => {
-  it("home pages get the slow crypt theme; each game gets the hunt theme in its own key", () => {
+  const ALL = (mood) => Array.from({ length: BAR_COUNT }, (_, bar) => composeBar(mood, bar).events).flat();
+
+  it("home pages get the slow doom theme; each game gets the thrash theme in its own key", () => {
     for (const view of ["home", "history", "scores"]) {
       assert.deepEqual(moodForView(view), { mood: "crypt", transpose: 0 });
     }
@@ -115,48 +128,66 @@ describe("music score", () => {
       keys.add(m.transpose);
     }
     assert.equal(keys.size, 5, "five games, five different keys");
-    assert.ok(composeBar("crypt", 0).bpm < composeBar("hunt", 0).bpm, "hunt is faster than crypt");
+    assert.ok(composeBar("hunt", 0).bpm >= 140, "games play at thrash tempo");
+    assert.ok(composeBar("crypt", 0).bpm < composeBar("hunt", 0).bpm, "home is the slower doom groove");
   });
 
-  it("stays in D minor at home, with the C# leading tone only over the A chord", () => {
-    const scale = new Set([0, 2, 3, 5, 7, 8, 10, 11]);
-    for (let bar = 0; bar < BAR_COUNT; bar++) {
-      for (const ev of composeBar("crypt", bar).events) {
-        if (ev.voice === "tick" || ev.voice === "beat") continue;
-        const pc = (((ev.midi - 50) % 12) + 12) % 12;
-        assert.ok(scale.has(pc), `bar ${bar} ${ev.voice} midi ${ev.midi} is in key`);
-        if (pc === 11) assert.equal(bar % 4, 3, "C# only in the A-chord bars");
+  it("is built on distorted power chords and drums in both moods — no soft music box", () => {
+    for (const mood of ["crypt", "hunt"]) {
+      const evs = ALL(mood);
+      const voices = new Set(evs.map((e) => e.voice));
+      for (const v of ["gtr", "kick", "snare", "lead", "clang"]) assert.ok(voices.has(v), `${mood} has ${v}`);
+      for (const soft of ["box", "pad", "bell"]) assert.ok(!voices.has(soft), `${mood} has no ${soft}`);
+      for (const g of evs.filter((e) => e.voice === "gtr")) assert.deepEqual(g.chord, POWER_CHORD);
+      assert.ok(evs.filter((e) => e.voice === "kick").length >= BAR_COUNT * 2, `${mood} kick drives every bar`);
+      for (const l of evs.filter((e) => e.voice === "lead")) assert.ok(l.bend < 0, "the lead screams down a bend");
+    }
+    assert.deepEqual(POWER_CHORD, [0, 7, 12], "root, fifth, octave");
+    assert.ok(ALL("crypt").some((e) => e.voice === "boom"), "doom theme drops a sub boom each loop");
+  });
+
+  it("the game riff chugs sixteenths on low D, with snare on 2 and 4 and double-kick fills", () => {
+    const bar = composeBar("hunt", 0).events;
+    assert.ok(bar.filter((e) => e.voice === "chug").length >= 10, "palm-muted chug riff");
+    assert.ok(bar.filter((e) => e.voice === "chug").every((e) => e.midi === 38), "chugs on drop-D");
+    assert.deepEqual(bar.filter((e) => e.voice === "snare").map((e) => e.at), [1, 3], "backbeat");
+    assert.equal(bar.filter((e) => e.voice === "kick").length, 8, "kick on every eighth");
+    assert.equal(composeBar("hunt", 3).events.filter((e) => e.voice === "kick").length, 16, "double-kick fill");
+  });
+
+  it("riffs stay in dark D Phrygian, leaning on the flat second and the tritone", () => {
+    const allowed = new Set([0, 1, 3, 5, 6, 7, 10]);
+    const pcs = new Set();
+    for (const mood of ["crypt", "hunt"]) {
+      for (const ev of ALL(mood)) {
+        if (!["gtr", "chug", "lead"].includes(ev.voice)) continue;
+        const pc = (((ev.midi - 38) % 12) + 12) % 12;
+        assert.ok(allowed.has(pc), `${mood} ${ev.voice} midi ${ev.midi} is in key`);
+        pcs.add(pc);
       }
     }
+    assert.ok(pcs.has(1), "Eb (flat second) is played");
+    assert.ok(pcs.has(6), "Ab (tritone) is played");
   });
 
-  it("every note fits inside its bar and the theme loops every 8 bars", () => {
+  it("every note fits inside its bar and the riff loops every 8 bars", () => {
     for (const mood of ["crypt", "hunt"]) {
       for (let bar = 0; bar < BAR_COUNT; bar++) {
         const { events, beats } = composeBar(mood, bar);
         assert.ok(events.length > 0);
         for (const ev of events) {
           assert.ok(ev.at >= 0 && ev.at < beats, `${mood} bar ${bar} event starts inside the bar`);
-          assert.ok(ev.gain > 0 && ev.gain <= 0.5, "gentle per-voice level");
+          assert.ok(ev.gain > 0 && ev.gain <= 1, "per-voice level stays in range");
         }
       }
       assert.deepEqual(composeBar(mood, BAR_COUNT + 3), composeBar(mood, 3));
     }
   });
 
-  it("hunt adds a heartbeat, pulsing bass and hats that the crypt theme leaves out", () => {
-    const crypt = composeBar("crypt", 1).events;
-    const hunt = composeBar("hunt", 1).events;
-    assert.equal(crypt.filter((e) => e.voice === "beat").length, 0);
-    assert.equal(hunt.filter((e) => e.voice === "beat").length, 4, "lub-dub twice per bar");
-    assert.equal(hunt.filter((e) => e.voice === "bass").length, 8, "eighth-note bass");
-    assert.ok(hunt.some((e) => e.voice === "tick"));
-    assert.ok(composeBar("crypt", 0).events.some((e) => e.voice === "bell"), "crypt tolls a bell each loop");
-  });
-
-  it("transposing a game shifts the whole melody by its key", () => {
-    const base = pitchesInBar(composeBar("hunt", 2, 0).events, "box");
-    const oth = pitchesInBar(composeBar("hunt", 2, GAME_KEYS.oth).events, "box");
+  it("transposing a game shifts the whole riff by its key", () => {
+    const pitched = (evs) => evs.filter((e) => ["gtr", "chug", "lead"].includes(e.voice)).map((e) => e.midi);
+    const base = pitched(composeBar("hunt", 2, 0).events);
+    const oth = pitched(composeBar("hunt", 2, GAME_KEYS.oth).events);
     assert.deepEqual(oth, base.map((m) => m + GAME_KEYS.oth));
     assert.ok(Math.abs(midiToHz(69) - 440) < 1e-9);
   });
@@ -262,9 +293,35 @@ describe("music player", () => {
     ctx.currentTime = 30;
     p.tick();
     const fresh = ctx.oscs.slice(before);
-    // Hunt bar 0 starts with the heartbeat: a sine sweeping down from 2x.
-    const beats = fresh.filter((o) => o.frequency.events.some((e) => e[0] === "exp"));
-    assert.ok(beats.length >= 4, "heartbeat thumps scheduled in the game theme");
+    // Hunt bar 0 kicks on every eighth: sines sweeping down in pitch.
+    const kicks = fresh.filter((o) => o.type === "sine" && o.frequency.events.some((e) => e[0] === "exp"));
+    assert.ok(kicks.length >= 8, "thrash kick drum scheduled in the game theme");
+  });
+
+  it("plays every guitar through a hard-clipping distortion amp", () => {
+    const curve = distortionCurve();
+    const at = (x) => curve[Math.round(((x + 1) / 2) * (curve.length - 1))];
+    assert.equal(at(0), 0, "silence stays silent");
+    assert.ok(at(0.1) > 0.8, "a tenth of full scale is driven near the rails");
+    assert.ok(Math.abs(at(-0.5) + at(0.5)) < 1e-6, "symmetric clipping");
+
+    const ctx = fakeCtx({ shaper: true });
+    const p = createMusicPlayer({ win: fakeWin(), storage: fakeStorage(), getCtx: () => ctx });
+    p.sync();
+    assert.equal(ctx.shapers.length, 1, "one amp per player");
+    assert.equal(ctx.shapers[0].curve.length, curve.length);
+    const reaches = (n, target, seen = new Set()) => {
+      if (n === target) return true;
+      if (seen.has(n)) return false;
+      seen.add(n);
+      return (n.to || []).some((m) => reaches(m, target, seen));
+    };
+    const saws = ctx.oscs.filter((o) => o.type === "sawtooth");
+    assert.ok(saws.length > 0, "guitars scheduled");
+    assert.ok(saws.every((o) => reaches(o, ctx.shapers[0])), "every guitar saw feeds the distortion");
+    const kicks = ctx.oscs.filter((o) => o.type === "sine");
+    assert.ok(kicks.length > 0 && kicks.every((o) => !reaches(o, ctx.shapers[0])), "drums stay clean and punchy");
+    assert.ok(reaches(ctx.shapers[0], ctx.gains[0]), "the amp feeds the music bus");
   });
 
   it("does not pile notes while the browser keeps audio suspended", () => {
