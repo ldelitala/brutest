@@ -19,6 +19,8 @@ import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, re
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
+import { initGreeting } from "./greeting.js";
+import { renderChampionShrine } from "./tombstone.js";
 import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel, modeLabel, MODE_HVH } from "./daily.js";
 import {
   readAchievements,
@@ -323,6 +325,17 @@ function evaluateDaily(match) {
 // (streak, won games, play-day run) survives reloads inside the same store.
 const trophyShelfEl = document.getElementById("trophy-shelf");
 let achievements = readAchievements();
+
+// ---- Champion tombstone (DR-20 S-3) ----
+// The stone between the leaderboard and the trophy shelf: crowned -> name +
+// week, tap opens the epitaph dialog; no champion -> empty soil. Rendered on
+// every repaint so the language switch swaps its strings too.
+const championTombEl = document.getElementById("champion-tomb");
+
+function renderChampion() {
+  if (!championTombEl) return;
+  renderChampionShrine(window, championTombEl, { season, highScores });
+}
 
 function renderAchievements() {
   if (!trophyShelfEl) return;
@@ -2945,6 +2958,10 @@ window.addEventListener("hashchange", applyHashDeepLink);
 initShellFx(window);
 // DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
 initZombieHops(window);
+// DR-20 S-3: the sign-holder greets a returning player by name — once per
+// session, only when a name is set. Wired after the hops so the clone never
+// joins the hop traffic.
+initGreeting(window, { name: identity.name });
 
 // ---- Language toggle (DR-17 S-1) ----
 // paintStatic fills every data-i18n target from the dictionary; the header
@@ -3002,6 +3019,7 @@ function repaintAll() {
   renderScoreLabels();
   renderSaved();
   renderHighScores();
+  renderChampion();
   renderSeason();
   renderDaily();
   renderAchievements();

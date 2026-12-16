@@ -2433,6 +2433,179 @@ a.btn {
   margin: 0 0 12px;
 }
 
+/* ---------- DR-20 S-3: the sign-holder greeter (name greeting) ---------- */
+/* Decorative .zed clone: size rides on --zs (never a raw transform on the
+   clone), the stroll animates `left` like the walkers, and the sign is a
+   child prop. One greeter per session, spawned by src/greeting.js. */
+.zed.sign-holder {
+  --zs: 1;
+  z-index: 4;
+  width: 54px;
+  animation: sign-in 4s linear forwards;
+}
+@keyframes sign-in {
+  from {
+    left: -90px;
+  }
+  to {
+    left: 38%;
+  }
+}
+.zed.sign-holder.out {
+  animation: sign-out 4s linear forwards;
+}
+@keyframes sign-out {
+  from {
+    left: 38%;
+  }
+  to {
+    left: calc(100% + 90px);
+  }
+}
+/* Reduced motion: the sign simply stands mid-strip for the hold, then lifts. */
+.zed.sign-holder.reduced {
+  animation: none;
+  left: 38%;
+}
+.zed.sign-holder .sign {
+  position: absolute;
+  bottom: 74px;
+  left: -34px;
+  width: 122px;
+  background: var(--surface-2);
+  border: 2px solid var(--bone);
+  box-shadow: 3px 3px 0 var(--clot);
+  color: var(--bone);
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 5px 4px;
+  transform: rotate(-2deg);
+  overflow-wrap: anywhere;
+}
+.zed.sign-holder .stick {
+  position: absolute;
+  bottom: 44px;
+  left: 24px;
+  width: 3px;
+  height: 30px;
+  background: var(--muted);
+}
+
+/* ---------- DR-20 S-3: the champion tombstone ---------- */
+.tomb-zone {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+.tomb {
+  width: 132px;
+  background: var(--surface-2);
+  border: 2px solid var(--bone);
+  border-radius: 59px 59px 0 0;
+  text-align: center;
+  padding: 30px 8px 14px;
+  box-shadow: 5px 5px 0 var(--blood-deep);
+}
+.tomb.crowned {
+  cursor: pointer;
+}
+.tomb.crowned:hover {
+  border-color: var(--blood);
+}
+.tomb.crowned:focus-visible {
+  outline: 2px solid var(--blood);
+  outline-offset: 3px;
+}
+.tomb-who {
+  display: block;
+  font-family: var(--display);
+  font-size: 19px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.tomb-week {
+  display: block;
+  margin-top: 5px;
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+/* No champion: a patch of fresh soil, nothing to tap. */
+.tomb.empty-soil {
+  width: auto;
+  min-width: 180px;
+  border-style: dashed;
+  border-color: var(--border);
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* The epitaph dialog: fixed backdrop + panel, hand-rolled (no lib). */
+.tomb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(6, 5, 5, 0.72);
+}
+.tomb-pop {
+  width: min(320px, 100%);
+  border: 2px solid var(--bone);
+  background: var(--surface-2);
+  box-shadow: 6px 6px 0 var(--blood);
+  padding: 14px;
+}
+.tomb-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+#tomb-pop-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blood);
+}
+.tomb-close {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px;
+  cursor: pointer;
+}
+.tomb-close:hover {
+  color: var(--bone);
+}
+.tomb-ep {
+  font-style: italic;
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.tomb-stats {
+  margin: 0;
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 /* ---------- Motion kill switch: everything obeys prefers-reduced-motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,
