@@ -2,8 +2,8 @@
 // Sound wave ripples, Cabinet jiggle) plus the press-and-hold `.riled`
 // one-shot. Quick taps keep their normal behaviour; reduced motion stays still.
 // T-113: the Ledger page-turn and the Sound wave ripples no longer wait for
-// `.idling` — they run constantly from the base state. Only the Cabinet jiggle
-// (and the graveyard waking) stay keyed to the idle spell.
+// `.idling` — they run constantly from the base state, and so does the
+// Cabinet jiggle. The idle spell now only wakes the graveyard (hero.awake).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -244,8 +244,21 @@ describe("dock idle visuals (markup + CSS)", () => {
     assert.doesNotMatch(css, /\.idling \.wave-[12]/, "ripples no longer keyed to .idling");
   });
 
-  it("the Cabinet button jiggles while idling", () => {
-    assert.match(css, /#dock-home\.idling svg \{[^}]*animation: dock-jig/, "dock-home jiggle");
+  it("the Cabinet button jiggles constantly, not only idling", () => {
+    assert.match(
+      css,
+      /#dock-home svg \{[^}]*animation: dock-jig[^}]*infinite/,
+      "jiggle runs from the base state, infinite",
+    );
+    assert.doesNotMatch(css, /#dock-home\.idling svg/, "no longer keyed to .idling");
+  });
+
+  it("the Cabinet press-and-hold shot outranks the constant jiggle", () => {
+    assert.match(
+      css,
+      /#dock-home\.riled > svg:not\(\.ledger-flip\) \{[^}]*animation: riled-rumble/,
+      "id-specific .riled rule beats the base jiggle",
+    );
   });
 
   it(".riled one-shots exist per dock button and are keyed off .riled", () => {

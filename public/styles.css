@@ -1187,9 +1187,9 @@ h2 {
 /* ---------- DR-20 S-1: dock idle life (.idling) + press-and-hold (.riled) ----------
    The Ledger's page turn and the Sound wave ripples run constantly from the
    base state (T-113 — the cabinet never stops moving; the idle spell is no
-   longer the gate). The idle spell keeps the Cabinet jiggle and the graveyard
-   waking. A quiet 500ms press raises a one-shot .riled shot; quick taps keep
-   their jobs. */
+   longer the gate), and the Cabinet jiggle runs constantly too. The idle
+   spell now only wakes the graveyard. A quiet 500ms press raises a one-shot
+   .riled shot; quick taps keep their jobs. */
 .ledger-flip {
   position: absolute;
   top: 12px;
@@ -1225,8 +1225,12 @@ h2 {
   0%, 55%, 100% { opacity: 0.35; transform: translateX(0) scale(0.92); }
   20% { opacity: 1; transform: translateX(1.5px) scale(1.06); }
 }
-#dock-home.idling svg {
+#dock-home svg {
   animation: dock-jig 1.3s ease-in-out infinite;
+}
+/* The base jiggle carries an id, so the hold shot needs one too. */
+#dock-home.riled > svg:not(.ledger-flip) {
+  animation: riled-rumble 0.8s ease-in-out 1;
 }
 @keyframes dock-jig {
   0%, 100% { transform: none; }

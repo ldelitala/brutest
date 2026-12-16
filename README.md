@@ -90,7 +90,8 @@ on that page instead of the home intro — on first load and on same-page hash
 changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
 with a selected piece and a highlighted enemy ready to capture. `#trophy` lands
 on Home with the trophy shelf centred in the viewport, so the shelf's constant
-sway (and the dock's ledger page-turn and sound ripples) are on screen at load.
+sway (and the dock's constant ledger page-turn, sound ripples and Cabinet
+jiggle) are on screen at load.
 The reveal settles a moment after the load event: the cold first frame always
 paints the top of the page, and the scroll lands after it (a cold-frame scroll
 once rendered whole screenshot captures black).
