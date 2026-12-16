@@ -154,7 +154,7 @@ let scoreMoment = null; // { game, score } | null
 function maybeScoreMoment(game, result, humanDiscs) {
   const score = scoreFor(game, result, humanDiscs);
   if (!qualifies(highScores[game], score)) return;
-  scoreMoment = { game, score };
+  scoreMoment = { game, score, typed: null }; // typed: live initials draft, survives repaints (T-86)
 }
 
 // Build the celebration UI into a game's status banner: text, an auto-
@@ -172,9 +172,12 @@ function renderScoreMoment(el, game, rerender) {
   input.maxLength = 3;
   input.autocomplete = "off";
   input.setAttribute("aria-label", t("score.initials"));
-  input.value = sanitizeInitials(initialsOf(identity));
+  // The draft lives on the moment, not the input: a repaint (e.g. a language
+  // switch via repaintAll) rebuilds the banner and must not discard typing.
+  input.value = scoreMoment.typed !== null ? scoreMoment.typed : sanitizeInitials(initialsOf(identity));
   input.addEventListener("input", () => {
     input.value = sanitizeInitials(input.value);
+    if (scoreMoment) scoreMoment.typed = input.value;
   });
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
