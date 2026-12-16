@@ -2990,14 +2990,16 @@ function serpSeedMidShot() {
   serpRender();
 }
 
-// Section deep-link: "#profile" (alias "#pack") is not a nav view — it scrolls
-// the home-page "Zombie pack" row (count badge + icon grid) to the top of the
-// viewport, so the grid fills the screen at any width. The pack row sits
-// below the sticky header (scroll-margin-top).
+// Section deep-link: "#profile" (alias "#pack") is not a nav view — it lands
+// the home-page profile card (with the Zombie pack row) at the top. Instead of
+// scrolling past the graveyard hero at boot — which raced frame production and
+// left headless captures compositing stale black/offset surfaces — the hero
+// collapses (`.pack-focus` on the home page), so the profile paints first with
+// the page still at scrollY 0. No scroll, no artifact, any capture path.
 function hashSectionTarget() {
   const slug = window.location.hash.replace(/^#/, "").split("?")[0].trim().toLowerCase();
   if (slug !== "profile" && slug !== "pack") return null;
-  return document.querySelector("#profile .pack-head") || document.getElementById("profile");
+  return document.getElementById("profile");
 }
 
 function applyHashDeepLink() {
@@ -3017,7 +3019,22 @@ function applyHashDeepLink() {
     serpSeedMidShot();
   }
   const section = hashSectionTarget();
-  if (section && section.scrollIntoView) section.scrollIntoView({ block: "start" });
+  homePageEl.classList.toggle("pack-focus", Boolean(section));
+  if (section) {
+    // Drop the hash so the browser's native :target anchor scroll never runs:
+    // a boot-time scroll offset makes some headless captures composite a
+    // stale, shifted/black surface. The collapsed hero already paints the
+    // profile card at the top with the page at scrollY 0.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // A same-page hash change may run its native anchor scroll after this
+    // handler; pin back to the top on the next tick so the collapsed layout
+    // stands at scrollY 0.
+    window.scrollTo(0, 0);
+    window.requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      window.requestAnimationFrame(() => window.scrollTo(0, 0));
+    });
+  }
 }
 applyHashDeepLink();
 // Same-page hash edits (no reload, e.g. the address bar changed in place)

@@ -615,7 +615,13 @@ h2 {
   flex-direction: column;
   gap: 10px;
 }
-/* #profile is the deep-link target (#profile): clear the sticky header. */
+/* #profile is the deep-link target (#profile / #pack): on a deep link the
+   home page carries .pack-focus, which collapses the graveyard hero so the
+   profile card paints at the top with the page at scrollY 0 (a boot-time
+   scroll raced headless frame captures). */
+#home-page.pack-focus > .hero {
+  display: none;
+}
 #profile {
   scroll-margin-top: 64px;
 }
@@ -717,11 +723,8 @@ h2 {
 }
 
 /* ---------- Zombie pack picker (DR-22) ---------- */
-/* Full-width rows inside the wrapping profile-fields column.
-   .pack-head is the #profile/#pack deep-link target: clear the sticky header
-   so the count badge + grid land at the top of the viewport. */
+/* Full-width rows inside the wrapping profile-fields column. */
 .pack-head {
-  scroll-margin-top: 64px;
   width: 100%;
   display: flex;
   justify-content: space-between;

@@ -110,29 +110,31 @@ describe("DR-22 zombie pack picker (rendered home page)", () => {
     }
   });
 
-  it("#profile deep-link scrolls the pack row (badge + grid) into view on load", async () => {
+  it("#profile deep-link collapses the hero so the profile paints at the top", async () => {
     const reenv = await boot(undefined, { hash: "#profile" });
     try {
-      const packHead = reenv.document.querySelector("#profile .pack-head");
-      assert.ok(packHead, "profile card carries the pack row");
-      assert.ok(packHead._scrolledIntoView, "boot scrolled the pack row into view");
+      const home = reenv.document.getElementById("home-page");
+      assert.ok(home.classList.contains("pack-focus"), "home page carries .pack-focus (hero collapsed)");
+      assert.ok(reenv.document.getElementById("profile"), "profile card carries the deep-link id");
+      assert.ok(!reenv.document.getElementById("profile")._scrolledIntoView, "no boot scroll — the page stays at top");
+      assert.equal(reenv.window.location.hash, "", "the deep-link hash is stripped (no native anchor scroll)");
       assert.equal(cells(reenv.document).length, ZOMBIE_PACK.length, "grid built on the deep-linked page");
     } finally {
       reenv.restore();
     }
   });
 
-  it("#pack alias deep-links to the same pack row", async () => {
+  it("#pack alias deep-links to the same profile section", async () => {
     const reenv = await boot(undefined, { hash: "#pack" });
     try {
-      const packHead = reenv.document.querySelector("#profile .pack-head");
-      assert.ok(packHead._scrolledIntoView, "#pack scrolls the pack row");
+      assert.ok(reenv.document.getElementById("home-page").classList.contains("pack-focus"), "#pack collapses the hero");
     } finally {
       reenv.restore();
     }
   });
 
-  it("plain cold load does not scroll — hero stays first", () => {
-    assert.ok(!doc.querySelector("#profile .pack-head")._scrolledIntoView, "no scroll without the hash");
+  it("plain cold load keeps the hero — no .pack-focus, no scroll", () => {
+    assert.ok(!doc.getElementById("home-page").classList.contains("pack-focus"), "hero stays on a plain load");
+    assert.ok(!doc.getElementById("profile")._scrolledIntoView, "no scroll without the hash");
   });
 });
