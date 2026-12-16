@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { installGlobals } from "./dom-stub.js";
 import { createSvdGame, legalMoves, applyMove, tapAction, getStatus } from "../src/svd.js";
+import { SVD_MODE_KEY } from "../src/svd-mode.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
@@ -35,6 +36,9 @@ async function boot(hash, flipValue) {
   Math.random = () => flipValue;
   try {
     env = installGlobals({ html, hash });
+    // Hot-seat fixtures: tap BOTH sides, so boot in Pass & Play (S-3 made
+    // Bot the default mode, where the human owns chess only).
+    env.window.localStorage.setItem(SVD_MODE_KEY, "pnp");
     doc = env.document;
     const url = new URL("../src/app.js", import.meta.url);
     url.searchParams.set("boot", String(++bootSeq));

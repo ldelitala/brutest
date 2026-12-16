@@ -62,6 +62,7 @@ describe("BRUTEST named leaderboard (DR-9 S-2)", () => {
       oth: { wins: 0, draws: 0 },
       serp: { wins: 0, draws: 0 },
       zom: { wins: 0, draws: 0 },
+      svd: { wins: 0, draws: 0 },
     });
     // the rival gets no row until they record a round
     assert.equal(board.players.Rival, undefined);
@@ -183,6 +184,7 @@ describe("BRUTEST named leaderboard (DR-9 S-2)", () => {
           oth: { wins: 0, draws: 0 },
           serp: { wins: 0, draws: 0 },
           zom: { wins: 0, draws: 0 },
+          svd: { wins: 0, draws: 0 },
         },
       },
     });
