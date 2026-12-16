@@ -118,6 +118,12 @@ describe("zombie board — HUD, banners and controls", () => {
     assert.ok(css.includes(".zom-banner.win h2"), "win banner turns rot");
   });
 
+  it("the banner rebuilds its children after the score moment wipes them", () => {
+    assert.match(appSource, /zomBannerTitleEl\.isConnected/, "render detects detached banner children");
+    assert.match(appSource, /zomBannerEl\.innerHTML =[\s\S]{0,8}['"]<h2[\s\S]*?zom-banner-title/, "detached children are rebuilt");
+    assert.match(appSource, /closest\("#zom-retry"\)/, "retry click is delegated so rebuilds stay wired");
+  });
+
   it("flag mode toggles a .btn.on and long-press flags on touch", () => {
     assert.ok(html.includes('id="zom-flag-btn"'), "flag-mode button exists");
     assert.match(appSource, /zomSetFlagMode/, "flag mode toggles through one helper");
