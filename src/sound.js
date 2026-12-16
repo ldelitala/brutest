@@ -1,26 +1,45 @@
 // src/sound.js
-// Zombie sound engine: synthesized Web Audio for move|win|draw|loss|menu|
-// enter|nav, per-game voice characters, per-play pitch jitter, and a
-// persistent mute flag stored in localStorage (key "brutest-muted").
+// BRUTEST zombie-arcade sound engine: synthesized Web Audio across 17 cues
+// (move|win|draw|loss|menu|enter|nav|select|capture|flag|rumble|bite|coin|hop|
+// zap|pass|fanfare), per-game voice characters, per-play variation, spatial
+// panning, and persistent mute state stored in localStorage ("brutest-muted").
 //
-// Sounds are built from a formant-filtered voice: a sawtooth "glottal" buzz
-// runs through three bandpass formants (the throat/mouth resonances that make
-// a vowel read as a voice), with a slow wobble and a breath-noise layer. That
-// gives a real groan/moan texture instead of a flat oscillator beep.
-//
-// Every layer swells in and fades out through a shared envelope helper: short
-// fades make sounds feel slammed on; long fades make them breathe and die away.
-// "enter" is the slow, layered creak of opening a door into the arcade, and
-// "nav" is the soft, unvoiced air shift used when moving between pages.
-//
-// Node-safe: play() no-ops when there is no AudioContext, and all storage
-// access is guarded so the module runs in Node tests without a browser.
+// Node-safe: play()/gamePlay()/playCue() no-op when there is no AudioContext,
+// and all storage access is guarded so tests run without a browser.
+
+import {
+  NEUTRAL_SHAPE,
+  getContext,
+  ensureUnlocked,
+  getNoiseBuffer,
+  fadeGain,
+  routeOut,
+  noiseLayer,
+  zombieVoice,
+  toneLayer,
+} from "./sound-synth.js";
 
 export const MUTE_KEY = "brutest-muted";
-export const SOUND_KINDS = ["move", "win", "draw", "loss", "menu", "enter", "nav"];
+export const SOUND_KINDS = [
+  "move",
+  "win",
+  "draw",
+  "loss",
+  "menu",
+  "enter",
+  "nav",
+  "select",
+  "capture",
+  "flag",
+  "rumble",
+  "bite",
+  "coin",
+  "hop",
+  "zap",
+  "pass",
+  "fanfare",
+];
 
-// Resolve a storage that silently no-ops when localStorage is unavailable
-// (Node/tests or blocked browser storage). Returns null when unusable.
 function defaultStorage() {
   if (typeof window === "undefined") return null;
   try {
@@ -30,9 +49,6 @@ function defaultStorage() {
   }
 }
 
-// Session-level mute override. setMuted() always records it so mute applies
-// for the rest of the session even when persistence fails or storage is
-// unavailable. null means "no session override yet" (trust stored value).
 let sessionMuted = null;
 
 // Test helper: drop any session override so fresh module state is read.
@@ -55,7 +71,7 @@ export function isMuted(storage = defaultStorage()) {
 
 export function setMuted(muted, storage = defaultStorage()) {
   const value = Boolean(muted);
-  sessionMuted = value; // session override always applies, even if persist fails
+  sessionMuted = value;
   if (!storage) return value;
   try {
     if (value) storage.setItem(MUTE_KEY, "1");
@@ -66,14 +82,8 @@ export function setMuted(muted, storage = defaultStorage()) {
   return value;
 }
 
-// ---- Voice characters (T-102) ----
-// Every sound jitters its pitch/formants slightly per play, so a long session
-// never marches on one fixed note. In-game sounds (move|win|draw|loss) also
-// take a per-game "pack" that reshapes the voice: ttt sounds wiry and high,
-// cf4 heavy and low, oth smooth and dark, zom carries a grave rasp, serp
-// slithers with a wider wobble. UI sounds (menu|enter|nav) stay neutral.
-const NEUTRAL = Object.freeze({ pitch: 1, formants: 1, breath: 1, jitter: 0.05, rasp: 0 });
-
+// ---- Voice characters ----
+// Per-game packs reshape pitch, formants, breathiness, jitter, and rasp.
 const GAME_PACKS = {
   ttt: { pitch: 1.16, formants: 1.2, breath: 0.8, jitter: 0.06, rasp: 0 },
   cf4: { pitch: 0.84, formants: 0.85, breath: 1.1, jitter: 0.04, rasp: 0 },
@@ -83,317 +93,412 @@ const GAME_PACKS = {
 };
 
 function resolveShape(game) {
-  return GAME_PACKS[game] ?? NEUTRAL;
+  return GAME_PACKS[game] ?? NEUTRAL_SHAPE;
 }
 
-// ---- Web Audio synthesis helpers (browser only) ----
+// ---- Cue synthesis ----
 
-// Minimum fades every voice/layer gets. An instant start reads as a click, and
-// a hard stop reads as a cut; even the shortest arcade blip should breathe.
-const MIN_ATTACK = 0.025;
-const MIN_RELEASE = 0.18;
+// move: core squelch + throat grunt (stays <= 0.3s when called plain), plus
+// optional game-specific physical foley driven by meta (drop bounce, Othello
+// flip cascade, Zombie Sweep radar flood, TTT infection tension).
+function playMove(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const pan = meta?.pan ?? 0;
+  const vol = meta?.quiet ? 0.6 : 1;
+  const isO = meta?.side === "O" || meta?.side === "blood";
 
-// Shape one gain node: near-silent -> swell to peak -> hold -> long fade to
-// near-silent. Exponential ramps sound natural for decay, but cannot touch 0,
-// so the floor is 0.0001. For very short sounds the hold collapses and the
-// fade takes whatever time remains after the attack.
-function fadeGain(param, t0, dur, peak, { attack = 0.04, release = 0.2 } = {}) {
-  const a = Math.min(Math.max(attack, MIN_ATTACK), dur * 0.5);
-  const r = Math.min(Math.max(release, MIN_RELEASE), dur - a);
-  param.setValueAtTime(0.0001, t0);
-  param.exponentialRampToValueAtTime(peak, t0 + a);
-  param.setValueAtTime(peak, t0 + Math.max(a, dur - r));
-  param.exponentialRampToValueAtTime(0.0001, t0 + dur);
-}
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.23,
+      gain: 0.34 * vol,
+      freq: isO ? 1250 : 1520,
+      endFreq: isO ? 280 : 340,
+      q: 1.6,
+      attack: 0.03,
+      release: 0.18,
+      rasp: s.rasp,
+      pan,
+    },
+    s,
+  );
+  zombieVoice(
+    ctx,
+    {
+      dur: 0.28,
+      gain: 0.3 * vol,
+      pitch: [
+        [0, isO ? 132 : 146],
+        [0.6, 92],
+        [1, 72],
+      ],
+      formants: [480, 850, 2200],
+      breath: 0.1,
+      wobble: 5,
+      attack: 0.03,
+      release: 0.18,
+      pan,
+    },
+    s,
+  );
 
-// A wet noise layer: filtered white noise that sweeps between two frequencies.
-// Used for squelches, breath and creaks. Returns the voice end time.
-function noiseLayer(
-  ctx,
-  {
-    dur,
-    gain,
-    freq,
-    endFreq = null,
-    q = 1,
-    type = "bandpass",
-    delay = 0,
-    attack = 0.04,
-    release = 0.2,
-    rasp = 0,
-    raspRate = 7,
-  },
-  s = NEUTRAL,
-) {
-  // Noise sweeps follow the pack's register, with the per-play jitter.
-  const pf = s.pitch * (1 + (Math.random() * 2 - 1) * s.jitter);
-  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
-  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) {
-    data[i] = Math.random() * 2 - 1;
-  }
+  if (!meta) return;
 
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-
-  const filter = ctx.createBiquadFilter();
-  filter.type = type;
-  filter.frequency.value = freq * pf;
-  filter.Q.value = q;
-
-  const g = ctx.createGain();
-  const t0 = ctx.currentTime + delay;
-  fadeGain(g.gain, t0, dur, gain, { attack, release });
-
-  if (endFreq !== null) {
-    filter.frequency.setValueAtTime(freq * pf, t0);
-    filter.frequency.exponentialRampToValueAtTime(endFreq * pf, t0 + dur);
-  }
-
-  src.connect(filter).connect(g).connect(ctx.destination);
-  src.start(t0);
-  if (typeof src.stop === "function") src.stop(t0 + dur + 0.05);
-
-  // Optional amplitude rasp: a low-rate triangle LFO wobbles the noise layer's
-  // gain, turning a smooth wind sweep into a stick-slip door creak.
-  if (rasp > 0) {
-    const lfo = ctx.createOscillator();
-    lfo.type = "triangle";
-    lfo.frequency.value = raspRate;
-    const depth = ctx.createGain();
-    depth.gain.value = gain * rasp;
-    lfo.connect(depth).connect(g.gain);
-    lfo.start(t0);
-    if (typeof lfo.stop === "function") lfo.stop(t0 + dur + 0.05);
-  }
-
-  return t0 + dur;
-}
-
-// The core zombie voice. A sawtooth glottal source feeds three bandpass
-// formants; each formant gets its own weight. Pitch follows a contour so the
-// voice can rise into a moan and fall away. A vibrato LFO plus breath noise
-// keeps it human and unstable rather than a clean synth tone.
-function zombieVoice(
-  ctx,
-  {
-    delay = 0,
-    dur,
-    gain,
-    pitch,
-    formants,
-    formantsEnd = null,
-    breath = 0.05,
-    vibrato = 5.4,
-    wobble = 3,
-    attack = 0.045,
-    release = 0.24,
-    echo = 0,
-  },
-  s = NEUTRAL,
-) {
-  const t0 = ctx.currentTime + delay;
-  // The pack sets the register; jitter gives every play its own slight detune.
-  const jit = () => 1 + (Math.random() * 2 - 1) * s.jitter;
-
-  const master = ctx.createGain();
-  fadeGain(master.gain, t0, dur, gain, { attack, release });
-
-  // Soften the top end so the saw's harmonics do not sound like a buzzer.
-  const soften = ctx.createBiquadFilter();
-  soften.type = "lowpass";
-  soften.frequency.value = 3000;
-  soften.Q.value = 0.7;
-  master.connect(soften).connect(ctx.destination);
-
-  const glottal = ctx.createOscillator();
-  glottal.type = "sawtooth";
-  glottal.frequency.setValueAtTime(pitch[0][1] * s.pitch * jit(), t0);
-  for (let i = 1; i < pitch.length; i++) {
-    glottal.frequency.exponentialRampToValueAtTime(
-      pitch[i][1] * s.pitch * jit(),
-      t0 + pitch[i][0] * dur,
+  // Connect Four: gravity drop whistle + delayed skull landing bounce clack.
+  if (typeof meta.dropRow === "number" && meta.dropRow >= 0) {
+    const fallDelay = Math.min(0.42, 0.2 + meta.dropRow * 0.038);
+    toneLayer(
+      ctx,
+      {
+        dur: 0.22,
+        gain: 0.13 * vol,
+        pitch: [
+          [0, 520],
+          [1, 230],
+        ],
+        type: "sine",
+        filterType: "lowpass",
+        filterFreq: 900,
+        pan,
+      },
+      s,
+    );
+    toneLayer(
+      ctx,
+      {
+        delay: fallDelay,
+        dur: 0.22,
+        gain: 0.32 * vol,
+        pitch: [
+          [0, 295],
+          [0.4, 175],
+          [1, 115],
+        ],
+        type: "triangle",
+        filterType: "bandpass",
+        filterFreq: 520,
+        filterQ: 3.6,
+        pan,
+      },
+      s,
+    );
+    toneLayer(
+      ctx,
+      {
+        delay: fallDelay + 0.085,
+        dur: 0.21,
+        gain: 0.15 * vol,
+        pitch: [
+          [0, 235],
+          [1, 145],
+        ],
+        type: "triangle",
+        filterType: "bandpass",
+        filterFreq: 480,
+        filterQ: 3.0,
+        pan,
+      },
+      s,
     );
   }
 
-  const weights = [1.8, 1.1, 0.65];
-  formants.forEach((freq, i) => {
-    const formant = ctx.createBiquadFilter();
-    formant.type = "bandpass";
-    const f = freq * s.formants * jit();
-    formant.frequency.value = f;
-    formant.Q.value = i === 0 ? 5.5 : 8;
-    if (formantsEnd) {
-      formant.frequency.setValueAtTime(f, t0);
-      formant.frequency.exponentialRampToValueAtTime(
-        formantsEnd[i] * s.formants * jit(),
-        t0 + dur * 0.9,
+  // Othello: cascading blaze flip ripples proportional to discs flipped.
+  if (typeof meta.flips === "number" && meta.flips > 1) {
+    const steps = Math.min(meta.flips, 7);
+    for (let i = 0; i < steps; i++) {
+      const d = 0.055 + i * 0.042;
+      noiseLayer(
+        ctx,
+        {
+          delay: d,
+          dur: 0.21,
+          gain: 0.14 * vol,
+          freq: 740 + i * 165,
+          endFreq: 1420 + i * 180,
+          q: 3.4,
+          attack: 0.025,
+          release: 0.18,
+          pan: pan * 0.8 + ((i % 2 === 0 ? -1 : 1) * 0.14),
+        },
+        s,
+      );
+      toneLayer(
+        ctx,
+        {
+          delay: d,
+          dur: 0.21,
+          gain: 0.12 * vol,
+          pitch: [
+            [0, 360 + i * 52],
+            [1, 240 + i * 34],
+          ],
+          type: "triangle",
+          filterType: "bandpass",
+          filterFreq: 860 + i * 90,
+          filterQ: 2.2,
+          pan,
+        },
+        s,
       );
     }
-    const weight = ctx.createGain();
-    weight.gain.value = weights[i] ?? 0.3;
-    glottal.connect(formant).connect(weight).connect(master);
-  });
-
-  glottal.start(t0);
-  glottal.stop(t0 + dur + 0.02);
-
-  // Vibrato makes the pitch waver like a struggling throat.
-  const lfo = ctx.createOscillator();
-  lfo.type = "sine";
-  lfo.frequency.value = vibrato;
-  const lfoDepth = ctx.createGain();
-  lfoDepth.gain.value = wobble;
-  lfo.connect(lfoDepth).connect(glottal.frequency);
-  lfo.start(t0);
-  lfo.stop(t0 + dur + 0.02);
-
-  if (breath > 0) {
-    noiseLayer(ctx, {
-      dur: Math.min(dur, 0.55),
-      gain: breath * s.breath,
-      freq: 900,
-      type: "highpass",
-      delay,
-      attack: 0.08,
-    }, s);
   }
 
-  // A quieter, shorter answer voice reads as a cavern echo, not a second zombie.
-  if (echo > 0) {
-    zombieVoice(ctx, {
-      delay: delay + 0.17,
-      dur: dur * 0.62,
-      gain: echo,
-      pitch: pitch.map(([at, hz]) => [at, hz * 0.94]),
-      formants: formants.map((f) => f * 0.96),
-      formantsEnd: formantsEnd ? formantsEnd.map((f) => f * 0.96) : null,
-      breath: breath * 0.5,
-      vibrato: vibrato * 1.1,
-      wobble: wobble * 0.7,
-      echo: 0,
-    }, s);
+  // Zombie City Sweep: sweeping safe-block cascade on flood open + danger ping.
+  if (typeof meta.revealed === "number" && meta.revealed > 1) {
+    const chimes = Math.min(4, Math.ceil(meta.revealed / 3));
+    for (let i = 0; i < chimes; i++) {
+      toneLayer(
+        ctx,
+        {
+          delay: 0.04 + i * 0.045,
+          dur: 0.22,
+          gain: 0.15 * vol,
+          pitch: [
+            [0, 420 + i * 115],
+            [1, 520 + i * 125],
+          ],
+          type: "sine",
+          filterType: "bandpass",
+          filterFreq: 950 + i * 140,
+          filterQ: 2.0,
+          pan: Math.max(-0.6, Math.min(0.6, pan + (i - 1.5) * 0.12)),
+        },
+        s,
+      );
+    }
+  }
+  if (typeof meta.danger === "number" && meta.danger > 0) {
+    toneLayer(
+      ctx,
+      {
+        delay: 0.02,
+        dur: 0.23,
+        gain: (0.09 + Math.min(meta.danger, 6) * 0.014) * vol,
+        pitch: [
+          [0, 310 + meta.danger * 62],
+          [1, 280 + meta.danger * 54],
+        ],
+        type: "triangle",
+        filterType: "bandpass",
+        filterFreq: 760 + meta.danger * 85,
+        filterQ: 2.8,
+        pan,
+      },
+      s,
+    );
   }
 
-  return t0 + dur;
+  // Tic-Tac-Toe: subtle creepy undertone as board infection rises.
+  if (typeof meta.tension === "number" && meta.tension > 0.35) {
+    toneLayer(
+      ctx,
+      {
+        dur: 0.26,
+        gain: 0.11 * meta.tension * vol,
+        pitch: [
+          [0, 112],
+          [1, 88],
+        ],
+        type: "sawtooth",
+        filterType: "lowpass",
+        filterFreq: 320,
+        pan,
+      },
+      s,
+    );
+  }
 }
 
-// move: wet squelch — a short damp noise burst plus a clipped little grunt.
-// Quick and quiet enough to fire on every move, but still swells in and tails
-// off instead of clicking on and off.
-function playMove(ctx, s = NEUTRAL) {
-  noiseLayer(ctx, {
-    dur: 0.24,
-    gain: 0.34,
-    freq: 1500,
-    endFreq: 320,
-    q: 1.6,
-    attack: 0.03,
-    release: 0.18,
-    rasp: s.rasp,
-  }, s);
-  zombieVoice(ctx, {
-    dur: 0.28,
-    gain: 0.3,
-    pitch: [
-      [0, 145],
-      [0.6, 92],
-      [1, 72],
-    ],
-    formants: [480, 850, 2200],
-    breath: 0.1,
-    wobble: 5,
-    attack: 0.03,
-    release: 0.18,
-  }, s);
+// win: triumphant horror-arcade roar layered with a dark brass triad & splatter burst.
+function playWin(ctx, s = NEUTRAL_SHAPE) {
+  zombieVoice(
+    ctx,
+    {
+      dur: 1.45,
+      gain: 0.44,
+      pitch: [
+        [0, 68],
+        [0.2, 112],
+        [0.78, 86],
+        [1, 52],
+      ],
+      formants: [320, 760, 2200],
+      formantsEnd: [640, 1080, 2500],
+      breath: 0.09,
+      vibrato: 5.8,
+      wobble: 4,
+      attack: 0.06,
+      release: 0.4,
+      echo: 0.14,
+    },
+    s,
+  );
+
+  const root = 146.8 * Math.pow(s.pitch, 0.35);
+  const triad = [
+    [0, 0.44, 0.21, root, 1400, 0.24],
+    [0.13, 0.5, 0.23, root * 1.5, 1800, 0.28],
+    [0.26, 0.88, 0.27, root * 2, 2200, 0.44],
+  ];
+  for (const [delay, dur, gain, hz, filterFreq, release] of triad) {
+    toneLayer(
+      ctx,
+      {
+        delay,
+        dur,
+        gain,
+        pitch: [
+          [0, hz * 0.99],
+          [1, hz],
+        ],
+        type: "sawtooth",
+        filterType: "lowpass",
+        filterFreq,
+        attack: 0.04,
+        release,
+      },
+      s,
+    );
+  }
+
+  noiseLayer(
+    ctx,
+    {
+      delay: 0.12,
+      dur: 0.55,
+      gain: 0.2,
+      freq: 2400,
+      endFreq: 520,
+      q: 1.2,
+      attack: 0.04,
+      release: 0.34,
+    },
+    s,
+  );
 }
 
-// win: a long, rising-then-falling groan. The formants slide from an "oo" into
-// an open "aah" and back, which is what makes it read as a voice, not a sting.
-function playWin(ctx, s = NEUTRAL) {
-  zombieVoice(ctx, {
-    dur: 1.45,
-    gain: 0.52,
-    pitch: [
-      [0, 68],
-      [0.2, 112],
-      [0.78, 86],
-      [1, 52],
-    ],
-    formants: [320, 760, 2200],
-    formantsEnd: [640, 1080, 2500],
-    breath: 0.09,
-    vibrato: 5.8,
-    wobble: 4,
-    attack: 0.06,
-    release: 0.4,
-    echo: 0.14,
-  }, s);
+// loss: deep descending zombie death wail + cathedral doom toll + power sag.
+function playLoss(ctx, s = NEUTRAL_SHAPE) {
+  zombieVoice(
+    ctx,
+    {
+      dur: 1.25,
+      gain: 0.48,
+      pitch: [
+        [0, 78],
+        [0.4, 52],
+        [1, 30],
+      ],
+      formants: [300, 700, 1900],
+      formantsEnd: [240, 560, 1500],
+      breath: 0.14,
+      vibrato: 4.4,
+      wobble: 4.5,
+      attack: 0.07,
+      release: 0.5,
+      echo: 0.12,
+    },
+    s,
+  );
+  noiseLayer(
+    ctx,
+    {
+      delay: 0.15,
+      dur: 1.05,
+      gain: 0.18,
+      freq: 220,
+      endFreq: 90,
+      q: 0.8,
+      type: "lowpass",
+      attack: 0.12,
+      release: 0.5,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      delay: 0.05,
+      dur: 0.52,
+      gain: 0.2,
+      pitch: [
+        [0, 156],
+        [1, 110],
+      ],
+      type: "sawtooth",
+      filterType: "lowpass",
+      filterFreq: 880,
+      attack: 0.05,
+      release: 0.3,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      delay: 0.46,
+      dur: 0.72,
+      gain: 0.18,
+      pitch: [
+        [0, 110],
+        [1, 55],
+      ],
+      type: "sawtooth",
+      filterType: "lowpass",
+      filterFreq: 620,
+      attack: 0.05,
+      release: 0.44,
+    },
+    s,
+  );
 }
 
-// loss: the counterparty's win lands on the human — a deep death wail. The
-// voice starts mid-throat and slides down past the bottom into a slow, breathy
-// collapse, over a low settling rumble. Bigger and lower than the draw rattle,
-// and clearly a fall, not a rattle.
-function playLoss(ctx, s = NEUTRAL) {
-  zombieVoice(ctx, {
-    dur: 1.25,
-    gain: 0.5,
-    pitch: [
-      [0, 78],
-      [0.4, 52],
-      [1, 30],
-    ],
-    formants: [300, 700, 1900],
-    formantsEnd: [240, 560, 1500],
-    breath: 0.14,
-    vibrato: 4.4,
-    wobble: 4.5,
-    attack: 0.07,
-    release: 0.5,
-    echo: 0.12,
-  }, s);
-  noiseLayer(ctx, {
-    delay: 0.15,
-    dur: 1.05,
-    gain: 0.16,
-    freq: 220,
-    endFreq: 90,
-    q: 0.8,
-    type: "lowpass",
-    attack: 0.12,
-    release: 0.5,
-  }, s);
-}
+// draw: dying rattle — low groan under a gated bone-rattle and ambivalent drone.
+function playDraw(ctx, s = NEUTRAL_SHAPE) {
+  zombieVoice(
+    ctx,
+    {
+      dur: 0.78,
+      gain: 0.34,
+      pitch: [
+        [0, 82],
+        [0.55, 64],
+        [1, 42],
+      ],
+      formants: [400, 820, 2100],
+      formantsEnd: [300, 650, 1800],
+      breath: 0.12,
+      vibrato: 6.6,
+      wobble: 4,
+      attack: 0.05,
+      release: 0.32,
+    },
+    s,
+  );
 
-// draw: a dying rattle — a low groan under a gated noise rattle that slows as
-// the breath runs out.
-function playDraw(ctx, s = NEUTRAL) {
-  zombieVoice(ctx, {
-    dur: 0.78,
-    gain: 0.34,
-    pitch: [
-      [0, 82],
-      [0.55, 64],
-      [1, 42],
-    ],
-    formants: [400, 820, 2100],
-    formantsEnd: [300, 650, 1800],
-    breath: 0.12,
-    vibrato: 6.6,
-    wobble: 4,
-    attack: 0.05,
-    release: 0.32,
-  }, s);
+  toneLayer(
+    ctx,
+    {
+      dur: 0.65,
+      gain: 0.16,
+      pitch: [
+        [0, 196],
+        [1, 185],
+      ],
+      type: "triangle",
+      filterType: "bandpass",
+      filterFreq: 520,
+      filterQ: 3,
+      attack: 0.05,
+      release: 0.35,
+    },
+    s,
+  );
 
   const steps = 8;
   const step = 0.072;
+  const dur = steps * step;
   const t0 = ctx.currentTime;
-  const len = Math.max(1, Math.floor(ctx.sampleRate * steps * step));
-  const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const { buffer, offset } = getNoiseBuffer(ctx, dur);
 
   const src = ctx.createBufferSource();
   src.buffer = buffer;
@@ -401,27 +506,27 @@ function playDraw(ctx, s = NEUTRAL) {
   filter.type = "bandpass";
   filter.frequency.value = 640 * s.pitch;
   filter.Q.value = 3;
+
   const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t0);
   for (let i = 0; i < steps; i++) {
     g.gain.setValueAtTime(i % 2 === 0 ? 0.2 : 0.03, t0 + i * step);
   }
-  g.gain.exponentialRampToValueAtTime(0.0001, t0 + steps * step);
-  // Wrap the rattle in a swell/fade so even the gated pulses start and stop
-  // gently instead of snapping in with the first gate.
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
   const rattleMaster = ctx.createGain();
-  fadeGain(rattleMaster.gain, t0, steps * step, 0.45, {
+  fadeGain(rattleMaster.gain, t0, dur, 0.45, {
     attack: 0.05,
     release: 0.22,
   });
-  src.connect(filter).connect(g).connect(rattleMaster).connect(ctx.destination);
-  src.start(t0);
-  if (typeof src.stop === "function") src.stop(t0 + steps * step + 0.05);
+  src.connect(filter).connect(g).connect(rattleMaster);
+  routeOut(ctx, rattleMaster, 0);
+  src.start(t0, offset);
+  if (typeof src.stop === "function") src.stop(t0 + dur + 0.05);
 }
 
-// enter: opening a game is entering a place. A slow, swollen door creak made
-// from three long bandpassed noise sweeps, a low room rumble and a distant
-// moan underneath. Much longer and softer than the control-click menu blip.
+// enter: opening a game chamber — layered creaking iron door, latch snap, CRT
+// tube warm-up bloom, low dungeon air, and a distant moan.
 function playEnter(ctx) {
   noiseLayer(ctx, {
     dur: 3.4,
@@ -433,6 +538,7 @@ function playEnter(ctx) {
     release: 1.1,
     rasp: 0.3,
     raspRate: 6.4,
+    pan: -0.18,
   });
   noiseLayer(ctx, {
     delay: 0.7,
@@ -445,6 +551,7 @@ function playEnter(ctx) {
     release: 0.9,
     rasp: 0.35,
     raspRate: 8.1,
+    pan: 0.22,
   });
   noiseLayer(ctx, {
     delay: 1.6,
@@ -457,6 +564,7 @@ function playEnter(ctx) {
     release: 0.7,
     rasp: 0.3,
     raspRate: 5.3,
+    pan: -0.1,
   });
   noiseLayer(ctx, {
     delay: 0.05,
@@ -467,6 +575,21 @@ function playEnter(ctx) {
     type: "lowpass",
     attack: 0.8,
     release: 1.2,
+  });
+  toneLayer(ctx, {
+    delay: 0.15,
+    dur: 1.8,
+    gain: 0.11,
+    pitch: [
+      [0, 128],
+      [0.5, 196],
+      [1, 180],
+    ],
+    type: "triangle",
+    filterType: "lowpass",
+    filterFreq: 420,
+    attack: 0.5,
+    release: 0.9,
   });
   zombieVoice(ctx, {
     delay: 1.0,
@@ -488,40 +611,54 @@ function playEnter(ctx) {
   });
 }
 
-// menu: a short low creak — a door hinge, not an announcement. Menu sounds
-// fire on every button, so this must be brief and never mask a game sound, yet
-// it still swells in and tails off rather than clicking.
-function playMenu(ctx) {
+// menu: crisp tactile bone-clack & arcade cabinet microswitch (brief <= 0.6s,
+// never fatiguing, inflected up/down for toggles and heavier for resets).
+function playMenu(ctx, _s = NEUTRAL_SHAPE, meta = null) {
+  const isToggle = meta?.variant === "toggle";
+  const isReset = meta?.variant === "reset";
+  const pitch = isToggle
+    ? meta.on
+      ? [
+          [0, 190],
+          [1, 290],
+        ]
+      : [
+          [0, 260],
+          [1, 165],
+        ]
+    : isReset
+      ? [
+          [0, 220],
+          [1, 105],
+        ]
+      : [
+          [0, 240],
+          [1, 150],
+        ];
+
   noiseLayer(ctx, {
-    dur: 0.42,
-    gain: 0.26,
-    freq: 880,
-    endFreq: 260,
-    q: 6,
-    attack: 0.04,
-    release: 0.2,
+    dur: 0.22,
+    gain: 0.34,
+    freq: isReset ? 640 : 1280,
+    endFreq: isReset ? 210 : 480,
+    q: 3.8,
+    attack: 0.025,
+    release: 0.18,
   });
-  zombieVoice(ctx, {
-    dur: 0.5,
-    gain: 0.3,
-    pitch: [
-      [0, 108],
-      [0.7, 78],
-      [1, 60],
-    ],
-    formants: [340, 760, 2150],
-    formantsEnd: [280, 620, 1850],
-    breath: 0.08,
-    vibrato: 7.2,
-    wobble: 3,
-    attack: 0.04,
-    release: 0.24,
+  toneLayer(ctx, {
+    dur: 0.22,
+    gain: 0.24,
+    pitch,
+    type: "triangle",
+    filterType: "bandpass",
+    filterFreq: isReset ? 420 : 660,
+    filterQ: 2.2,
+    attack: 0.025,
+    release: 0.18,
   });
 }
 
-// nav: the sound of moving between pages, not pressing a control. Two soft
-// low-passed air layers swell and sink, with no voice, vibrato or rasp, so Home
-// and History transitions read as a quiet room shift instead of a creak.
+// nav: quiet unvoiced air shift between pages (zero oscillators).
 function playNav(ctx) {
   noiseLayer(ctx, {
     dur: 1.0,
@@ -532,6 +669,7 @@ function playNav(ctx) {
     type: "lowpass",
     attack: 0.3,
     release: 0.55,
+    pan: -0.15,
   });
   noiseLayer(ctx, {
     delay: 0.12,
@@ -542,7 +680,561 @@ function playNav(ctx) {
     q: 1.4,
     attack: 0.22,
     release: 0.4,
+    pan: 0.15,
   });
+}
+
+// select: crisp bone piece pick-up / deselection click (Serpents).
+function playSelect(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const down = Boolean(meta?.deselect);
+  const pan = meta?.pan ?? 0;
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.22,
+      gain: 0.26,
+      freq: down ? 1100 : 920,
+      endFreq: down ? 420 : 1650,
+      q: 4.5,
+      attack: 0.025,
+      release: 0.18,
+      pan,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      dur: 0.23,
+      gain: 0.32,
+      pitch: down
+        ? [
+            [0, 410],
+            [1, 250],
+          ]
+        : [
+            [0, 420],
+            [1, 610],
+          ],
+      type: "triangle",
+      filterType: "bandpass",
+      filterFreq: 920,
+      filterQ: 2.5,
+      attack: 0.025,
+      release: 0.18,
+      pan,
+    },
+    s,
+  );
+}
+
+// capture: vicious fang snap & bone crunch when capturing an enemy piece.
+function playCapture(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const pan = meta?.pan ?? 0;
+  const vol = meta?.quiet ? 0.65 : 1;
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.28,
+      gain: 0.44 * vol,
+      freq: 2400,
+      endFreq: 380,
+      q: 2.1,
+      attack: 0.025,
+      release: 0.2,
+      rasp: 0.22,
+      raspRate: 18,
+      pan,
+    },
+    s,
+  );
+  zombieVoice(
+    ctx,
+    {
+      dur: 0.34,
+      gain: 0.46 * vol,
+      pitch: [
+        [0, 210],
+        [0.35, 130],
+        [1, 64],
+      ],
+      formants: [620, 1280, 2600],
+      formantsEnd: [380, 820, 1900],
+      breath: 0.14,
+      vibrato: 8.5,
+      wobble: 6,
+      attack: 0.025,
+      release: 0.22,
+      pan,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      dur: 0.26,
+      gain: 0.26 * vol,
+      pitch: [
+        [0, 135],
+        [1, 48],
+      ],
+      type: "sine",
+      filterType: "lowpass",
+      filterFreq: 320,
+      attack: 0.025,
+      release: 0.19,
+      pan,
+    },
+    s,
+  );
+}
+
+// flag: quarantine pennant stake + radio beacon ping (or unlatch when released).
+function playFlag(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const flagged = meta?.flagged !== false;
+  const pan = meta?.pan ?? 0;
+  const vol = meta?.quiet ? 0.65 : 1;
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.23,
+      gain: 0.28 * vol,
+      freq: flagged ? 780 : 520,
+      endFreq: 210,
+      q: 2.4,
+      attack: 0.025,
+      release: 0.18,
+      pan,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      dur: 0.26,
+      gain: 0.36 * vol,
+      pitch: flagged
+        ? [
+            [0, 440],
+            [0.45, 660],
+            [1, 740],
+          ]
+        : [
+            [0, 620],
+            [0.5, 440],
+            [1, 340],
+          ],
+      type: "triangle",
+      filterType: "bandpass",
+      filterFreq: 860,
+      filterQ: 2.0,
+      attack: 0.025,
+      release: 0.19,
+      pan,
+    },
+    s,
+  );
+}
+
+// rumble: Zombie City Sweep infection spread tremor + creeping rot hiss.
+function playRumble(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const pan = meta?.pan ?? 0;
+  const crit = meta?.critical ? 1.15 : 1;
+  const baseDelay = typeof meta?.delay === "number" ? meta.delay : 0;
+  noiseLayer(
+    ctx,
+    {
+      delay: baseDelay,
+      dur: 0.72,
+      gain: Math.min(0.55, 0.44 * crit),
+      freq: 240,
+      endFreq: 75,
+      q: 1.4,
+      type: "lowpass",
+      attack: 0.06,
+      release: 0.42,
+      rasp: 0.38,
+      raspRate: 13,
+      pan,
+    },
+    s,
+  );
+  noiseLayer(
+    ctx,
+    {
+      delay: baseDelay + 0.08,
+      dur: 0.56,
+      gain: 0.18,
+      freq: 1400,
+      endFreq: 2500,
+      q: 3.5,
+      type: "bandpass",
+      attack: 0.1,
+      release: 0.34,
+      pan: -pan * 0.5,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      delay: baseDelay,
+      dur: 0.68,
+      gain: 0.32,
+      pitch: [
+        [0, 62],
+        [0.5, 46],
+        [1, 34],
+      ],
+      type: "sawtooth",
+      filterType: "lowpass",
+      filterFreq: 260,
+      attack: 0.06,
+      release: 0.38,
+      pan,
+    },
+    s,
+  );
+}
+
+// bite: sudden zombie ambush lunge & jaw snap when uncovering a zombie.
+function playBite(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const pan = meta?.pan ?? 0;
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.32,
+      gain: 0.46,
+      freq: 2800,
+      endFreq: 420,
+      q: 1.8,
+      attack: 0.025,
+      release: 0.22,
+      rasp: 0.3,
+      raspRate: 22,
+      pan,
+    },
+    s,
+  );
+  zombieVoice(
+    ctx,
+    {
+      dur: 0.38,
+      gain: 0.48,
+      pitch: [
+        [0, 105],
+        [0.22, 235],
+        [1, 72],
+      ],
+      formants: [540, 1180, 2450],
+      formantsEnd: [360, 780, 1750],
+      breath: 0.18,
+      vibrato: 11,
+      wobble: 9,
+      attack: 0.025,
+      release: 0.24,
+      pan,
+    },
+    s,
+  );
+}
+
+// coin: two-phase bone-brass coin flip (spin flutter toss + metallic chime land).
+function playCoin(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  if (meta?.phase === "land") {
+    const base = meta.winner === "O" ? 660 : 880;
+    noiseLayer(
+      ctx,
+      {
+        dur: 0.22,
+        gain: 0.22,
+        freq: 2100,
+        endFreq: 720,
+        q: 3,
+        attack: 0.025,
+        release: 0.18,
+      },
+      s,
+    );
+    toneLayer(
+      ctx,
+      {
+        dur: 0.42,
+        gain: 0.38,
+        pitch: [
+          [0, base],
+          [1, base * 0.99],
+        ],
+        type: "triangle",
+        filterType: "bandpass",
+        filterFreq: 1250,
+        filterQ: 2.2,
+        attack: 0.025,
+        release: 0.32,
+        jitter: false,
+      },
+      s,
+    );
+    toneLayer(
+      ctx,
+      {
+        dur: 0.36,
+        gain: 0.18,
+        pitch: [
+          [0, base * 1.5],
+          [1, base * 1.49],
+        ],
+        type: "sine",
+        filterType: "lowpass",
+        filterFreq: 2600,
+        attack: 0.025,
+        release: 0.28,
+        jitter: false,
+      },
+      s,
+    );
+    return;
+  }
+
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.42,
+      gain: 0.24,
+      freq: 1800,
+      endFreq: 900,
+      q: 2.5,
+      attack: 0.03,
+      release: 0.25,
+      rasp: 0.42,
+      raspRate: 16,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      dur: 0.45,
+      gain: 0.36,
+      pitch: [
+        [0, 620],
+        [0.3, 980],
+        [0.7, 780],
+        [1, 1040],
+      ],
+      type: "triangle",
+      filterType: "bandpass",
+      filterFreq: 1100,
+      filterQ: 3.2,
+      attack: 0.03,
+      release: 0.28,
+    },
+    s,
+  );
+}
+
+// hop: graveyard zombie startle hop — pitch scales inversely with zombie size
+// and lands with a soft grave-dirt thud timed to the hop airtime.
+function playHop(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const scale = typeof meta?.scale === "number" && meta.scale > 0 ? meta.scale : 1;
+  const pan = meta?.pan ?? 0;
+  const inv = 1 / scale;
+  const landDelay =
+    typeof meta?.airtime === "number" ? Math.min(0.55, (meta.airtime / 1000) * 0.72) : 0.32;
+
+  zombieVoice(
+    ctx,
+    {
+      dur: 0.28,
+      gain: 0.36,
+      pitch: [
+        [0, 115 * inv],
+        [0.35, 225 * inv],
+        [1, 140 * inv],
+      ],
+      formants: [460 * inv, 980 * inv, 2200],
+      breath: 0.12,
+      vibrato: 7.5,
+      wobble: 6,
+      attack: 0.025,
+      release: 0.19,
+      pan,
+    },
+    s,
+  );
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.24,
+      gain: 0.22,
+      freq: 480 * inv,
+      endFreq: 1350 * inv,
+      q: 2.2,
+      attack: 0.025,
+      release: 0.18,
+      pan,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      delay: landDelay,
+      dur: 0.22,
+      gain: 0.22,
+      pitch: [
+        [0, 110 * Math.sqrt(scale)],
+        [1, 48],
+      ],
+      type: "sine",
+      filterType: "lowpass",
+      filterFreq: 280,
+      attack: 0.025,
+      release: 0.18,
+      pan,
+    },
+    s,
+  );
+}
+
+// zap: BRUTEST hero logo CRT degauss & RGB-split glitch burst.
+function playZap(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const pan = meta?.pan ?? 0;
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.3,
+      gain: 0.38,
+      freq: 3400,
+      endFreq: 750,
+      q: 3.2,
+      attack: 0.025,
+      release: 0.2,
+      rasp: 0.45,
+      raspRate: 28,
+      pan,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      dur: 0.28,
+      gain: 0.3,
+      pitch: [
+        [0, 120],
+        [0.25, 340],
+        [0.5, 95],
+        [0.75, 420],
+        [1, 110],
+      ],
+      type: "sawtooth",
+      filterType: "bandpass",
+      filterFreq: 1450,
+      filterEndFreq: 620,
+      filterQ: 4.5,
+      attack: 0.025,
+      release: 0.19,
+      pan: -pan * 0.5,
+    },
+    s,
+  );
+}
+
+// pass: Othello forced turn skip — ghostly spectral sigh.
+function playPass(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const pan = meta?.pan ?? 0;
+  const baseDelay = typeof meta?.delay === "number" ? meta.delay : 0;
+  noiseLayer(
+    ctx,
+    {
+      delay: baseDelay,
+      dur: 0.48,
+      gain: 0.34,
+      freq: 980,
+      endFreq: 310,
+      q: 2.8,
+      attack: 0.05,
+      release: 0.32,
+      pan,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      delay: baseDelay,
+      dur: 0.48,
+      gain: 0.28,
+      pitch: [
+        [0, 311],
+        [0.6, 233],
+        [1, 175],
+      ],
+      type: "triangle",
+      filterType: "bandpass",
+      filterFreq: 540,
+      filterQ: 2.5,
+      attack: 0.05,
+      release: 0.34,
+      pan,
+    },
+    s,
+  );
+}
+
+// fanfare: horror-arcade reward arpeggio for high scores, badges, daily
+// challenge completions, and saved profile/initials stamps.
+const FANFARE_PATTERNS = {
+  highscore: [293.7, 349.2, 440, 587.3],
+  badge: [329.6, 440, 659.3],
+  daily: [392.0, 493.9, 587.3],
+  profile: [349.2, 523.3],
+  save: [392.0, 587.3],
+};
+
+function playFanfare(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const notes = FANFARE_PATTERNS[meta?.variant] ?? FANFARE_PATTERNS.highscore;
+  const baseDelay = typeof meta?.delay === "number" ? meta.delay : 0;
+  const step = 0.095;
+  notes.forEach((hz, i) => {
+    const isLast = i === notes.length - 1;
+    toneLayer(
+      ctx,
+      {
+        delay: baseDelay + i * step,
+        dur: isLast ? 0.52 : 0.26,
+        gain: isLast ? 0.42 : 0.3,
+        pitch: [
+          [0, hz * 0.99],
+          [1, hz],
+        ],
+        type: "sawtooth",
+        filterType: "lowpass",
+        filterFreq: isLast ? 2400 : 1800,
+        attack: 0.028,
+        release: isLast ? 0.34 : 0.18,
+        pan: (i - (notes.length - 1) / 2) * 0.14,
+        jitter: false,
+      },
+      s,
+    );
+  });
+  noiseLayer(
+    ctx,
+    {
+      delay: baseDelay,
+      dur: 0.32,
+      gain: 0.16,
+      freq: 2200,
+      endFreq: 4200,
+      q: 1.6,
+      type: "highpass",
+      attack: 0.04,
+      release: 0.22,
+    },
+    s,
+  );
 }
 
 const PLAYERS = {
@@ -553,42 +1245,40 @@ const PLAYERS = {
   menu: playMenu,
   enter: playEnter,
   nav: playNav,
+  select: playSelect,
+  capture: playCapture,
+  flag: playFlag,
+  rumble: playRumble,
+  bite: playBite,
+  coin: playCoin,
+  hop: playHop,
+  zap: playZap,
+  pass: playPass,
+  fanfare: playFanfare,
 };
 
-// Resolve a lazily-created AudioContext for the browser session.
-let audioCtx = null;
-function getContext() {
-  if (typeof window === "undefined") return null;
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    audioCtx = audioCtx || new Ctx();
-    return audioCtx;
-  } catch {
-    return null;
-  }
-}
-
-// play(kind): kind ∈ move|win|draw|loss|menu|enter|nav. game (optional) picks
-// a per-game voice character (ttt|cf4|oth|zom|serp). Tests may pass an explicit
-// fake AudioContext (ctx) and storage; otherwise a browser AudioContext is
-// created lazily. Silently no-ops when muted or when no audio is available.
-// Never throws.
-export function play(kind, ctx = null, storage = defaultStorage(), game = null) {
+// play(kind, ctx, storage, game, meta): synthesizes `kind` if valid, unmuted,
+// and an AudioContext is available. Never throws.
+export function play(kind, ctx = null, storage = defaultStorage(), game = null, meta = null) {
   if (!SOUND_KINDS.includes(kind)) return;
-  if (isMuted(storage)) return; // muted: no sound
+  if (isMuted(storage)) return;
   const ac = ctx || getContext();
-  if (!ac) return; // no AudioContext (Node/tests): safe no-op
+  if (!ac) return;
+  ensureUnlocked(ac);
   try {
-    PLAYERS[kind](ac, resolveShape(game));
+    PLAYERS[kind](ac, resolveShape(game), meta);
   } catch {
     // audio synthesis failed (e.g. context suspended): stay silent
   }
 }
 
-// gamePlay(kind, game): call-site handle for in-game sounds — same safety as
-// play(), with the storage/ctx plumbing hidden. Unknown kinds/games no-op or
-// fall back to the shared voice.
+// gamePlay(kind, game): primary call-site handle for game sounds.
 export function gamePlay(kind, game, storage = defaultStorage(), ctx = null) {
   return play(kind, ctx, storage, game);
+}
+
+// playCue(kind, game, meta): extended handle carrying spatial pan, flip count,
+// drop depth, zombie hop size, or fanfare variant without cluttering call sites.
+export function playCue(kind, game = null, meta = null, storage = defaultStorage(), ctx = null) {
+  return play(kind, ctx, storage, game, meta);
 }

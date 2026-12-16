@@ -53,6 +53,18 @@ async function bootWithSave() {
 // Boot on a deep link with an optional pre-set slot ("#serp-save" shot path).
 async function bootHashed({ hash = "", seed = undefined } = {}) {
   const env = installGlobals({ html, hash });
+  // Queue rAF callbacks: the deep-link reveal waits for the first paint, and
+  // the stub's default rAF schedules but never runs, so the test flushes.
+  env.window._rafQueue = [];
+  env.window.requestAnimationFrame = (fn) => {
+    env.window._rafQueue.push(fn);
+    return env.window._rafQueue.length;
+  };
+  env.flushRaf = () => {
+    const q = env.window._rafQueue;
+    env.window._rafQueue = [];
+    for (const fn of q) fn(16);
+  };
   if (seed !== undefined) {
     env.window.localStorage.setItem("brutest-save-serp", seed);
   }
@@ -203,9 +215,13 @@ describe("#serp-save deep link: the Continue row on screen straight away", () =>
     assert.deepEqual(snap.moves, SERP_SHOT_MOVES);
   });
 
-  it("scrolls the hub to the saved-games section so the row is on screen", () => {
+  it("scrolls the hub to the saved-games section after the settle", async () => {
     const games = doc.getElementById("saved-games");
-    assert.ok(games._scrolledIntoView, "the section was scrolled into view on boot");
+    assert.ok(!games._scrolledIntoView, "no scroll before the reveal settles (cold captures rendered black)");
+    await new Promise((r) => setTimeout(r, 300)); // outlasts REVEAL_SETTLE_MS
+    env.flushRaf(); // first frame
+    env.flushRaf(); // reveal frame
+    assert.ok(games._scrolledIntoView, "the section was scrolled into view after the settle");
     assert.equal(games._scrolledIntoView.block, "center", "centred, not flush to an edge");
   });
 

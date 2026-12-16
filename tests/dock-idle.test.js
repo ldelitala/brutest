@@ -1,6 +1,9 @@
 // DR-20 S-1 — dock idle life: `.idling` micro-loops (Ledger page-turn,
 // Sound wave ripples, Cabinet jiggle) plus the press-and-hold `.riled`
 // one-shot. Quick taps keep their normal behaviour; reduced motion stays still.
+// T-113: the Ledger page-turn and the Sound wave ripples no longer wait for
+// `.idling` — they run constantly from the base state, and so does the
+// Cabinet jiggle. The idle spell now only wakes the graveyard (hero.awake).
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -210,8 +213,13 @@ describe("dock idle visuals (markup + CSS)", () => {
     assert.match(btn[0], /M12 5\.2v14\.3/, "base book keeps its spine + page lines");
   });
 
-  it("the page turns in 3D around the spine", () => {
-    assert.match(css, /\.idling \.ledger-flip \{[^}]*animation: ledger-page-flip/, "turn keyed to .idling");
+  it("the page turns in 3D around the spine — constantly, not only idling", () => {
+    assert.match(
+      css,
+      /#history-btn \.ledger-flip \{[^}]*animation: ledger-page-flip[^}]*infinite/,
+      "turn runs from the base state, infinite",
+    );
+    assert.doesNotMatch(css, /\.idling \.ledger-flip/, "no longer keyed to .idling");
     assert.match(css, /@keyframes ledger-page-flip \{[\s\S]*?perspective\(90px\) rotateY\(-160deg\)/, "3D page turn");
     assert.match(css, /\.ledger-flip \{[^}]*transform-origin: 50% 50%/, "spined at the book centre");
   });
@@ -223,12 +231,34 @@ describe("dock idle visuals (markup + CSS)", () => {
     assert.match(btn[0], /class="wave wave-2"/, "second ripple arc");
     assert.doesNotMatch(btn[0], /<circle|<rect/, "no pulse ring shape");
     assert.match(btn[0], /class="slash"/, "mute slash state untouched");
-    assert.match(css, /\.idling \.wave-1 \{[^}]*animation: wave-ripple/, "ripple 1");
-    assert.match(css, /\.idling \.wave-2 \{[^}]*animation: wave-ripple[^}]*?\.4s|\.idling \.wave-2 \{[^}]*animation-delay: \.4s/, "ripple 2 staggered");
+    assert.match(
+      css,
+      /#mute-toggle \.wave-1 \{[^}]*animation: wave-ripple[^}]*infinite/,
+      "ripple 1 runs constantly, infinite",
+    );
+    assert.match(
+      css,
+      /#mute-toggle \.wave-2 \{[^}]*animation: wave-ripple[^}]*?\.4s[^}]*infinite|#mute-toggle \.wave-2 \{[^}]*animation-delay: \.4s/,
+      "ripple 2 staggered",
+    );
+    assert.doesNotMatch(css, /\.idling \.wave-[12]/, "ripples no longer keyed to .idling");
   });
 
-  it("the Cabinet button jiggles while idling", () => {
-    assert.match(css, /#dock-home\.idling svg \{[^}]*animation: dock-jig/, "dock-home jiggle");
+  it("the Cabinet button jiggles constantly, not only idling", () => {
+    assert.match(
+      css,
+      /#dock-home svg \{[^}]*animation: dock-jig[^}]*infinite/,
+      "jiggle runs from the base state, infinite",
+    );
+    assert.doesNotMatch(css, /#dock-home\.idling svg/, "no longer keyed to .idling");
+  });
+
+  it("the Cabinet press-and-hold shot outranks the constant jiggle", () => {
+    assert.match(
+      css,
+      /#dock-home\.riled > svg:not\(\.ledger-flip\) \{[^}]*animation: riled-rumble/,
+      "id-specific .riled rule beats the base jiggle",
+    );
   });
 
   it(".riled one-shots exist per dock button and are keyed off .riled", () => {

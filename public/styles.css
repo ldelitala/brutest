@@ -1149,6 +1149,17 @@ button.who:hover #top-avatar {
 }
 
 /* ---------- Trophy shelf ---------- */
+/* T-113 QA (second pass): the #trophy deep link puts the home page in
+   .trophy-focus — the graveyard hero collapses and the shelf section lifts to
+   the top, so the shelf paints at scrollY 0. A boot-time scroll (instant or
+   settled) left the cold page at scrollY > 0, which headless captures
+   composited as a stale, all-black surface (desktop 1280). */
+#home-page.trophy-focus > .hero {
+  display: none;
+}
+#home-page.trophy-focus > .trophy-shelf {
+  order: -1;
+}
 .trophy-shelf {
   display: flex;
   flex-direction: column;
@@ -1167,6 +1178,20 @@ button.who:hover #top-avatar {
   background: var(--bg-2);
   padding: 10px;
   box-shadow: 4px 4px 0 var(--clot);
+  /* T-113: the shelf never sleeps — a slow, staggered sway runs constantly
+     from the base state. The .poke rattle/sulk shorthands (higher
+     specificity) still override it on a tap. */
+  animation: shelf-sway 5.2s ease-in-out infinite alternate;
+}
+.trophy:nth-child(2n) {
+  animation-delay: -1.7s;
+}
+.trophy:nth-child(3n) {
+  animation-delay: -3.4s;
+}
+@keyframes shelf-sway {
+  from { transform: rotate(-0.7deg) translateY(0); }
+  to { transform: rotate(0.7deg) translateY(-1px); }
 }
 .trophy-icon {
   width: 26px;
@@ -1248,7 +1273,7 @@ button.who:hover #top-avatar {
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: var(--bg);
   border-top: 2px solid var(--bone);
   padding-bottom: env(safe-area-inset-bottom);
@@ -1290,12 +1315,23 @@ button.who:hover #top-avatar {
 .sound-toggle[aria-pressed="true"] .waves {
   display: none;
 }
+/* T-115: Music toggle — pressed = music on; off shows the slash in blood. */
+.music-toggle[aria-pressed="false"] {
+  color: var(--blood);
+}
+.music-toggle .slash {
+  display: none;
+}
+.music-toggle[aria-pressed="false"] .slash {
+  display: block;
+}
 
 /* ---------- DR-20 S-1: dock idle life (.idling) + press-and-hold (.riled) ----------
-   While Home sleeps: the Ledger's own right page turns in 3D around the spine
-   (a clone of the icon's page path — same silhouette, no rectangle), the
-   Sound arcs ripple outward staggered, and the Cabinet icon jiggles. A quiet
-   500ms press raises a one-shot .riled shot; quick taps keep their jobs. */
+   The Ledger's page turn and the Sound wave ripples run constantly from the
+   base state (T-113 — the cabinet never stops moving; the idle spell is no
+   longer the gate), and the Cabinet jiggle runs constantly too. The idle
+   spell now only wakes the graveyard. A quiet 500ms press raises a one-shot
+   .riled shot; quick taps keep their jobs. */
 .ledger-flip {
   position: absolute;
   top: 12px;
@@ -1309,7 +1345,7 @@ button.who:hover #top-avatar {
 .ledger-flip path {
   fill: var(--bg);
 }
-#history-btn.idling .ledger-flip {
+#history-btn .ledger-flip {
   opacity: 1;
   animation: ledger-page-flip 3.6s ease-in-out infinite;
 }
@@ -1321,18 +1357,22 @@ button.who:hover #top-avatar {
 .wave {
   transform-origin: 20% 50%;
 }
-#mute-toggle.idling .wave-1 {
+#mute-toggle .wave-1 {
   animation: wave-ripple 2.8s ease-out infinite;
 }
-#mute-toggle.idling .wave-2 {
+#mute-toggle .wave-2 {
   animation: wave-ripple 2.8s ease-out 0.4s infinite;
 }
 @keyframes wave-ripple {
   0%, 55%, 100% { opacity: 0.35; transform: translateX(0) scale(0.92); }
   20% { opacity: 1; transform: translateX(1.5px) scale(1.06); }
 }
-#dock-home.idling svg {
+#dock-home svg {
   animation: dock-jig 1.3s ease-in-out infinite;
+}
+/* The base jiggle carries an id, so the hold shot needs one too. */
+#dock-home.riled > svg:not(.ledger-flip) {
+  animation: riled-rumble 0.8s ease-in-out 1;
 }
 @keyframes dock-jig {
   0%, 100% { transform: none; }
@@ -2738,8 +2778,26 @@ a.btn {
   height: 34px;
   fill: var(--rot);
 }
+.board-zom .cell.zom.hit {
+  /* T-107: let the lunge escape the block — the cell clips (overflow:
+     hidden) and stacks under its later siblings, so raise the hit cell. */
+  overflow: visible;
+  z-index: 5;
+}
 .board-zom .cell.zom.hit svg {
   fill: var(--blood);
+  transform-origin: 50% 92%;
+  /* T-107 review: one blink-fast lunge was too quick — the zombie lunges
+     slowly and keeps lunging until the banner holds the board back. */
+  animation: zom-hit-lunge 1.2s var(--ease) infinite;
+}
+/* T-107: the hit zombie springs out of its block, lunges at the player and
+   settles — one lunge per beat, dead under the reduced-motion kill switch. */
+@keyframes zom-hit-lunge {
+  0% { transform: translateY(46%) scale(0.55); }
+  45% { transform: translateY(-16%) scale(1.28) rotate(-7deg); }
+  70% { transform: translateY(6%) scale(0.94) rotate(5deg); }
+  100% { transform: translateY(0) scale(1) rotate(0deg); }
 }
 /* Fresh infection flash. */
 .board-zom .cell.new {
@@ -2753,6 +2811,9 @@ a.btn {
 .zom-banner {
   position: absolute;
   inset: 0;
+  /* T-107 review: the hit cell stacks at z-index 5 so the lunge escapes its
+     block; the banner must sit above it or the zombie box covers the text. */
+  z-index: 10;
   display: none;
   flex-direction: column;
   gap: 10px;
@@ -2766,6 +2827,17 @@ a.btn {
 }
 .zom-banner.show {
   display: flex;
+}
+/* T-107: a zombie hit waits for its lunge — the owner reviews asked for a
+   three-second watch before the banner rises (five seconds felt like too
+   much). The backwards fill hides it during the delay; the reduced-motion
+   kill switch drops the animation, so the banner returns to instant. */
+.zom-banner.late.show {
+  animation: zom-banner-in 0.3s var(--ease) 3s backwards;
+}
+@keyframes zom-banner-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .zom-banner h2 {
   margin: 0;
