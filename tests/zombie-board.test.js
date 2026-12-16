@@ -75,8 +75,9 @@ describe("zombie board — markup and city skin", () => {
     const wrapAt = zomSection.indexOf('class="zom-board-wrap"');
     assert.ok(hintAt > -1 && wrapAt > -1, "hint and board wrap exist");
     assert.ok(hintAt < wrapAt, "hint line precedes the board");
-    assert.match(css, /\.board-zom \{[\s\S]*?--zom-cell: min\(\s*44px,/, "cell size caps at 44px");
-    assert.match(css, /100dvh/, "cells shrink with viewport height so the board fits the fold");
+    assert.match(css, /\.board-zom \{[\s\S]*?--zom-cell: min\(\s*52px,/, "cell size caps at 52px (owner: board was too small)");
+    assert.match(css, /100dvh - 380px/, "height tax stays light so the board keeps size");
+    assert.match(css, /max\(30px,/, "cells keep a 30px floor on short viewports");
     assert.match(appSource, /--zom-h"/, "render sets the row count for the height fit");
   });
 
@@ -119,10 +120,24 @@ describe("zombie board — HUD, banners and controls", () => {
 
   it("flag mode toggles a .btn.on and long-press flags on touch", () => {
     assert.ok(html.includes('id="zom-flag-btn"'), "flag-mode button exists");
-    assert.match(appSource, /zomFlagBtn\.classList\.toggle\("on"/, "flag mode lights the button");
+    assert.match(appSource, /zomSetFlagMode/, "flag mode toggles through one helper");
     assert.match(appSource, /setTimeout\([\s\S]*?\}, 450\)/, "long-press waits at least 450ms");
     assert.match(appSource, /touchstart/, "touchstart arms the flag");
     assert.match(appSource, /touchmove/, "movement cancels the long-press");
+  });
+
+  it("flag mode is unmistakable: lit button, on-board badge, ring on the board", () => {
+    assert.match(css, /\.btn\.on \{[\s\S]*?background: var\(--blood\)/, ".btn.on lights blood-red per the mockup");
+    assert.ok(html.includes('id="zom-flag-badge"'), "on-board badge element exists");
+    assert.ok(css.includes(".zom-flagbadge"), "badge chip is styled");
+    assert.match(css, /\.flagmode \.board-zom/, "the board ring shows flag mode");
+    assert.match(appSource, /flagOn: "Bandiera attiva"/, "IT badge string");
+    assert.match(appSource, /flagOn: "Flag mode on"/, "EN badge string");
+    assert.match(appSource, /zomBoardWrapEl\.classList\.toggle\("flagmode"/, "wrap carries the flagmode ring state");
+    const zomSection = html.slice(html.indexOf('id="game-zom"'), html.indexOf('id="history-page"'));
+    const wrapAt = zomSection.indexOf('class="zom-board-wrap"');
+    const badgeAt = zomSection.indexOf('id="zom-flag-badge"');
+    assert.ok(wrapAt > -1 && badgeAt > wrapAt, "badge lives inside the board wrap");
   });
 
   it("the demo button shows a losing run, per the mockup toolbar", () => {

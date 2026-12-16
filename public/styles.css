@@ -871,6 +871,18 @@ h2 {
   box-shadow: none;
   border-color: var(--blood);
 }
+/* Active toggle state (mockup .btn.on): blood fills the button — the owner
+   must never wonder whether a mode is on. */
+.btn.on {
+  background: var(--blood);
+  color: var(--bg);
+  border-color: var(--bone);
+  box-shadow: 4px 4px 0 var(--clot);
+}
+.btn.on:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 var(--clot);
+}
 
 /* ---------- Game pages ---------- */
 .game-view[hidden] {
@@ -1752,12 +1764,38 @@ h2 {
   position: relative;
   align-self: flex-start;
 }
-/* Board grid: 44px blocks, shrinking to fit the screen width and height. */
+/* Flag mode ring: while quarantining, the board wears a blood outline. */
+.zom-board-wrap.flagmode .board-zom {
+  outline: 3px solid var(--blood);
+  outline-offset: 3px;
+}
+/* Flag-mode badge pinned over the board corner — unmistakable state. */
+.zom-flagbadge {
+  position: absolute;
+  top: -12px;
+  right: 10px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--blood);
+  color: var(--bg);
+  border: 2px solid var(--bone);
+  box-shadow: 3px 3px 0 var(--clot);
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* Board grid: blocks up to 52px, shrinking to fit the screen width and height.
+   Owner review: the old 44px cap + a heavy 480px height tax left the board
+   too small — cap raised, chrome overhead trimmed, floor lifted to 30px. */
 .board-zom {
   --zom-cell: min(
-    44px,
-    calc((min(100vw, 720px) - 46px) / var(--zom-w, 9)),
-    max(26px, calc((100dvh - 480px) / var(--zom-h, 9)))
+    52px,
+    calc((min(100vw, 720px) - 38px) / var(--zom-w, 9)),
+    max(30px, calc((100dvh - 380px) / var(--zom-h, 9)))
   );
   grid-template-columns: repeat(var(--zom-w, 9), var(--zom-cell));
   grid-auto-rows: var(--zom-cell);

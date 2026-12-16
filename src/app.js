@@ -1920,6 +1920,7 @@ const ZOM_T = {
     moves: "Mosse",
     left: "Blocchi",
     flag: "Bandiera",
+    flagOn: "Bandiera attiva",
     newCity: "Nuova città",
     demo: "Demo: partita persa",
     difficulty: "Difficoltà",
@@ -1940,6 +1941,7 @@ const ZOM_T = {
     moves: "Moves",
     left: "Blocks",
     flag: "Flag",
+    flagOn: "Flag mode on",
     newCity: "New city",
     demo: "Demo: lost run",
     difficulty: "Difficulty",
@@ -1970,6 +1972,8 @@ const zomRumbleInEl = document.getElementById("zom-rumble-in");
 const zomMovesEl = document.getElementById("zom-moves");
 const zomLeftEl = document.getElementById("zom-left");
 const zomHintEl = document.getElementById("zom-hint");
+const zomBoardWrapEl = document.querySelector(".zom-board-wrap");
+const zomFlagBadgeEl = document.getElementById("zom-flag-badge");
 const zomDiffBtns = document.querySelectorAll("#zom-difficulty .diff-btn");
 
 let zomGame = createZomGame("easy");
@@ -1985,6 +1989,7 @@ function zomLabels() {
   document.getElementById("zom-lbl-moves").textContent = t.moves;
   document.getElementById("zom-lbl-left").textContent = t.left;
   document.getElementById("zom-lbl-flag").textContent = t.flag;
+  document.getElementById("zom-lbl-flag-on").textContent = t.flagOn;
   document.getElementById("zom-lbl-new").textContent = t.newCity;
   document.getElementById("zom-lbl-demo").textContent = t.demo;
   document.getElementById("zom-lbl-difficulty").textContent = t.difficulty;
@@ -2116,11 +2121,18 @@ zomDemoBtn.addEventListener("click", () => {
   play("draw");
   zomRender();
 });
+// Flag mode state lives in one place: the lit button (.btn.on), the badge
+// over the board and the blood ring on the board — never one cue alone.
+function zomSetFlagMode(on) {
+  zomFlagMode = on;
+  zomFlagBtn.classList.toggle("on", on);
+  zomFlagBtn.setAttribute("aria-pressed", String(on));
+  zomBoardWrapEl.classList.toggle("flagmode", on);
+  zomFlagBadgeEl.hidden = !on;
+}
 zomFlagBtn.addEventListener("click", () => {
   play("menu");
-  zomFlagMode = !zomFlagMode;
-  zomFlagBtn.classList.toggle("on", zomFlagMode);
-  zomFlagBtn.setAttribute("aria-pressed", String(zomFlagMode));
+  zomSetFlagMode(!zomFlagMode);
 });
 
 function selectZomTier(tier) {
