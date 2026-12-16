@@ -1343,7 +1343,6 @@ function handleSerpClick(idx) {
     return;
   }
   serpRender();
-  serpRender();
 }
 
 // Apply a legal Serpents move and run the shared bookkeeping (streaks,
