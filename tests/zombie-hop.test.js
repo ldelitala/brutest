@@ -111,6 +111,22 @@ describe("DR-19 zombie hop (CSS, public/styles.css)", () => {
     assert.match(frame, /translateY\(var\(--hop-ry/, "hop rides translateY");
   });
 
+  it("jumps higher than the shipped DR-19 hop, keeping per-zombie variety", () => {
+    // T-100: every zombie's hop height (--hop-ry, negative px) must clearly
+    // exceed the original values (-11..-19px): base -30, z2 -26, z3 -32, z4 -20.
+    const heights = [".zed {", ".zed.z2 {", ".zed.z3 {", ".zed.z4 {"].map((sel) => {
+      const m = blockOf(sel).match(/--hop-ry:\s*-(\d+)px/);
+      return m ? Number(m[1]) : null;
+    });
+    for (const h of heights) {
+      assert.ok(h !== null && h >= 20, `hop height ${h}px clears the old -11..-19px range`);
+    }
+    assert.equal(heights[0], 30);
+    assert.deepEqual(heights, [30, 26, 32, 20], "each zombie keeps a distinct height");
+    // The graveyard strip gains headroom so taller hops do not clip heads.
+    assert.match(blockOf(".graveyard {"), /height:\s*1[5-9]\dpx|height:\s*160px/);
+  });
+
   it("varies the hop per zombie within the 350-450ms budget", () => {
     const durations = [".zed {", ".zed.z2 {", ".zed.z3 {", ".zed.z4 {"].map((sel) => {
       const block = blockOf(sel);
