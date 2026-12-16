@@ -13,14 +13,19 @@
 // Human". done is idempotent: already-done stays done, one reward per day.
 
 import { recordOutcome } from "./highscore.js";
+import { t } from "./i18n.js";
 
 export const DAILY_KEY = "brutest-daily";
 const GAMES = ["tic-tac-toe", "connect-four", "othello"];
-const MODES = ["Easy", "Human vs Human"];
+// The human-vs-human mode's canonical stored value (also persisted in daily
+// states and match records); displayed via modeLabel -> t("mode.hvh").
+export const MODE_HVH = "Human vs Human";
+const MODES = ["Easy", MODE_HVH];
+// Game -> i18n key (DR-17 S-2): labels resolve via t() at render time.
 const GAME_LABELS = {
-  "tic-tac-toe": "Tic-Tac-Toe",
-  "connect-four": "Connect Four",
-  "othello": "Othello",
+  "tic-tac-toe": "game.ttt",
+  "connect-four": "game.cf4",
+  "othello": "game.oth",
 };
 const LEADERBOARD_KEYS = {
   "tic-tac-toe": "ttt",
@@ -88,9 +93,20 @@ export function leaderboardKeyFor(game) {
   return LEADERBOARD_KEYS[game] || "";
 }
 
-// Display label for a game ("Tic-Tac-Toe" etc.), empty for unknown games.
+// Display label for a game, translated at render time; empty for unknown games.
 export function gameLabel(game) {
-  return GAME_LABELS[game] || "";
+  return GAME_LABELS[game] ? t(GAME_LABELS[game]) : "";
+}
+
+// Display label for a stored mode value ("Easy"/"Medium"/"Hard" tiers or the
+// human-vs-human constant), translated at render time. Unknown values pass
+// through unchanged so legacy records never render blank.
+export function modeLabel(mode) {
+  if (!mode) return "";
+  if (mode === MODE_HVH) return t("mode.hvh");
+  const tier = mode.toLowerCase();
+  if (tier === "easy" || tier === "medium" || tier === "hard") return t("tier." + tier);
+  return mode;
 }
 
 // Completion check: true when a recorded match is for the chosen game and its

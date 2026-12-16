@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b0908" />
-    <title>BRUTEST — Zombie Arcade</title>
+    <title data-i18n="doc.title">BRUTEST — Zombie Arcade</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -32,16 +32,23 @@
     </svg>
     <header class="top">
       <div class="tag">BRUT<b>E</b>ST</div>
-      <div class="who"><span id="top-name"></span><i id="top-avatar" aria-hidden="true">B</i></div>
+      <div class="top-right">
+        <div class="who"><span id="top-name"></span><i id="top-avatar" aria-hidden="true">B</i></div>
+        <div class="lang-toggle" role="group" data-i18n-aria-label="lang.label" aria-label="Language">
+          <button id="lang-it" type="button" aria-pressed="false">IT</button>
+          <span class="lang-sep" aria-hidden="true">|</span>
+          <button id="lang-en" type="button" aria-pressed="true">EN</button>
+        </div>
+      </div>
     </header>
-    <div class="ticker" aria-hidden="true"><span>INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp; INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp;&nbsp;</span></div>
+    <div class="ticker" aria-hidden="true"><span data-i18n="ticker.line">INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp; INSERT COIN &nbsp;///&nbsp; THE HORDE HUNGERS &nbsp;///&nbsp; BLOOD VS BONE &nbsp;///&nbsp; NOBODY LEAVES THE CABINET &nbsp;///&nbsp; BRAINS NOT INCLUDED &nbsp;///&nbsp;&nbsp;</span></div>
     <main class="shell">
 
       <!-- ===== Home hub ===== -->
-      <section id="home-page" class="home-view" aria-label="BRUTEST home">
-        <section class="hero" aria-label="The graveyard">
-          <p class="kicker">Zombie arcade / est. 2026 · v@VERSION@</p>
-          <h1 class="logo" id="logo" aria-label="BRUTEST">
+      <section id="home-page" class="home-view" data-i18n-aria-label="home.aria" aria-label="BRUTEST home">
+        <section class="hero" data-i18n-aria-label="home.graveyard.aria" aria-label="The graveyard">
+          <p class="kicker" data-i18n="home.kicker">Zombie arcade / est. 2026 · v@VERSION@</p>
+          <h1 class="logo" id="logo" data-i18n-aria-label="brand.aria" aria-label="BRUTEST">
             <span class="glitch" data-t="BRU">BRU</span>
             <span class="l2 glitch" data-t="TEST">TEST</span>
           </h1>
@@ -51,342 +58,342 @@
             <div class="zed z2"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
             <div class="zed z3"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
             <div class="zed z4"><svg viewBox="0 0 60 100"><use href="#zombie"/></svg></div>
-            <div class="stone s1">RIP</div>
-            <div class="stone s2">RIP</div>
+            <div class="stone s1" data-i18n="home.rip">RIP</div>
+            <div class="stone s2" data-i18n="home.rip">RIP</div>
           </div>
         </section>
 
-        <div id="identity-prompt" class="setup-prompt" aria-label="Set up your player identity">
-          <p>Set your name and avatar once — the cabinet greets you by name across games and visits.</p>
-          <button id="identity-skip-btn" type="button" class="btn btn-secondary">Skip</button>
+        <div id="identity-prompt" class="setup-prompt" data-i18n-aria-label="hub.identity.aria" aria-label="Set up your player identity">
+          <p data-i18n="hub.identity.line">Set your name and avatar once — the cabinet greets you by name across games and visits.</p>
+          <button id="identity-skip-btn" type="button" class="btn btn-secondary" data-i18n="hub.identity.skip">Skip</button>
         </div>
 
-        <section class="profile-card" aria-label="Player profile">
+        <section class="profile-card" data-i18n-aria-label="hub.profile.aria" aria-label="Player profile">
           <div class="profile-head">
             <div id="profile-avatar" class="profile-avatar" aria-hidden="true"></div>
             <div class="profile-copy">
-              <h2 class="panel-title">Player Profile</h2>
-              <p class="profile-hint">Your name and mark follow you across games and visits.</p>
+              <h2 class="panel-title" data-i18n="hub.profile.title">Player Profile</h2>
+              <p class="profile-hint" data-i18n="hub.profile.hint">Your name and mark follow you across games and visits.</p>
             </div>
           </div>
           <div class="profile-fields">
             <label class="profile-field" for="profile-name">
-              <span class="profile-label">Name</span>
-              <input id="profile-name" type="text" maxlength="24" placeholder="Player" autocomplete="off" />
+              <span class="profile-label" data-i18n="hub.profile.name">Name</span>
+              <input id="profile-name" type="text" maxlength="24" placeholder="Player" autocomplete="off" data-i18n-placeholder="hub.profile.placeholder" />
             </label>
-            <div class="profile-avatars" role="group" aria-label="Avatar mark">
-              <button type="button" class="avatar-option" data-avatar="initials" aria-pressed="true">Initials</button>
-              <button type="button" class="avatar-option" data-avatar="bone" aria-pressed="false">Bone</button>
-              <button type="button" class="avatar-option" data-avatar="blood" aria-pressed="false">Blood</button>
+            <div class="profile-avatars" role="group" data-i18n-aria-label="hub.profile.avatars" aria-label="Avatar mark">
+              <button type="button" class="avatar-option" data-avatar="initials" aria-pressed="true" data-i18n="hub.profile.avatar.initials">Initials</button>
+              <button type="button" class="avatar-option" data-avatar="bone" aria-pressed="false" data-i18n="hub.profile.avatar.bone">Bone</button>
+              <button type="button" class="avatar-option" data-avatar="blood" aria-pressed="false" data-i18n="hub.profile.avatar.blood">Blood</button>
             </div>
-            <button id="identity-save-btn" type="button" class="btn btn-primary">Save</button>
+            <button id="identity-save-btn" type="button" class="btn btn-primary" data-i18n="btn.save">Save</button>
           </div>
         </section>
 
-        <section aria-label="Game selection">
-          <div class="sec-h"><h2 class="panel-title">Pick your<br/>poison</h2><small>4 games</small></div>
-          <div class="game-tiles" role="list" aria-label="Game selection">
-            <button id="tile-ttt" class="game-tile" type="button" aria-label="Open Tic-Tac-Toe">
+        <section data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">4 games</small></div>
+          <div class="game-tiles" role="list" data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
+            <button id="tile-ttt" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.ttt" aria-label="Open Tic-Tac-Toe">
               <span class="no" aria-hidden="true">01</span>
               <div class="tile-copy">
-                <span class="tile-title">Tic<em>/</em>Tac Toe</span>
-                <span class="tile-sub">Blood vs Bone · 3×3</span>
+                <span class="tile-title" data-i18n-html="hub.tile.ttt.title">Tic<em>/</em>Tac Toe</span>
+                <span class="tile-sub" data-i18n="hub.tile.ttt.sub">Blood vs Bone · 3×3</span>
               </div>
             </button>
-            <button id="tile-cf4" class="game-tile" type="button" aria-label="Open Connect Four">
+            <button id="tile-cf4" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.cf4" aria-label="Open Connect Four">
               <span class="no" aria-hidden="true">02</span>
               <div class="tile-copy">
-                <span class="tile-title">Connect <em>Four</em></span>
-                <span class="tile-sub">Skull drops · 7×6</span>
+                <span class="tile-title" data-i18n-html="hub.tile.cf4.title">Connect <em>Four</em></span>
+                <span class="tile-sub" data-i18n="hub.tile.cf4.sub">Skull drops · 7×6</span>
               </div>
             </button>
-            <button id="tile-oth" class="game-tile" type="button" aria-label="Open Othello">
+            <button id="tile-oth" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.oth" aria-label="Open Othello">
               <span class="no" aria-hidden="true">03</span>
               <div class="tile-copy">
-                <span class="tile-title">Othel<em>lo</em></span>
-                <span class="tile-sub">Light vs Dark · 8×8</span>
+                <span class="tile-title" data-i18n-html="hub.tile.oth.title">Othel<em>lo</em></span>
+                <span class="tile-sub" data-i18n="hub.tile.oth.sub">Light vs Dark · 8×8</span>
               </div>
             </button>
-            <button id="tile-zom" class="game-tile" type="button" aria-label="Open Zombie City Sweep">
+            <button id="tile-zom" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.zom" aria-label="Open Zombie City Sweep">
               <span class="no" aria-hidden="true">04</span>
               <div class="tile-copy">
-                <span class="tile-title">Zombie City <em>Sweep</em></span>
-                <span class="tile-sub">Infezione vs blocchi · city sweep</span>
+                <span class="tile-title" data-i18n-html="hub.tile.zom.title">Zombie City <em>Sweep</em></span>
+                <span class="tile-sub" data-i18n="hub.tile.zom.sub">Infezione vs blocchi · city sweep</span>
               </div>
             </button>
           </div>
         </section>
 
-        <section id="saved-games" class="saved-games" aria-label="Continue saved games" hidden>
-          <div class="sec-h"><h2 class="panel-title">Unfinished business</h2><small>saved</small></div>
+        <section id="saved-games" class="saved-games" data-i18n-aria-label="hub.saved.aria" aria-label="Continue saved games" hidden>
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.saved.title">Unfinished business</h2><small data-i18n="hub.saved.tag">saved</small></div>
           <div id="saved-ttt" class="saved-row" hidden>
-            <span class="saved-title">Tic-Tac-Toe</span>
+            <span class="saved-title" data-i18n="game.ttt">Tic-Tac-Toe</span>
             <div class="saved-actions">
-              <button id="continue-ttt" type="button" class="btn btn-primary">Continue</button>
-              <button id="discard-ttt" type="button" class="btn btn-secondary">Discard</button>
+              <button id="continue-ttt" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
+              <button id="discard-ttt" type="button" class="btn btn-secondary" data-i18n="btn.discard">Discard</button>
             </div>
           </div>
           <div id="saved-cf4" class="saved-row" hidden>
-            <span class="saved-title">Connect Four</span>
+            <span class="saved-title" data-i18n="game.cf4">Connect Four</span>
             <div class="saved-actions">
-              <button id="continue-cf4" type="button" class="btn btn-primary">Continue</button>
-              <button id="discard-cf4" type="button" class="btn btn-secondary">Discard</button>
+              <button id="continue-cf4" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
+              <button id="discard-cf4" type="button" class="btn btn-secondary" data-i18n="btn.discard">Discard</button>
             </div>
           </div>
           <div id="saved-oth" class="saved-row" hidden>
-            <span class="saved-title">Othello</span>
+            <span class="saved-title" data-i18n="game.oth">Othello</span>
             <div class="saved-actions">
-              <button id="continue-oth" type="button" class="btn btn-primary">Continue</button>
-              <button id="discard-oth" type="button" class="btn btn-secondary">Discard</button>
+              <button id="continue-oth" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
+              <button id="discard-oth" type="button" class="btn btn-secondary" data-i18n="btn.discard">Discard</button>
             </div>
           </div>
         </section>
 
-        <p id="season-banner" class="season-banner" aria-label="Current season"></p>
+        <p id="season-banner" class="season-banner" data-i18n-aria-label="hub.season.aria" aria-label="Current season"></p>
 
-        <section class="daily-card" aria-label="Today's daily challenge">
+        <section class="daily-card" data-i18n-aria-label="hub.daily.aria" aria-label="Today's daily challenge">
           <div class="daily-head">
-            <h2 class="panel-title">Daily Challenge</h2>
+            <h2 class="panel-title" data-i18n="hub.daily.title">Daily Challenge</h2>
             <span id="daily-state" class="daily-state" data-state="open" role="status"></span>
           </div>
           <p class="daily-line"><strong id="daily-game" class="daily-game"></strong> · <span id="daily-mode" class="daily-mode"></span></p>
-          <p class="daily-hint">Finish a round of today's game to bank +1 leaderboard point. A new pick lands every day.</p>
+          <p class="daily-hint" data-i18n="hub.daily.hint">Finish a round of today's game to bank +1 leaderboard point. A new pick lands every day.</p>
         </section>
 
-        <section class="highscore" aria-label="Leaderboard">
-          <div class="sec-h"><h2 class="panel-title">Body count</h2><small>leaderboard</small></div>
+        <section class="highscore" data-i18n-aria-label="hub.board.aria" aria-label="Leaderboard">
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.board.title">Body count</h2><small data-i18n="hub.board.tag">leaderboard</small></div>
           <table class="highscore-table">
             <thead>
-              <tr><th>Game</th><th>Rank</th><th>Name</th><th>Wins</th><th>Draws</th></tr>
+              <tr><th data-i18n="lbl.game">Game</th><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.name">Name</th><th data-i18n="lbl.wins">Wins</th><th data-i18n="lbl.draws">Draws</th></tr>
             </thead>
             <tbody id="highscore-body"></tbody>
           </table>
         </section>
 
-        <section class="trophy-shelf" aria-label="Trophy shelf">
-          <div class="sec-h"><h2 class="panel-title">Trophy shelf</h2><small>badges</small></div>
+        <section class="trophy-shelf" data-i18n-aria-label="hub.trophy.aria" aria-label="Trophy shelf">
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.trophy.title">Trophy shelf</h2><small data-i18n="hub.trophy.tag">badges</small></div>
           <div id="trophy-shelf" class="trophy-grid"></div>
-          <p class="trophy-hint">Badges unlock from wins, streaks, mastery, and daily play — decorative only, nothing is gated.</p>
+          <p class="trophy-hint" data-i18n="hub.trophy.hint">Badges unlock from wins, streaks, mastery, and daily play — decorative only, nothing is gated.</p>
         </section>
 
         <div class="home-actions">
-          <button id="scores-btn" class="btn btn-secondary" type="button" aria-label="Open the high scores page">Scores</button>
+          <button id="scores-btn" class="btn btn-secondary" type="button" data-i18n="hub.scores.btn" data-i18n-aria-label="hub.scores.aria" aria-label="Open the high scores page">Scores</button>
         </div>
       </section>
 
       <!-- ===== Tic-Tac-Toe page ===== -->
-      <section id="game-ttt" class="game-view" aria-label="Tic-Tac-Toe" hidden>
+      <section id="game-ttt" class="game-view" data-i18n-aria-label="page.aria.ttt" aria-label="Tic-Tac-Toe" hidden>
         <div class="game-head">
           <div class="page-brand">
-            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-            <h2 class="game-title">Tic-Tac-Toe</h2>
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title" data-i18n="game.ttt">Tic-Tac-Toe</h2>
           </div>
-          <button id="ttt-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+          <button id="ttt-home-btn" type="button" class="btn btn-secondary"  data-i18n="page.back" data-i18n-aria-label="page.back" aria-label="Back to Home">Back to Home</button>
         </div>
-        <section class="scoreboard" aria-label="Tic-Tac-Toe scoreboard">
+        <section class="scoreboard" data-i18n-aria-label="page.scoreboard.aria.ttt" aria-label="Tic-Tac-Toe scoreboard">
           <div class="score-card">
-            <span class="score-label">Player X</span>
+            <span class="score-label" data-i18n="score.player-x">Player X</span>
             <strong id="score-x" class="score-val accent-x">0</strong>
             <span id="streak-x" class="streak-badge" hidden></span>
           </div>
           <div class="score-card">
-            <span class="score-label">Draws</span>
+            <span class="score-label" data-i18n="lbl.draws">Draws</span>
             <strong id="score-draws" class="score-val">0</strong>
           </div>
           <div class="score-card">
-            <span class="score-label"><span id="ttt-o-label">Player O</span><svg id="ttt-zombie-avatar" class="zombie-avatar" viewBox="0 0 64 44" aria-hidden="true" hidden><use href="#zhead"/></svg></span>
+            <span class="score-label"><span id="ttt-o-label" data-i18n="score.player-o">Player O</span><svg id="ttt-zombie-avatar" class="zombie-avatar" viewBox="0 0 64 44" aria-hidden="true" hidden><use href="#zhead"/></svg></span>
             <strong id="score-o" class="score-val accent-o">0</strong>
             <span id="streak-o" class="streak-badge" hidden></span>
           </div>
         </section>
 
         <section class="arena">
-          <div id="status-banner" class="status-banner" data-tone="active">Player X's turn</div>
+          <div id="status-banner" class="status-banner" data-tone="active" data-i18n="status.init">Player X's turn</div>
           <div class="zombie-meter" aria-hidden="true">
-            <span class="zombie-meter-label">Infection</span>
+            <span class="zombie-meter-label" data-i18n="arena.infection">Infection</span>
             <span class="zombie-meter-track"><span id="zombie-infection-fill" class="zombie-meter-fill"></span></span>
           </div>
-          <div id="ttt-board" class="board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+          <div id="ttt-board" class="board" role="grid" data-i18n-aria-label="board.aria.ttt" aria-label="Tic-Tac-Toe board"></div>
           <div id="ttt-brain" class="zombie-brain" aria-hidden="true" hidden>
             <svg viewBox="0 0 60 48"><use href="#brain"/></svg>
-            <span>brain claimed</span>
+            <span data-i18n="arena.brain">brain claimed</span>
           </div>
-          <div id="ttt-infected" class="zombie-infected" aria-hidden="true" hidden>INFECTED</div>
+          <div id="ttt-infected" class="zombie-infected" aria-hidden="true" hidden data-i18n="arena.infected">INFECTED</div>
           <div id="ttt-grab" class="zombie-grab" aria-hidden="true" hidden>
             <svg class="zhand zg1" viewBox="0 0 50 90"><use href="#hand"/></svg>
             <svg class="zhand zg2" viewBox="0 0 50 90"><use href="#hand"/></svg>
             <svg class="zhand zg3" viewBox="0 0 50 90"><use href="#hand"/></svg>
           </div>
           <div class="controls">
-            <button id="new-round-btn" type="button" class="btn btn-primary">New Round</button>
-            <button id="reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
-            <button id="bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Tic-Tac-Toe">Play vs Bot: Off</button>
+            <button id="new-round-btn" type="button" class="btn btn-primary" data-i18n="arena.new-round">New Round</button>
+            <button id="reset-scores-btn" type="button" class="btn btn-secondary" data-i18n="arena.reset-scores">Reset Scores</button>
+            <button id="bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" data-i18n-aria-label="bot.aria.ttt" aria-label="Play vs bot in Tic-Tac-Toe" data-i18n="bot.off">Play vs Bot: Off</button>
             <div id="ttt-difficulty" class="difficulty-selector" hidden>
-              <span class="difficulty-label">Difficulty</span>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Easy</button>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medium</button>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
+              <span class="difficulty-label" data-i18n="difficulty.label">Difficulty</span>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true" data-i18n="tier.easy">Easy</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false" data-i18n="tier.medium">Medium</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false" data-i18n="tier.hard">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="ttt-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Tic-Tac-Toe">Watch Bots Duel</button>
-              <label class="demo-pick">X tier
-                <select id="ttt-demo-x" aria-label="Demo X tier">
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
+              <button id="ttt-demo-btn" type="button" class="btn btn-secondary" data-i18n-aria-label="demo.duel.aria.ttt" aria-label="Watch two bots battle in Tic-Tac-Toe" data-i18n="demo.duel">Watch Bots Duel</button>
+              <label class="demo-pick"><span data-i18n="demo.pick.x">X tier</span>
+                <select id="ttt-demo-x" data-i18n-aria-label="demo.aria.x" aria-label="Demo X tier">
+                  <option value="easy" data-i18n="tier.easy">Easy</option>
+                  <option value="medium" data-i18n="tier.medium">Medium</option>
+                  <option value="hard" data-i18n="tier.hard">Hard</option>
                 </select>
               </label>
-              <label class="demo-pick">O tier
-                <select id="ttt-demo-o" aria-label="Demo O tier">
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
+              <label class="demo-pick"><span data-i18n="demo.pick.o">O tier</span>
+                <select id="ttt-demo-o" data-i18n-aria-label="demo.aria.o" aria-label="Demo O tier">
+                  <option value="easy" data-i18n="tier.easy">Easy</option>
+                  <option value="medium" data-i18n="tier.medium">Medium</option>
+                  <option value="hard" data-i18n="tier.hard">Hard</option>
                 </select>
               </label>
-              <span id="ttt-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
-              <button id="ttt-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
+              <span id="ttt-demo-status" class="demo-status" role="status" hidden data-i18n="demo.status">Bots dueling…</span>
+              <button id="ttt-demo-stop" type="button" class="btn btn-secondary" hidden data-i18n="demo.stop">Stop</button>
             </div>
           </div>
         </section>
       </section>
 
       <!-- ===== Connect Four page ===== -->
-      <section id="game-cf4" class="game-view" aria-label="Connect Four" hidden>
+      <section id="game-cf4" class="game-view" data-i18n-aria-label="page.aria.cf4" aria-label="Connect Four" hidden>
         <div class="game-head">
           <div class="page-brand">
-            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-            <h2 class="game-title">Connect Four</h2>
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title" data-i18n="game.cf4">Connect Four</h2>
           </div>
-          <button id="cf4-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+          <button id="cf4-home-btn" type="button" class="btn btn-secondary"  data-i18n="page.back" data-i18n-aria-label="page.back" aria-label="Back to Home">Back to Home</button>
         </div>
-        <section class="scoreboard" aria-label="Connect Four scoreboard">
+        <section class="scoreboard" data-i18n-aria-label="page.scoreboard.aria.cf4" aria-label="Connect Four scoreboard">
           <div class="score-card">
-            <span class="score-label">Player X</span>
+            <span class="score-label" data-i18n="score.player-x">Player X</span>
             <strong id="cf4-score-x" class="score-val accent-x">0</strong>
             <span id="cf4-streak-x" class="streak-badge" hidden></span>
           </div>
           <div class="score-card">
-            <span class="score-label">Draws</span>
+            <span class="score-label" data-i18n="lbl.draws">Draws</span>
             <strong id="cf4-score-draws" class="score-val">0</strong>
           </div>
           <div class="score-card">
-            <span class="score-label">Player O</span>
+            <span class="score-label" data-i18n="score.player-o">Player O</span>
             <strong id="cf4-score-o" class="score-val accent-o">0</strong>
             <span id="cf4-streak-o" class="streak-badge" hidden></span>
           </div>
         </section>
 
         <section class="arena">
-          <div id="cf4-status" class="status-banner" data-tone="active">Player X's turn</div>
-          <div id="cf4-board" class="cf4-board" role="grid" aria-label="Connect Four board"></div>
+          <div id="cf4-status" class="status-banner" data-tone="active" data-i18n="status.init">Player X's turn</div>
+          <div id="cf4-board" class="cf4-board" role="grid" data-i18n-aria-label="board.aria.cf4" aria-label="Connect Four board"></div>
           <div class="controls">
-            <button id="cf4-new-round-btn" type="button" class="btn btn-primary">New Round</button>
-            <button id="cf4-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
-            <button id="cf4-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Connect Four">Play vs Bot: Off</button>
+            <button id="cf4-new-round-btn" type="button" class="btn btn-primary" data-i18n="arena.new-round">New Round</button>
+            <button id="cf4-reset-scores-btn" type="button" class="btn btn-secondary" data-i18n="arena.reset-scores">Reset Scores</button>
+            <button id="cf4-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" data-i18n-aria-label="bot.aria.cf4" aria-label="Play vs bot in Connect Four" data-i18n="bot.off">Play vs Bot: Off</button>
             <div id="cf4-difficulty" class="difficulty-selector" hidden>
-              <span class="difficulty-label">Difficulty</span>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Easy</button>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medium</button>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
+              <span class="difficulty-label" data-i18n="difficulty.label">Difficulty</span>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true" data-i18n="tier.easy">Easy</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false" data-i18n="tier.medium">Medium</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false" data-i18n="tier.hard">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="cf4-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Connect Four">Watch Bots Duel</button>
-              <label class="demo-pick">X tier
-                <select id="cf4-demo-x" aria-label="Demo X tier">
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
+              <button id="cf4-demo-btn" type="button" class="btn btn-secondary" data-i18n-aria-label="demo.duel.aria.cf4" aria-label="Watch two bots battle in Connect Four" data-i18n="demo.duel">Watch Bots Duel</button>
+              <label class="demo-pick"><span data-i18n="demo.pick.x">X tier</span>
+                <select id="cf4-demo-x" data-i18n-aria-label="demo.aria.x" aria-label="Demo X tier">
+                  <option value="easy" data-i18n="tier.easy">Easy</option>
+                  <option value="medium" data-i18n="tier.medium">Medium</option>
+                  <option value="hard" data-i18n="tier.hard">Hard</option>
                 </select>
               </label>
-              <label class="demo-pick">O tier
-                <select id="cf4-demo-o" aria-label="Demo O tier">
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
+              <label class="demo-pick"><span data-i18n="demo.pick.o">O tier</span>
+                <select id="cf4-demo-o" data-i18n-aria-label="demo.aria.o" aria-label="Demo O tier">
+                  <option value="easy" data-i18n="tier.easy">Easy</option>
+                  <option value="medium" data-i18n="tier.medium">Medium</option>
+                  <option value="hard" data-i18n="tier.hard">Hard</option>
                 </select>
               </label>
-              <span id="cf4-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
-              <button id="cf4-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
+              <span id="cf4-demo-status" class="demo-status" role="status" hidden data-i18n="demo.status">Bots dueling…</span>
+              <button id="cf4-demo-stop" type="button" class="btn btn-secondary" hidden data-i18n="demo.stop">Stop</button>
             </div>
           </div>
         </section>
       </section>
 
       <!-- ===== Othello page ===== -->
-      <section id="game-oth" class="game-view" aria-label="Othello" hidden>
+      <section id="game-oth" class="game-view" data-i18n-aria-label="page.aria.oth" aria-label="Othello" hidden>
         <div class="game-head">
           <div class="page-brand">
-            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-            <h2 class="game-title">Othello</h2>
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title" data-i18n="game.oth">Othello</h2>
           </div>
-          <button id="oth-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+          <button id="oth-home-btn" type="button" class="btn btn-secondary"  data-i18n="page.back" data-i18n-aria-label="page.back" aria-label="Back to Home">Back to Home</button>
         </div>
-        <section class="scoreboard" aria-label="Othello scoreboard">
+        <section class="scoreboard" data-i18n-aria-label="page.scoreboard.aria.oth" aria-label="Othello scoreboard">
           <div class="score-card">
-            <span class="score-label">Player X</span>
+            <span class="score-label" data-i18n="score.player-x">Player X</span>
             <strong id="oth-score-x" class="score-val accent-x">0</strong>
             <span id="oth-streak-x" class="streak-badge" hidden></span>
           </div>
           <div class="score-card">
-            <span class="score-label">Draws</span>
+            <span class="score-label" data-i18n="lbl.draws">Draws</span>
             <strong id="oth-score-draws" class="score-val">0</strong>
           </div>
           <div class="score-card">
-            <span class="score-label">Player O</span>
+            <span class="score-label" data-i18n="score.player-o">Player O</span>
             <strong id="oth-score-o" class="score-val accent-o">0</strong>
             <span id="oth-streak-o" class="streak-badge" hidden></span>
           </div>
         </section>
 
         <section class="arena">
-          <div id="oth-status-banner" class="status-banner" data-tone="active" aria-live="polite">Player X's turn</div>
-          <div id="oth-disc-count" class="disc-count" aria-label="Disc counts">X 2 · O 2</div>
-          <div id="oth-board" class="board board-othello" role="grid" aria-label="Othello board"></div>
+          <div id="oth-status-banner" class="status-banner" data-tone="active" aria-live="polite" data-i18n="status.init">Player X's turn</div>
+          <div id="oth-disc-count" class="disc-count" data-i18n-aria-label="oth.discs.aria" aria-label="Disc counts">X 2 · O 2</div>
+          <div id="oth-board" class="board board-othello" role="grid" data-i18n-aria-label="board.aria.oth" aria-label="Othello board"></div>
           <div class="controls">
-            <button id="oth-new-round-btn" type="button" class="btn btn-primary">New Round</button>
-            <button id="oth-reset-scores-btn" type="button" class="btn btn-secondary">Reset Scores</button>
-            <button id="oth-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" aria-label="Play vs bot in Othello">Play vs Bot: Off</button>
+            <button id="oth-new-round-btn" type="button" class="btn btn-primary" data-i18n="arena.new-round">New Round</button>
+            <button id="oth-reset-scores-btn" type="button" class="btn btn-secondary" data-i18n="arena.reset-scores">Reset Scores</button>
+            <button id="oth-bot-toggle" type="button" class="btn btn-secondary" aria-pressed="false" data-i18n-aria-label="bot.aria.oth" aria-label="Play vs bot in Othello" data-i18n="bot.off">Play vs Bot: Off</button>
             <div id="oth-difficulty" class="difficulty-selector" hidden>
-              <span class="difficulty-label">Difficulty</span>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Easy</button>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medium</button>
-              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false">Hard</button>
+              <span class="difficulty-label" data-i18n="difficulty.label">Difficulty</span>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true" data-i18n="tier.easy">Easy</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false" data-i18n="tier.medium">Medium</button>
+              <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false" data-i18n="tier.hard">Hard</button>
             </div>
             <div class="demo-controls">
-              <button id="oth-demo-btn" type="button" class="btn btn-secondary" aria-label="Watch two bots battle in Othello">Watch Bots Duel</button>
-              <label class="demo-pick">X tier
-                <select id="oth-demo-x" aria-label="Demo X tier">
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
+              <button id="oth-demo-btn" type="button" class="btn btn-secondary" data-i18n-aria-label="demo.duel.aria.oth" aria-label="Watch two bots battle in Othello" data-i18n="demo.duel">Watch Bots Duel</button>
+              <label class="demo-pick"><span data-i18n="demo.pick.x">X tier</span>
+                <select id="oth-demo-x" data-i18n-aria-label="demo.aria.x" aria-label="Demo X tier">
+                  <option value="easy" data-i18n="tier.easy">Easy</option>
+                  <option value="medium" data-i18n="tier.medium">Medium</option>
+                  <option value="hard" data-i18n="tier.hard">Hard</option>
                 </select>
               </label>
-              <label class="demo-pick">O tier
-                <select id="oth-demo-o" aria-label="Demo O tier">
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
+              <label class="demo-pick"><span data-i18n="demo.pick.o">O tier</span>
+                <select id="oth-demo-o" data-i18n-aria-label="demo.aria.o" aria-label="Demo O tier">
+                  <option value="easy" data-i18n="tier.easy">Easy</option>
+                  <option value="medium" data-i18n="tier.medium">Medium</option>
+                  <option value="hard" data-i18n="tier.hard">Hard</option>
                 </select>
               </label>
-              <span id="oth-demo-status" class="demo-status" role="status" hidden>Bots dueling…</span>
-              <button id="oth-demo-stop" type="button" class="btn btn-secondary" hidden>Stop</button>
+              <span id="oth-demo-status" class="demo-status" role="status" hidden data-i18n="demo.status">Bots dueling…</span>
+              <button id="oth-demo-stop" type="button" class="btn btn-secondary" hidden data-i18n="demo.stop">Stop</button>
             </div>
           </div>
         </section>
       </section>
 
       <!-- ===== Zombie City Sweep page (DR-16 S-1) ===== -->
-      <section id="game-zom" class="game-view" aria-label="Zombie City Sweep" hidden>
+      <section id="game-zom" class="game-view" data-i18n-aria-label="page.aria.zom" aria-label="Zombie City Sweep" hidden>
         <div class="game-head">
           <div class="page-brand">
             <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
             <h2 class="game-title zom-title">Zombie City <em>Sweep</em></h2>
             <p class="zom-sub" id="zom-sub"></p>
           </div>
-          <button id="zom-home-btn" type="button" class="btn btn-secondary" aria-label="Back to Home">Back to Home</button>
+          <button id="zom-home-btn" type="button" class="btn btn-secondary" data-i18n="page.back" data-i18n-aria-label="page.back" aria-label="Back to Home">Back to Home</button>
         </div>
 
-        <div class="zom-hud" aria-label="City status">
+        <div class="zom-hud" data-i18n-aria-label="zom.hud.aria" aria-label="City status">
           <div class="zom-chip"><span class="zom-lbl" id="zom-lbl-inf">Infezione</span><b id="zom-inf">0%</b></div>
           <div class="zom-chip"><span class="zom-lbl" id="zom-lbl-rumble">Ruggine tra</span><b id="zom-rumble-in">4</b></div>
           <div class="zom-chip"><span class="zom-lbl" id="zom-lbl-moves">Mosse</span><b id="zom-moves">0</b></div>
@@ -397,7 +404,7 @@
           <button id="zom-flag-btn" type="button" class="btn" aria-pressed="false">⚑ <span id="zom-lbl-flag">Bandiera</span></button>
           <button id="zom-new-btn" type="button" class="btn btn-secondary">↻ <span id="zom-lbl-new">Nuova città</span></button>
           <button id="zom-demo-btn" type="button" class="btn btn-secondary">💀 <span id="zom-lbl-demo">Demo: partita persa</span></button>
-          <div id="zom-difficulty" class="difficulty-selector" aria-label="Difficulty">
+          <div id="zom-difficulty" class="difficulty-selector" data-i18n-aria-label="difficulty.label" aria-label="Difficulty">
             <span class="difficulty-label" id="zom-lbl-difficulty">Difficoltà</span>
             <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true">Facile</button>
             <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false">Medio</button>
@@ -408,77 +415,77 @@
         <p class="zom-hint" id="zom-hint"></p>
 
         <div class="zom-board-wrap">
-          <div id="zom-board" class="board board-zom" role="grid" aria-label="Zombie city board" style="--zom-w:9"></div>
+          <div id="zom-board" class="board board-zom" role="grid" data-i18n-aria-label="board.aria.zom" aria-label="Zombie city board" style="--zom-w:9"></div>
           <div id="zom-flag-badge" class="zom-flagbadge" role="status" hidden>⚑ <span id="zom-lbl-flag-on">Bandiera attiva</span></div>
           <div id="zom-banner" class="zom-banner" role="status">
             <h2 id="zom-banner-title"></h2>
             <p id="zom-banner-text"></p>
-            <button id="zom-retry" type="button" class="btn" aria-label="New city">↻</button>
+            <button id="zom-retry" type="button" class="btn" data-i18n-aria-label="zom.newcity.aria" aria-label="New city">↻</button>
           </div>
         </div>
       </section>
 
       <!-- ===== History page ===== -->
-      <section id="history-page" class="history-view history-page" aria-label="Match History" hidden>
+      <section id="history-page" class="history-view history-page" data-i18n-aria-label="hist.aria" aria-label="Match History" hidden>
         <div class="game-head">
           <div class="page-brand">
-            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-            <h2 class="game-title">Match History</h2>
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title" data-i18n="hist.title">Match History</h2>
           </div>
-          <button id="history-back-btn" type="button" class="btn btn-secondary" aria-label="Return to Home">Back to Home</button>
-          <button id="clear-history-btn" type="button" class="btn btn-secondary">Clear History</button>
+          <button id="history-back-btn" type="button" class="btn btn-secondary"  data-i18n="page.back" data-i18n-aria-label="page.back.return" aria-label="Return to Home">Back to Home</button>
+          <button id="clear-history-btn" type="button" class="btn btn-secondary" data-i18n="hist.clear">Clear History</button>
         </div>
         <div id="history-list" class="history-list"></div>
-        <p id="history-empty" class="history-empty">No matches yet — play a round to build history.</p>
+        <p id="history-empty" class="history-empty" data-i18n="hist.empty">No matches yet — play a round to build history.</p>
       </section>
 
       <!-- ===== Scores page (DR-14 S-2) ===== -->
-      <section id="scores-page" class="history-view scores-page" aria-label="High Scores" hidden>
+      <section id="scores-page" class="history-view scores-page" data-i18n-aria-label="scores.aria" aria-label="High Scores" hidden>
         <div class="game-head">
           <div class="page-brand">
-            <p class="page-kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
-            <h2 class="game-title">High Scores</h2>
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title" data-i18n="scores.title">High Scores</h2>
           </div>
-          <button id="scores-back-btn" type="button" class="btn btn-secondary" aria-label="Return to Home">Back to Home</button>
+          <button id="scores-back-btn" type="button" class="btn btn-secondary"  data-i18n="page.back" data-i18n-aria-label="page.back.return" aria-label="Return to Home">Back to Home</button>
         </div>
         <div class="scores-grid">
-          <section class="highscore scores-card" aria-label="Tic-Tac-Toe top scores">
+          <section class="highscore scores-card" data-i18n-aria-label="scores.card.aria.ttt" aria-label="Tic-Tac-Toe top scores">
             <div class="scores-card-head">
-              <h2 class="panel-title">Tic-Tac-Toe</h2>
-              <button id="scores-reset-ttt" type="button" class="btn btn-secondary scores-reset-btn" aria-label="Reset the Tic-Tac-Toe high-score table">Reset</button>
+              <h2 class="panel-title" data-i18n="game.ttt">Tic-Tac-Toe</h2>
+              <button id="scores-reset-ttt" type="button" class="btn btn-secondary scores-reset-btn" data-i18n-aria-label="scores.reset.aria.ttt" aria-label="Reset the Tic-Tac-Toe high-score table" data-i18n="btn.reset">Reset</button>
             </div>
             <table class="highscore-table">
-              <thead><tr><th>Rank</th><th>Initials</th><th>Score</th></tr></thead>
+              <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
               <tbody id="scores-body-ttt"></tbody>
             </table>
           </section>
-          <section class="highscore scores-card" aria-label="Connect Four top scores">
+          <section class="highscore scores-card" data-i18n-aria-label="scores.card.aria.cf4" aria-label="Connect Four top scores">
             <div class="scores-card-head">
-              <h2 class="panel-title">Connect Four</h2>
-              <button id="scores-reset-cf4" type="button" class="btn btn-secondary scores-reset-btn" aria-label="Reset the Connect Four high-score table">Reset</button>
+              <h2 class="panel-title" data-i18n="game.cf4">Connect Four</h2>
+              <button id="scores-reset-cf4" type="button" class="btn btn-secondary scores-reset-btn" data-i18n-aria-label="scores.reset.aria.cf4" aria-label="Reset the Connect Four high-score table" data-i18n="btn.reset">Reset</button>
             </div>
             <table class="highscore-table">
-              <thead><tr><th>Rank</th><th>Initials</th><th>Score</th></tr></thead>
+              <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
               <tbody id="scores-body-cf4"></tbody>
             </table>
           </section>
-          <section class="highscore scores-card" aria-label="Othello top scores">
+          <section class="highscore scores-card" data-i18n-aria-label="scores.card.aria.oth" aria-label="Othello top scores">
             <div class="scores-card-head">
-              <h2 class="panel-title">Othello</h2>
-              <button id="scores-reset-oth" type="button" class="btn btn-secondary scores-reset-btn" aria-label="Reset the Othello high-score table">Reset</button>
+              <h2 class="panel-title" data-i18n="game.oth">Othello</h2>
+              <button id="scores-reset-oth" type="button" class="btn btn-secondary scores-reset-btn" data-i18n-aria-label="scores.reset.aria.oth" aria-label="Reset the Othello high-score table" data-i18n="btn.reset">Reset</button>
             </div>
             <table class="highscore-table">
-              <thead><tr><th>Rank</th><th>Initials</th><th>Score</th></tr></thead>
+              <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
               <tbody id="scores-body-oth"></tbody>
             </table>
           </section>
-          <section class="highscore scores-card" aria-label="Zombie City Sweep top scores">
+          <section class="highscore scores-card" data-i18n-aria-label="scores.card.aria.zom" aria-label="Zombie City Sweep top scores">
             <div class="scores-card-head">
-              <h2 class="panel-title">Zombie City Sweep</h2>
-              <button id="scores-reset-zom" type="button" class="btn btn-secondary scores-reset-btn" aria-label="Reset the Zombie City Sweep high-score table">Reset</button>
+              <h2 class="panel-title" data-i18n="game.zom">Zombie City Sweep</h2>
+              <button id="scores-reset-zom" type="button" class="btn btn-secondary scores-reset-btn" data-i18n-aria-label="scores.reset.aria.zom" aria-label="Reset the Zombie City Sweep high-score table" data-i18n="btn.reset">Reset</button>
             </div>
             <table class="highscore-table">
-              <thead><tr><th>Rank</th><th>Initials</th><th>Score</th></tr></thead>
+              <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
               <tbody id="scores-body-zom"></tbody>
             </table>
           </section>
@@ -487,27 +494,27 @@
 
       <footer class="site-footer">
         <p class="foot-logo">BRUT<span>E</span>ST</p>
-        <nav class="foot-links" aria-label="Contact">
+        <nav class="foot-links" data-i18n-aria-label="foot.links.aria" aria-label="Contact">
           <a href="https://github.com" rel="noopener">GitHub</a>
         </nav>
-        <p class="foot-line">Local only · no account · no trackers · the horde runs this cabinet</p>
-        <p class="foot-line dim">© 2026 BRUTEST — made of bone, CSS and bad decisions</p>
+        <p class="foot-line" data-i18n="foot.line1">Local only · no account · no trackers · the horde runs this cabinet</p>
+        <p class="foot-line dim" data-i18n="foot.line2">© 2026 BRUTEST — made of bone, CSS and bad decisions</p>
       </footer>
     </main>
 
-    <nav class="dock" aria-label="Cabinet dock">
-      <button id="dock-home" class="dock-btn on" type="button" aria-label="Back to the cabinet home">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg>Cabinet
+    <nav class="dock" data-i18n-aria-label="dock.aria" aria-label="Cabinet dock">
+      <button id="dock-home" class="dock-btn on" type="button" data-i18n-aria-label="dock.home.aria" aria-label="Back to the cabinet home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg><span data-i18n="dock.home">Cabinet</span>
       </button>
-      <button id="history-btn" class="dock-btn" type="button" aria-label="Open the match history page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>Ledger
+      <button id="history-btn" class="dock-btn" type="button" data-i18n-aria-label="dock.ledger.aria" aria-label="Open the match history page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg><span data-i18n="dock.ledger">Ledger</span>
       </button>
-      <button id="mute-toggle" class="dock-btn sound-toggle" type="button" aria-pressed="false" aria-label="Mute sound effects">
+      <button id="mute-toggle" class="dock-btn sound-toggle" type="button" aria-pressed="false" data-i18n-aria-label="dock.sound.aria" aria-label="Mute sound effects">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9h4l5-4v14l-5-4H4z"/>
           <g class="waves"><path d="M17 8a5 5 0 0 1 0 8"/></g>
           <g class="slash"><path d="M16.5 9.5l6 6M22.5 9.5l-6 6"/></g>
-        </svg><span>Sound</span>
+        </svg><span data-i18n="dock.sound">Sound</span>
       </button>
     </nav>
 
@@ -518,7 +525,7 @@
         <div id="coin" class="coin" aria-hidden="true">
           <span id="coin-face" class="coin-face">?</span>
         </div>
-        <p id="coin-label" class="coin-label" role="status">Picking who starts…</p>
+        <p id="coin-label" class="coin-label" role="status" data-i18n="coin.pick">Picking who starts…</p>
       </div>
     </div>
 

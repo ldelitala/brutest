@@ -24,7 +24,10 @@ await copyFile(join(PUBLIC, "styles.css"), join(DIST, "styles.css"));
 
 // Copy the whole src/ tree (game logic + app entry) into dist/src/.
 for (const name of await readdir(SRC)) {
-  await copyFile(join(SRC, name), join(DIST, "src", name));
+  let body = await readFile(join(SRC, name), "utf8");
+  // src/i18n.js carries v@VERSION@ inside its kicker dictionary keys.
+  if (name === "i18n.js") body = body.replace(/v@VERSION@/g, `v${VERSION}`);
+  await writeFile(join(DIST, "src", name), body);
 }
 
 console.log(`built dist/ (v${VERSION})`);
