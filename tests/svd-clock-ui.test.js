@@ -122,8 +122,12 @@ describe("flag fall ends the match", () => {
     assert.ok(fallen, "the flag band shows without any further taps");
     assert.equal(doc.getElementById("svd-band-text").textContent, "FLAG FALL");
     assert.equal(doc.getElementById("svd-win-band").dataset.side, "chess", "the side that did not flag wins");
-    assert.equal(doc.getElementById("svd-status").dataset.tone, "win");
-    assert.match(doc.getElementById("svd-status").textContent, /wins/, "the status names the winner");
+    // T-119: the human's win arms the score moment, so the status banner
+    // carries the initials entry instead of the plain win text.
+    assert.equal(doc.getElementById("svd-status").dataset.tone, "score");
+    const status = doc.getElementById("svd-status");
+    assert.ok([...status.querySelectorAll("button")].some((b) => b.classList.contains("score-save-btn")),
+      "the score-moment banner offers the initials entry");
     assert.equal(onSide(doc), null, "no side ticks once the flag fell");
     assert.equal(ms(doc, "dama"), "00:00");
   });

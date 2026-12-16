@@ -1857,10 +1857,19 @@ function svdRender() {
       // lands on the high-score board too, Serpents pattern — human = Chess =
       // the X side; the bot never ranks.
       if (replayTimer === null) {
-        if (svdMode === "bot") recordHighScore("svd", winner === "chess" ? "X" : "O", true);
+        if (svdMode === "bot") {
+          recordHighScore("svd", winner === "chess" ? "X" : "O", true);
+          // T-119: a bot win also arms the round-end score moment (the zom
+          // pattern) so it reaches the per-game table on the Scores page.
+          maybeScoreMoment("svd", winner === "chess" ? "X" : "O", 0);
+        }
         recordSvdMatch(winner);
       }
     }
+    // T-119: arm the moment above, then swap the win text for the initials
+    // entry in the same frame — the Save/Cancel callbacks re-render this
+    // branch and fall back to the plain win text once the moment is gone.
+    if (scoreMoment && scoreMoment.game === "svd") renderScoreMoment(svdStatusEl, "svd", svdRender);
   } else {
     svdStatusEl.textContent =
       svdGame.chain !== null
