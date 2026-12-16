@@ -508,14 +508,24 @@ h2 {
 .hero.awake .hand {
   animation: hand-pop 2.8s ease-in-out infinite;
 }
-/* Varied width/left, staggered <=360ms: a fistful, all at once. */
-.hero.awake .hand.h1 { left: 8%; width: 15px; animation-delay: 0s; }
-.hero.awake .hand.h2 { left: 21%; width: 20px; animation-delay: 0.06s; }
-.hero.awake .hand.h3 { left: 34%; width: 17px; animation-delay: 0.3s; }
-.hero.awake .hand.h4 { left: 50%; width: 24px; animation-delay: 0.12s; }
-.hero.awake .hand.h5 { left: 63%; width: 14px; animation-delay: 0.18s; }
-.hero.awake .hand.h6 { left: 74%; width: 17px; animation-delay: 0.06s; }
-.hero.awake .hand.h7 { left: 90%; width: 13px; animation-delay: 0.36s; }
+/* Varied width/left on the base rule (mockup S-1): the svg carries no
+   intrinsic size, so an unsized resting hand falls back to the replaced-
+   element default and its clipped wrist shows as a giant cream slab (T-103
+   QA). `.awake` only adds the stagger — sizing never depends on it. */
+.hand.h1 { left: 8%; width: 15px; }
+.hand.h2 { left: 21%; width: 20px; }
+.hand.h3 { left: 34%; width: 17px; }
+.hand.h4 { left: 50%; width: 24px; }
+.hand.h5 { left: 63%; width: 14px; }
+.hand.h6 { left: 74%; width: 17px; }
+.hand.h7 { left: 90%; width: 13px; }
+.hero.awake .hand.h1 { animation-delay: 0s; }
+.hero.awake .hand.h2 { animation-delay: 0.06s; }
+.hero.awake .hand.h3 { animation-delay: 0.3s; }
+.hero.awake .hand.h4 { animation-delay: 0.12s; }
+.hero.awake .hand.h5 { animation-delay: 0.18s; }
+.hero.awake .hand.h6 { animation-delay: 0.06s; }
+.hero.awake .hand.h7 { animation-delay: 0.36s; }
 @keyframes hand-pop {
   /* Buried -> fast angry burst (~0.3s), tiny rotate overshoot, settle, then
      back under the soil for the next rise. */
