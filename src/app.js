@@ -2935,6 +2935,29 @@ function serpSeedMidShot() {
   serpRender();
 }
 
+// Reveal a deep-link block after the page has loaded, painted and settled.
+// The boot-time scrollIntoView used to land in the cold-load frame, and cold
+// captures of the scrolled document (headless screenshot pipelines that grab
+// the frame right after load) rendered the whole page black — header, ticker,
+// dock and content all gone (#trophy on desktop, T-113 QA). Waiting for
+// load + a short settle + one fresh frame means the cold frame paints the
+// top of the page and the scroll lands after it, settled.
+const REVEAL_SETTLE_MS = 220;
+
+function revealAfterSettle(win, doc, fn) {
+  const frame = (next) => {
+    if (win && typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(next);
+    else setTimeout(next, 0);
+  };
+  const settle = () => frame(() => frame(fn));
+  const loading = doc && doc.readyState && doc.readyState !== "complete";
+  if (loading && win && typeof win.addEventListener === "function") {
+    win.addEventListener("load", () => setTimeout(settle, REVEAL_SETTLE_MS));
+    return;
+  }
+  setTimeout(settle, REVEAL_SETTLE_MS);
+}
+
 function revealTrophyShelf() {
   // T-113 re-shoot path: put the trophy-shelf boxes (constant sway) on screen
   // at load, so the ambient motion is visible without scrolling by hand.
@@ -2958,11 +2981,13 @@ function applyHashDeepLink() {
     seedSerpShotSave();
   }
   if (deepLinkView) show(deepLinkView);
-  if (isShotSave && deepLinkView === "home") revealSavedGames();
+  if (isShotSave && deepLinkView === "home") revealAfterSettle(window, document, () => revealSavedGames());
   if (scrollTarget === "trophy") {
     // #trophy/#shelf: Home, shelf centred in the viewport (T-113 re-shoot).
+    // The reveal waits for the settled page — a cold-frame scroll made the
+    // whole capture render black (T-113 QA).
     show("home");
-    revealTrophyShelf();
+    revealAfterSettle(window, document, () => revealTrophyShelf());
   }
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();

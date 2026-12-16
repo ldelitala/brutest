@@ -13,10 +13,26 @@ import { installGlobals } from "./dom-stub.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
+// Outlasts the app's REVEAL_SETTLE_MS (220ms) so the settle timer has fired.
+const REVEAL_SETTLE_TEST_MS = 300;
 
 let bootSeq = 0;
-async function boot(hash) {
+async function boot(hash, opts = {}) {
   const env = installGlobals({ html, hash });
+  if (opts.queuedRaf) {
+    // Queue rAF callbacks instead of running them, so the test controls when
+    // "after first paint" happens (the stub default schedules but never runs).
+    env.window._rafQueue = [];
+    env.window.requestAnimationFrame = (fn) => {
+      env.window._rafQueue.push(fn);
+      return env.window._rafQueue.length;
+    };
+    env.flushRaf = () => {
+      const q = env.window._rafQueue;
+      env.window._rafQueue = [];
+      for (const fn of q) fn(16);
+    };
+  }
   const url = new URL("../src/app.js", import.meta.url);
   url.searchParams.set("boot", String(++bootSeq));
   await import(url.href);
@@ -26,9 +42,11 @@ async function boot(hash) {
 describe("boot smoke: #trophy scrolls the trophy shelf on screen", () => {
   let env;
   let doc;
+  let shelf;
   before(async () => {
-    env = await boot("#trophy");
+    env = await boot("#trophy", { queuedRaf: true });
     doc = env.document;
+    shelf = doc.getElementById("trophy-shelf");
   });
   after(() => env.restore());
 
@@ -38,14 +56,24 @@ describe("boot smoke: #trophy scrolls the trophy shelf on screen", () => {
   });
 
   it("renders the trophy shelf boxes", () => {
-    const shelf = doc.getElementById("trophy-shelf");
     assert.ok(shelf, "#trophy-shelf exists");
     assert.ok(shelf.children.length > 0, "shelf boxes rendered");
   });
 
-  it("scrolls the trophy shelf into view on load", () => {
-    const shelf = doc.getElementById("trophy-shelf");
+  // A cold capture (headless screenshots, first frame after load) rendered the
+  // whole page black when the boot-time scrollIntoView landed in the cold-load
+  // frame. The reveal must therefore wait: nothing scrolls during module eval;
+  // the shelf is centred once the settle timer and the rAF frames have fired.
+  it("does not scroll during module eval (before the settle)", () => {
+    assert.equal(shelf._scrolledIntoView, undefined, "no scroll before the reveal settles");
+  });
+
+  it("scrolls the trophy shelf into view after the settle", async () => {
+    await new Promise((r) => setTimeout(r, REVEAL_SETTLE_TEST_MS));
+    env.flushRaf(); // first frame
+    env.flushRaf(); // reveal frame
     assert.ok(shelf._scrolledIntoView, "scrollIntoView was called on the shelf");
+    assert.equal(shelf._scrolledIntoView.block, "center", "shelf centred in the viewport");
   });
 });
 
