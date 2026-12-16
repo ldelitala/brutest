@@ -152,11 +152,22 @@ describe("Serpents save & resume: the Continue row and an exact restore", () => 
     assert.equal(doc.getElementById("serp-chip-turn").textContent, "Blood", "turn flipped to Blood");
   });
 
-  it("Home keeps the row while the round runs, and Discard clears it", () => {
+  it("Home keeps the row while the round runs; Discard tugs under .clutch, clears without it", () => {
     doc.getElementById("serp-home-btn").click();
     assert.equal(doc.getElementById("saved-serp").hidden, false, "row visible while the round runs");
+    // DR-20 S-4: under `.clutch` the guard tugs the row back and the round
+    // stays; drop the class and Discard returns to plain behaviour.
+    const row = doc.getElementById("saved-serp");
     doc.getElementById("discard-serp").click();
-    assert.equal(doc.getElementById("saved-serp").hidden, true, "row cleared on Discard");
+    assert.ok(row.classList.contains("tug"), "the guard tugs the row back");
+    assert.equal(row.hidden, false, "the row persists under .clutch");
+    assert.ok(
+      env.window.localStorage.getItem("brutest-save-serp"),
+      "the slot survives the tug",
+    );
+    doc.getElementById("saved-games").classList.remove("clutch");
+    doc.getElementById("discard-serp").click();
+    assert.equal(row.hidden, true, "row cleared on plain Discard");
     assert.equal(
       env.window.localStorage.getItem("brutest-save-serp"), null,
       "the slot is gone from storage",
