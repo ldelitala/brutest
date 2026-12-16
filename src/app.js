@@ -66,8 +66,9 @@ import {
   remaining as zomRemaining,
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
-import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
+import { initShellFx, initZombieHops, winMoment, fxEnabled, prefersReducedMotion } from "./fx.js";
 import { renderTicker, dayRng, initCodewordFx, initTrophyPoke } from "./sparks.js";
+import { initClutch } from "./clutch.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
@@ -1175,6 +1176,13 @@ const discardCf4Btn = document.getElementById("discard-cf4");
 const discardOthBtn = document.getElementById("discard-oth");
 const discardSerpBtn = document.getElementById("discard-serp");
 
+// DR-20 S-4: the zombie clutch. Under `.clutch` each guard holds its saved
+// row: guard tap = the row's Continue, Discard = a tug (round persists).
+// Drop `.clutch` on #saved-games and tugRow defers to plain discard.
+const clutch = initClutch(savedGamesEl, {
+  reducedMotion: () => prefersReducedMotion(),
+});
+
 function renderSaved() {
   const hasTtt = readSlot("tic-tac-toe");
   const hasCf4 = readSlot("connect-four");
@@ -1217,21 +1225,25 @@ continueSerpBtn.addEventListener("click", () => {
 });
 
 discardTttBtn.addEventListener("click", () => {
+  if (clutch.tugRow(savedTttEl)) return;
   play("menu");
   clearSlot("tic-tac-toe");
   renderSaved();
 });
 discardCf4Btn.addEventListener("click", () => {
+  if (clutch.tugRow(savedCf4El)) return;
   play("menu");
   clearSlot("connect-four");
   renderSaved();
 });
 discardOthBtn.addEventListener("click", () => {
+  if (clutch.tugRow(savedOthEl)) return;
   play("menu");
   clearSlot("othello");
   renderSaved();
 });
 discardSerpBtn.addEventListener("click", () => {
+  if (clutch.tugRow(savedSerpEl)) return;
   play("menu");
   clearSlot("serpents");
   renderSaved();

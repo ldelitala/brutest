@@ -732,6 +732,92 @@ h2 {
   gap: 8px;
 }
 
+/* ---------- Zombie clutch (DR-20 S-4) ---------- */
+/* A little guard holds each saved round. Prototype-first: the whole delight
+   is gated on `.clutch` on #saved-games — drop the class and the guards hide
+   while Discard returns to plain behaviour. Size rides the DR-16 `--zs`
+   pattern (no raw transform on the clone). */
+.clutch-zed {
+  display: none;
+}
+#saved-games.clutch .clutch-zed {
+  --zs: 0.52; /* 54px * .52 ~= 28px */
+  display: inline-block;
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: calc(54px * var(--zs, 1));
+  cursor: pointer;
+}
+#saved-games.clutch .saved-title {
+  flex: 1;
+}
+#saved-games.clutch .clutch-zed svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+#saved-games.clutch .clutch-zed path {
+  fill: #050404;
+}
+#saved-games.clutch .clutch-zed circle {
+  fill: var(--rot);
+  filter: drop-shadow(0 0 3px var(--rot));
+}
+/* Rest: the body sways idly on its feet; the head is a second stacked SVG
+   (same viewBox) pinned still over the feet-pivot sway. The head tab dips to
+   y32 into the chest (which starts at y24), so the split never thins. */
+#saved-games.clutch .clutch-zed .gb {
+  transform-origin: 50% 100%;
+  animation: guard-sway 1.1s ease-in-out infinite alternate;
+}
+#saved-games.clutch .clutch-zed .ghead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  animation: none;
+}
+@keyframes guard-sway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(3deg); }
+}
+
+/* Discard: the guard tugs the row back. One reluctant 2.6s cycle, run twice
+   (there-and-back); `.tug` drops on animationend. */
+.saved-row.tug {
+  border-color: var(--blood);
+  animation: tug 2.6s ease-in-out 2 alternate;
+}
+@keyframes tug {
+  from { transform: translateX(-3px); }
+  to { transform: translateX(3px); }
+}
+/* Neck-axis pendulum: the base sway stops; the body swings ±6deg around the
+   neck pivot (58% 24%) — the feet sweep an arc and ride the row's nudge. */
+.saved-row.tug .clutch-zed .gb {
+  transform-origin: 58% 24%;
+  animation: guard-wob 2.6s ease-in-out 2 alternate;
+}
+@keyframes guard-wob {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(6deg); }
+}
+/* The head is pinned in SCREEN SPACE: the counter-translate cancels the row
+   nudge exactly (real CSS px, opposite phase, same locked cycle), with a
+   ±1.5deg own-axis tilt so it fights its balance against the swing. */
+.saved-row.tug .clutch-zed .ghead {
+  transform-origin: 58% 24%;
+  animation: head-pin 2.6s ease-in-out 2 alternate;
+}
+@keyframes head-pin {
+  from { transform: translateX(3px) rotate(1.5deg); }
+  to { transform: translateX(-3px) rotate(-1.5deg); }
+}
+/* Explicit reduced path: the tug and the swing are skipped (not just the
+   global kill switch) — the row simply stays. The selectors ride the bottom
+   kill block so one media query covers the whole sheet. */
+
 /* ---------- Daily challenge ---------- */
 .daily-card {
   border: 2px solid var(--bone);
@@ -2448,6 +2534,13 @@ a.btn {
     text-shadow:
       0.03em 0.14em 0 var(--blood-deep),
       0.015em 0.28em 0.01em rgba(122, 7, 3, 0.65);
+  }
+  /* DR-20 S-4 explicit path: the clutch tug and the guard swing are skipped
+     — the row simply stays. */
+  #saved-games.clutch .clutch-zed .gb,
+  #saved-games.clutch .clutch-zed .ghead,
+  .saved-row.tug {
+    animation: none;
   }
 }
 

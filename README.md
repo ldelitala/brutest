@@ -22,7 +22,10 @@ and typing `norte` anywhere on Home raises a cratered red moon with a blood
 shadow under the logo for a moment (see `src/sparks.js`). A multi-move round (Tic-Tac-Toe, Connect Four, Othello,
 and Serpents vs the bot) that you leave mid-way is saved automatically — Home
 lists a Continue button to pick up exactly where you stopped, and a Discard
-control drops the slot.
+control drops the slot. While the zombie clutch is on (`clutch` on
+`#saved-games`), a little guard also holds each saved row: tap the guard and
+it hands the round over (same as Continue), or hit Discard and the guard tugs
+the row back — the round stays (drop the class for the plain Discard).
 
 ## Games
 
