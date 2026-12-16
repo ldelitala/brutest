@@ -63,7 +63,7 @@ running page.
 
 Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#zombie` (or `#zom`,
-`#zombie-sweep`), and `#history` open straight
+`#zombie-sweep`), `#scores` (or `#high-scores`, `#highscores`), and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
 changes.
 

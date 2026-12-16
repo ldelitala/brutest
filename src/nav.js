@@ -35,6 +35,11 @@ const HASH_ALIASES = {
   zombie: "zom",
   "zombie-sweep": "zom",
   history: "history",
+  // Scores page (DR-16 S-2): the high-scores/leaderboard tables open directly,
+  // so a link (or a screenshot) can show where a zombie win lands.
+  scores: "scores",
+  "high-scores": "scores",
+  highscores: "scores",
 };
 
 // Returns the registered view id a location hash points at, or null when the

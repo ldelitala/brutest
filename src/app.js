@@ -2210,7 +2210,7 @@ zomLabels();
 zomNew();
 
 // Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
-// / #cf4 / #connect-four / #history) lands straight on that page instead of
+// / #cf4 / #connect-four / #history / #scores) lands straight on that page instead of
 // the home intro, so a link (or a screenshot) can show a game board directly.
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
