@@ -15,6 +15,9 @@
 //
 // Node-safe: no window means no-ops, so unit tests can import this module.
 
+import { playCue } from "./sound.js";
+import { getContext } from "./sound-synth.js";
+
 // Weak-hardware particle budget: small bursts, hard cap.
 export const FX_MAX_PARTICLES = 56;
 // Never run more than this many simultaneous bursts.
@@ -193,6 +196,17 @@ function look(win, px, py) {
   }
 }
 
+const lastZapByWin = new WeakMap();
+const ZAP_COOLDOWN_MS = 180;
+
+function elementPan(el, win) {
+  if (!el || typeof el.getBoundingClientRect !== "function") return 0;
+  const w = win && win.innerWidth ? win.innerWidth : 0;
+  if (!w) return 0;
+  const r = el.getBoundingClientRect();
+  return Math.max(-0.75, Math.min(0.75, ((r.left + r.width / 2) / w - 0.5) * 1.4));
+}
+
 // One RGB-split glitch burst on the brutalist hero logo; CSS owns the
 // keyframes, JS only re-triggers the class.
 export function zapLogo(win = typeof window !== "undefined" ? window : null) {
@@ -202,6 +216,14 @@ export function zapLogo(win = typeof window !== "undefined" ? window : null) {
   logo.classList.remove("zap");
   void logo.offsetWidth; // restart the animation if it is already running
   logo.classList.add("zap");
+  if (fxEnabled(win)) {
+    const now = Date.now();
+    const last = lastZapByWin.get(win) ?? 0;
+    if (now - last >= ZAP_COOLDOWN_MS) {
+      lastZapByWin.set(win, now);
+      playCue("zap", null, { pan: elementPan(logo, win) }, undefined, getContext(win));
+    }
+  }
 }
 
 function wireLogoZaps(win) {
@@ -219,14 +241,28 @@ function wireLogoZaps(win) {
 // counts as "tapped the zombie" (they are moving targets; snap kindly).
 export const ZED_HOP_SLOP_PX = 40;
 
+// Per-zombie physical attributes matching public/styles.css (--zs, --hop-dur).
+function zedProfile(zed) {
+  const cl = zed && zed.classList;
+  if (cl && typeof cl.contains === "function") {
+    if (cl.contains("z4")) return { scale: 0.65, airtime: 490 };
+    if (cl.contains("z2")) return { scale: 0.8, airtime: 530 };
+    if (cl.contains("z3")) return { scale: 1.15, airtime: 610 };
+  }
+  return { scale: 1.0, airtime: 580 };
+}
+
 // One hop: gate on the armed flag (one hop per entry/tap), re-trigger the
 // class, and hand re-arming to the animationend listener below.
-function hopNow(zed) {
+function hopNow(zed, win = null) {
   if (!zed || !zed.classList || zed._hopArmed === false) return false;
   zed._hopArmed = false;
   zed.classList.remove("hop");
   void zed.offsetWidth; // restart the animation if it is somehow re-run
   zed.classList.add("hop");
+  const { scale, airtime } = zedProfile(zed);
+  const pan = elementPan(zed, win);
+  playCue("hop", null, { scale, airtime, pan }, undefined, win ? getContext(win) : null);
   return true;
 }
 
@@ -258,7 +294,7 @@ export function initZombieHops(win = typeof window !== "undefined" ? window : nu
     // graveyard snap path below exactly once.
     zed.addEventListener("pointerenter", (event) => {
       if (event && event.pointerType === "touch") return;
-      hopNow(zed);
+      hopNow(zed, win);
     });
   }
   if (typeof graveyard.addEventListener === "function") {
@@ -278,7 +314,7 @@ export function initZombieHops(win = typeof window !== "undefined" ? window : nu
             best = zed;
           }
         }
-        if (best && bestDist <= ZED_HOP_SLOP_PX) hopNow(best);
+        if (best && bestDist <= ZED_HOP_SLOP_PX) hopNow(best, win);
       },
       { passive: true },
     );
