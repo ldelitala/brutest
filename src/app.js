@@ -45,6 +45,7 @@ import {
   replayStep as serpReplayStep,
   replayStart as serpReplayStart,
   seedMidPlay as serpSeedMidPlay,
+  seedMidPlayMoves as serpSeedMidPlayMoves,
 } from "./serpents.js";
 import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
@@ -2430,6 +2431,12 @@ function serpSeedMidShot() {
   const cap = serpLegalMoves(serpGame).find((m) => m.capture !== null);
   serpSel = cap ? cap.from : null;
   serpMoves = [];
+  // Rebuild the save history from the seed's own moves (T-96): keeping the
+  // previous round's pairs would make the next saveSerp() write stale moves
+  // that replay to the wrong board. The seed replays from a fresh board with
+  // bone opening, so pin the starting side to match.
+  serpSnapMoves = serpSeedMidPlayMoves();
+  serpFirst = "bone";
   serpBotThinking = false;
   serpWasOver = false;
   serpRender();

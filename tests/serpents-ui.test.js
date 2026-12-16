@@ -10,6 +10,7 @@ import {
   tapAction,
   replayStep,
   replayStart,
+  seedMidPlayMoves,
 } from "../src/serpents.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -214,5 +215,37 @@ describe("Serpents app wiring — mid-play shot seed (QA reshoot)", () => {
     assert.match(fn, /serpSeedMidPlay\(/, "seeds the engine board");
     assert.match(fn, /m\.capture !== null/, "selects the capturer");
     assert.match(fn, /serpRender\(\)/, "renders the shot");
+  });
+
+  // T-96: the seed reset the board but kept the previous round's snap
+  // history, so the next move saved stale pairs and resume replayed a wrong
+  // (or discarded) slot. The snap history must be rebuilt from the seed's
+  // own moves, and the starting side must match the seed's fresh-board replay.
+  it("serpSeedMidShot rebuilds the snap history from the seed's own moves", () => {
+    const fn = appSource.match(/function serpSeedMidShot[\s\S]*?\n}/)[0];
+    assert.ok(fn, "serpSeedMidShot exists");
+    assert.match(fn, /serpSnapMoves = serpSeedMidPlayMoves\(\);/, "snap history comes from the seed moves");
+    assert.match(fn, /serpFirst = "bone"/, "starting side matches the seeded replay");
+    assert.doesNotMatch(fn, /serpSnapMoves = \[\];/, "no empty-history leftover (a save must replay, not skip)");
+  });
+
+  it("the seed moves replay the seeded board from a fresh game", () => {
+    const moves = seedMidPlayMoves();
+    assert.ok(Array.isArray(moves) && moves.length > 0, "the seed exposes its move list");
+    const start = replayStart(moves.map((m) => m.to));
+    assert.equal(start.turn, "bone", "the seed replays from bone opening a fresh board");
+    let g = start;
+    for (const mv of moves) {
+      const legal = legalMoves(g).find((m) => m.from === mv.from && m.to === mv.to);
+      assert.ok(legal, "every seed move is legal in sequence");
+      g = applyMove(g, legal);
+    }
+    const seeded = (() => {
+      let s = createSerpentsGame();
+      for (const mv of moves) s = applyMove(s, legalMoves(s).find((m) => m.from === mv.from && m.to === mv.to));
+      return s;
+    })();
+    assert.deepEqual(g, seeded, "replaying the exposed moves rebuilds seedMidPlay()'s board");
+    assert.equal(g.turn, "bone", "the seeded shot leaves bone to move");
   });
 });
