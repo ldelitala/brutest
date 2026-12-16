@@ -265,8 +265,11 @@ export const STRINGS = {
     "dock.ledger": "Ledger",
     "dock.ledger.aria": "Open the match history page",
     "dock.sound": "Sound",
-    "dock.sound.aria": "Mute sound effects",
-    "dock.sound.aria.on": "Unmute sound effects",
+    "dock.sound.aria": "Mute all sound",
+    "dock.sound.aria.on": "Unmute all sound",
+    "dock.music": "Music",
+    "dock.music.aria": "Turn the music off",
+    "dock.music.aria.on": "Turn the music on",
 
     // contract fixture (S-2 high-score messages)
     "hs.msg": "{n} skulli collected",
@@ -562,8 +565,11 @@ export const STRINGS = {
     "dock.ledger": "Registro",
     "dock.ledger.aria": "Apri lo storico partite",
     "dock.sound": "Suono",
-    "dock.sound.aria": "Silenzia gli effetti",
-    "dock.sound.aria.on": "Riattiva gli effetti",
+    "dock.sound.aria": "Silenzia tutto l'audio",
+    "dock.sound.aria.on": "Riattiva l'audio",
+    "dock.music": "Musica",
+    "dock.music.aria": "Spegni la musica",
+    "dock.music.aria.on": "Accendi la musica",
 
     // contract fixture (S-2 high-score messages)
     "hs.msg": "{n} cranî raccolti",

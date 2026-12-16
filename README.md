@@ -4,8 +4,8 @@ BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
 sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
-logo, a bottom dock (Cabinet / Ledger / Sound), four playable games, zombie-themed
-sound effects, a persistent leaderboard
+logo, a bottom dock (Cabinet / Ledger / Sound / Music), four playable games, zombie-themed
+sound effects, a generative zombie-metal soundtrack (see below), a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
 in your browser (localStorage only — no server, no account). Set a name and
@@ -55,7 +55,10 @@ the row back — the round stays (drop the class for the plain Discard).
   button), and beat the infection that rumbles outward as you move. Easy,
   Medium and Hard tiers; win by clearing every safe block, lose by opening a
   zombie or letting the infection hit its cap (the toolbar's Demo button
-  shows a losing run on demand). Zombie wins count on the weekly leaderboard
+  shows a losing run on demand). A zombie the player opens springs out of its
+  block with a short lunge and a small blood burst; the lose banner rises a
+  beat later so the lunge is seen first. Zombie wins count on the weekly
+  leaderboard
   and the High Scores page like the other games; a loss counts the city as
   played with no win.
 
@@ -70,6 +73,21 @@ skulls clot the column as discs drop; Othello's blood-red skull and bone-white
 bat tokens blaze as they flip and the
 board flares dark on a win. Every win lands a gore burst with a short screen
 shake — all of it still under the reduced-motion and small-particle budget.
+
+## Music
+
+The cabinet plays its own soundtrack, synthesized live in the browser (no
+audio files, `src/music.js`): zombie metal — an 8-bar drop-D Phrygian riff of
+distorted power chords and palm-muted chugs (through a hard-clipping amp),
+leaning on the flat second and the tritone, with pounding drums, an anvil
+clang and a screaming bent lead. Home, Ledger and Scores play it as 72 BPM
+doom ("crypt": ringing chords, half-time drums, a sub drop each loop); inside
+a game it turns into 152 BPM thrash ("hunt": sixteenth chugs, kick on every
+eighth with double-kick fills, backbeat snare), and each game plays it in its
+own key. Music is on by default and starts on the
+first tap (browsers block audio before that); the dock's Music button turns it
+off (remembered as `brutest-music-off`), the Sound button mutes everything,
+and it pauses while the tab is hidden.
 
 ## Run locally
 
@@ -88,13 +106,19 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
 `#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
 `#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
-`#highscores`), and `#history` open straight
+`#highscores`), `#history` (or `#ledger`, `#registro`), and `#trophy` (or
+`#shelf`, `#badges`) open straight
 on that page instead of the home intro — on first load and on same-page hash
 changes. `#profile` (alias `#pack`) stays on the home page but collapses the
 graveyard hero and unfolds the Player Profile card — name and the Zombie pack
 button (which opens the full icon menu with its count badge) — at the top of
 the screen on load, without a scroll jump. `#serp?mid` additionally opens the Serpents board seeded mid-play,
-with a selected piece and a highlighted enemy ready to capture.
+with a selected piece and a highlighted enemy ready to capture. `#trophy` lands
+on Home with the graveyard hero collapsed and the trophy shelf lifted to the
+top, so the shelf's constant sway (and the dock's constant ledger page-turn,
+sound ripples and Cabinet jiggle) are on screen at load — no scroll jump, the
+page stands at scrollY 0 at any width (a boot-time scroll, instant or settled,
+once rendered cold headless captures wholly black).
 
 The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
 Italian, everyone else in English; the `IT | EN` pill in the header switches

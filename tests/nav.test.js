@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "../src/nav.js";
+import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash, hashScrollTarget } from "../src/nav.js";
 
 const views = [
   { id: "home", type: "home" },
@@ -113,5 +113,24 @@ describe("Mini Arcade: hash deep-links", () => {
 
   it("ignores an alias whose view is not registered", () => {
     assert.equal(viewFromHash("#othello", [{ id: "home", type: "home" }]), null);
+  });
+
+  it("maps Ledger-page hashes to the history view (T-113 re-shoot)", () => {
+    assert.equal(viewFromHash("#ledger", views), "history");
+    assert.equal(viewFromHash("#registro", views), "history");
+    assert.equal(viewFromHash("#LEDGER", views), "history");
+  });
+
+  it("maps scroll-target hashes for on-screen captures (T-113 re-shoot)", () => {
+    assert.equal(hashScrollTarget("#trophy"), "trophy");
+    assert.equal(hashScrollTarget("#shelf"), "trophy");
+    assert.equal(hashScrollTarget("#trophy-shelf"), "trophy");
+    assert.equal(hashScrollTarget("#badges"), "trophy");
+    assert.equal(hashScrollTarget("#Trophy"), "trophy");
+    assert.equal(hashScrollTarget("#trophy?x=1"), "trophy");
+    assert.equal(hashScrollTarget(""), null);
+    assert.equal(hashScrollTarget("#home"), null);
+    assert.equal(hashScrollTarget("#nope"), null);
+    assert.equal(hashScrollTarget(undefined), null);
   });
 });

@@ -292,6 +292,8 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     innerWidth: 1280,
     innerHeight: 800,
     devicePixelRatio: 1,
+    // history.replaceState (T-113 trophy deep link strips the hash): keep the
+    // stub's location in step, like a real browser's history API.
     history: {
       replaceState(_state, _title, url) {
         const next = String(url ?? "");
