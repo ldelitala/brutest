@@ -4,15 +4,18 @@
 // Node-testable, mirrors identity.js: storage access is guarded so the module
 // runs in Node tests and in blocked-storage browsers without crashing.
 //
-// Data contract (DR-9): { players: { name: { ttt: {wins,draws}, cf4, oth, serp } } }.
+// Data contract (DR-9): { players: { name: { ttt: {wins,draws}, cf4, oth, serp, zom } } }.
 // Human X = identity name; human O = the fixed local "Rival"; bot mode ranks
 // only the human (the bot never gets a row).
 // DR-10 S-1 adds an optional "seasonId" field stamped on a season reset; old
-// rows without it still parse.
+// rows without it still parse. DR-16 S-2 adds the "zom" game (Zombie City
+// Sweep): old rows without it parse with the default {wins:0,draws:0} tally
+// (same optional-field pattern as seasonId). Zombie runs are win/loss only —
+// a win records "X", a loss records "O" (played, no win); draws stay unused.
 
 export const LEADERBOARD_KEY = "brutest-leaderboard";
 export const RIVAL_NAME = "Rival";
-const GAMES = ["ttt", "cf4", "oth", "serp"];
+const GAMES = ["ttt", "cf4", "oth", "serp", "zom"];
 const EMPTY_TALLY = { wins: 0, draws: 0 };
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
@@ -57,7 +60,7 @@ export function recordOutcome(board, game, result, names) {
     const existing = players[name];
     const entry = existing
       ? { ...existing }
-      : { ttt: { ...EMPTY_TALLY }, cf4: { ...EMPTY_TALLY }, oth: { ...EMPTY_TALLY }, serp: { ...EMPTY_TALLY } };
+      : { ttt: { ...EMPTY_TALLY }, cf4: { ...EMPTY_TALLY }, oth: { ...EMPTY_TALLY }, serp: { ...EMPTY_TALLY }, zom: { ...EMPTY_TALLY } };
     const tally = { wins: 0, draws: 0, ...(entry[game] || {}) };
     tally[field] += 1;
     entry[game] = tally;

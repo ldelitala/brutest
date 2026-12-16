@@ -40,9 +40,11 @@ const server = createServer(async (req, res) => {
     res.end("Forbidden");
     return;
   }
+  const urlPath = (req.url || "").split("?")[0] || "/";
   try {
     let body = await readFile(filePath);
-    if (extname(filePath).toLowerCase() === ".html") {
+    if (extname(filePath).toLowerCase() === ".html" || urlPath === "/src/i18n.js") {
+      // The kicker dictionary keys carry the same version placeholder.
       body = body.toString().replace(/v@VERSION@/g, `v${VERSION}`);
     }
     const type = MIME[extname(filePath).toLowerCase()] || "application/octet-stream";

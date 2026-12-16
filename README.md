@@ -40,6 +40,14 @@ control drops the slot.
   the home hub scrolled to the "Unfinished business" section, so the Continue
   row is on screen without playing first (it never overwrites a real saved
   round).
+- **Zombie City Sweep** — minesweeper deduction over a city grid: sweep safe
+  blocks, flag suspected zombies (long-press on touch, or the Flag-mode
+  button), and beat the infection that rumbles outward as you move. Easy,
+  Medium and Hard tiers; win by clearing every safe block, lose by opening a
+  zombie or letting the infection hit its cap (the toolbar's Demo button
+  shows a losing run on demand). Zombie wins count on the weekly leaderboard
+  and the High Scores page like the other games; a loss counts the city as
+  played with no win.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are
@@ -69,10 +77,19 @@ running page.
 Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
 `#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
-and `#history` open straight
+`#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
+`#highscores`), and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
 changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
 with a selected piece and a highlighted enemy ready to capture.
+
+The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
+Italian, everyone else in English; the `IT | EN` pill in the header switches
+instantly (no reload) and the choice is remembered locally (`brutest-lang`).
+Full coverage: achievements, daily challenges, high-score and season messages,
+dialogs, and the ticker all render from the dictionaries in either language.
+Switching mid-entry keeps what you have typed (e.g. the high-score initials
+field) — a repaint never discards it.
 
 ## Hosting
 

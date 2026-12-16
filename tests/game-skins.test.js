@@ -19,7 +19,7 @@ describe("DR-12 game skins — tic-tac-toe zombie pass", () => {
 
   it("the bot is labelled Zombie with a head avatar", () => {
     assert.ok(html.includes("zombie-avatar"), "zombie head avatar exists");
-    assert.match(appSource, /"Zombie"/, "bot label becomes Zombie");
+    assert.match(appSource, /t\("score\.zombie"\)/, "bot label becomes Zombie (i18n key)");
   });
 
   it("loss shows the INFECTED band and a zombie hand grab", () => {
@@ -94,7 +94,7 @@ describe("DR-12 game skins — shared constraints", () => {
     for (const block of css.split("}")) {
       if (!block.includes("var(--rot)")) continue;
       assert.ok(
-        /\.(zed|eye|horde|zombie|zhead|gravestone|stone|foot-line|infection|meter)/.test(block),
+        /\.(zed|eye|horde|zombie|zom|board-zom|zhead|gravestone|stone|foot-line|infection|meter)/.test(block),
         `--rot leaked outside zombie context: ${block.slice(0, 120)}`,
       );
     }
@@ -107,10 +107,15 @@ describe("DR-12 game skins — shared constraints", () => {
 
   it("no game rules, scoring or history files were touched by the skins", () => {
     // The skins live in app render hooks, styles and markup only.
-    for (const f of ["tic-tac-toe.js", "connect-four.js", "othello.js", "history.js", "streak.js"]) {
+    for (const f of ["tic-tac-toe.js", "connect-four.js", "othello.js", "streak.js"]) {
       const src = readFileSync(join(here, "..", "src", f), "utf8");
       assert.ok(!/zombie|infection|clot|blaze/.test(src), `${f} has no skin code`);
     }
+    // history.js gained zombie-sweep replay support in DR-16 S-2 (and the
+    // infection replay log in T-90), but no skin code: "infections" there is
+    // a game term, so the skin check looks for the skin tokens only.
+    const history = readFileSync(join(here, "..", "src", "history.js"), "utf8");
+    assert.ok(!/clot|blaze|zombie-meter/.test(history), "history.js has no skin code");
   });
 
   it("all skin motion dies under prefers-reduced-motion", () => {

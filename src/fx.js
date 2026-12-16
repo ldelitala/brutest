@@ -213,6 +213,78 @@ function wireLogoZaps(win) {
   logo.addEventListener("click", () => zapLogo(win));
 }
 
+// ---- DR-19: zombie startle hop ----
+
+// Tap slop: a pointerdown anywhere within this many px of a zombie's center
+// counts as "tapped the zombie" (they are moving targets; snap kindly).
+export const ZED_HOP_SLOP_PX = 40;
+
+// One hop: gate on the armed flag (one hop per entry/tap), re-trigger the
+// class, and hand re-arming to the animationend listener below.
+function hopNow(zed) {
+  if (!zed || !zed.classList || zed._hopArmed === false) return false;
+  zed._hopArmed = false;
+  zed.classList.remove("hop");
+  void zed.offsetWidth; // restart the animation if it is somehow re-run
+  zed.classList.add("hop");
+  return true;
+}
+
+function rearmHop(zed) {
+  if (!zed || !zed.classList) return;
+  zed.classList.remove("hop");
+  zed._hopArmed = true;
+}
+
+// Wires the graveyard zombies: hover a `.zed` (or tap it / within the slop
+// radius on touch) and it hops once, then keeps walking. Reduced-motion users
+// get no wiring at all (the global CSS kill switch stays as backup).
+export function initZombieHops(win = typeof window !== "undefined" ? window : null) {
+  if (!win || !win.document) return;
+  if (typeof win.document.querySelector !== "function") return;
+  if (!fxEnabled(win)) return;
+  const graveyard = win.document.querySelector(".graveyard");
+  if (!graveyard || typeof win.document.querySelectorAll !== "function") return;
+  const zeds = Array.prototype.slice.call(win.document.querySelectorAll(".zed"));
+  if (zeds.length === 0) return;
+  for (const zed of zeds) {
+    zed._hopArmed = true;
+    if (typeof zed.addEventListener !== "function") continue;
+    // The hop animation ends -> drop the class and re-arm for next entry.
+    zed.addEventListener("animationend", (event) => {
+      if (event && event.animationName === "hop") rearmHop(zed);
+    });
+    // Hover hops; touch pointerenter is ignored so a tap fires via the
+    // graveyard snap path below exactly once.
+    zed.addEventListener("pointerenter", (event) => {
+      if (event && event.pointerType === "touch") return;
+      hopNow(zed);
+    });
+  }
+  if (typeof graveyard.addEventListener === "function") {
+    graveyard.addEventListener(
+      "pointerdown",
+      (event) => {
+        let best = null;
+        let bestDist = Infinity;
+        for (const zed of zeds) {
+          const r = typeof zed.getBoundingClientRect === "function" ? zed.getBoundingClientRect() : null;
+          if (!r) continue;
+          const dx = (event.clientX || 0) - (r.left + r.width / 2);
+          const dy = (event.clientY || 0) - (r.top + r.height / 2);
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < bestDist) {
+            bestDist = d;
+            best = zed;
+          }
+        }
+        if (best && bestDist <= ZED_HOP_SLOP_PX) hopNow(best);
+      },
+      { passive: true },
+    );
+  }
+}
+
 // Wires the ambient shell effects once at boot: eyes in the graveyard hero
 // that track the pointer/finger, plus the logo glitch zaps (hover + tap).
 // No-op under reduced motion or without DOM.

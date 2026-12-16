@@ -15,11 +15,11 @@ import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
 import { play, setMuted, isMuted } from "./sound.js";
-import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard } from "./highscore.js";
+import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
-import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS } from "./identity.js";
+import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
-import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel } from "./daily.js";
+import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel, modeLabel, MODE_HVH } from "./daily.js";
 import {
   readAchievements,
   writeAchievements,
@@ -57,7 +57,17 @@ import {
   clearSlot,
   replaySnapshot,
 } from "./savegame.js";
-import { initShellFx, winMoment, fxEnabled } from "./fx.js";
+import {
+  createGame as createZomGame,
+  count as zomCount,
+  open as zomOpen,
+  toggleFlag as zomToggleFlag,
+  infectionPct as zomInfectionPct,
+  remaining as zomRemaining,
+  demoLose as zomDemoLose,
+} from "./zombie-sweep.js";
+import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
+import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
 // Rebuilds a saved round from its move list. Move ids are stored the way each
@@ -89,15 +99,18 @@ const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
 const gameOth = document.getElementById("game-oth");
 const gameSerp = document.getElementById("game-serp");
+const gameZom = document.getElementById("game-zom");
 const homePageEl = document.getElementById("home-page");
 const tileTtt = document.getElementById("tile-ttt");
 const tileCf4 = document.getElementById("tile-cf4");
 const tileOth = document.getElementById("tile-oth");
 const tileSerp = document.getElementById("tile-serp");
+const tileZom = document.getElementById("tile-zom");
 const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
 const serpHomeBtn = document.getElementById("serp-home-btn");
+const zomHomeBtn = document.getElementById("zom-home-btn");
 const historyPageEl = document.getElementById("history-page");
 const scoresPageEl = document.getElementById("scores-page");
 
@@ -110,6 +123,7 @@ const navViews = [
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
   { id: "serp", type: "game" },
+  { id: "zom", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
 ];
@@ -121,6 +135,7 @@ const viewEls = {
   cf4: gameCf4,
   oth: gameOth,
   serp: gameSerp,
+  zom: gameZom,
   history: historyPageEl,
   scores: scoresPageEl,
 };
@@ -165,11 +180,14 @@ function playNav() {
 // ---- Leaderboard (named, persistent) ----
 const highscoreBody = document.getElementById("highscore-body");
 let leaderboard = readLeaderboard();
+// Game key -> dictionary key (`game.<key>`): display labels resolve via t()
+// at render time, so the home leaderboard switches language instantly.
 const HIGHSCORE_GAMES = [
-  { key: "ttt", label: "Tic-Tac-Toe" },
-  { key: "cf4", label: "Connect Four" },
-  { key: "oth", label: "Othello" },
-  { key: "serp", label: "Serpents" },
+  { key: "ttt" },
+  { key: "cf4" },
+  { key: "oth" },
+  { key: "serp" },
+  { key: "zom" },
 ];
 
 // ---- Arcade high-score moment (DR-14 S-1) ----
@@ -184,7 +202,7 @@ let scoreMoment = null; // { game, score } | null
 function maybeScoreMoment(game, result, humanDiscs) {
   const score = scoreFor(game, result, humanDiscs);
   if (!qualifies(highScores[game], score)) return;
-  scoreMoment = { game, score };
+  scoreMoment = { game, score, typed: null }; // typed: live initials draft, survives repaints (T-86)
 }
 
 // Build the celebration UI into a game's status banner: text, an auto-
@@ -195,21 +213,24 @@ function renderScoreMoment(el, game, rerender) {
   el.innerHTML = "";
   const text = document.createElement("span");
   text.className = "score-moment-text";
-  text.textContent = `New high score! ${score} — type your initials:`;
+  text.textContent = t("score.moment", { n: score });
   const input = document.createElement("input");
   input.className = "score-initials-input";
   input.type = "text";
   input.maxLength = 3;
   input.autocomplete = "off";
-  input.setAttribute("aria-label", "Your initials");
-  input.value = sanitizeInitials(initialsOf(identity));
+  input.setAttribute("aria-label", t("score.initials"));
+  // The draft lives on the moment, not the input: a repaint (e.g. a language
+  // switch via repaintAll) rebuilds the banner and must not discard typing.
+  input.value = scoreMoment.typed !== null ? scoreMoment.typed : sanitizeInitials(initialsOf(identity));
   input.addEventListener("input", () => {
     input.value = sanitizeInitials(input.value);
+    if (scoreMoment) scoreMoment.typed = input.value;
   });
   const saveBtn = document.createElement("button");
   saveBtn.type = "button";
   saveBtn.className = "score-save-btn";
-  saveBtn.textContent = "Save";
+  saveBtn.textContent = t("btn.save");
   saveBtn.addEventListener("click", () => {
     play("menu");
     const initials = sanitizeInitials(input.value);
@@ -227,7 +248,7 @@ function renderScoreMoment(el, game, rerender) {
   const cancelBtn = document.createElement("button");
   cancelBtn.type = "button";
   cancelBtn.className = "score-cancel-btn";
-  cancelBtn.textContent = "Cancel";
+  cancelBtn.textContent = t("btn.cancel");
   cancelBtn.addEventListener("click", () => {
     play("nav");
     scoreMoment = null; // cancel: nothing is written
@@ -274,11 +295,9 @@ if (bootDaily !== daily) {
 function renderDaily() {
   if (!dailyGameEl) return;
   dailyGameEl.textContent = gameLabel(daily.game) || "—";
-  if (dailyModeEl) dailyModeEl.textContent = daily.mode || "—";
+  if (dailyModeEl) dailyModeEl.textContent = modeLabel(daily.mode) || "—";
   if (dailyStateEl) {
-    dailyStateEl.textContent = daily.done
-      ? "Done — +1 point banked"
-      : "Open — finish today's game to bank +1 point";
+    dailyStateEl.textContent = daily.done ? t("daily.state.done") : t("daily.state.open");
     dailyStateEl.dataset.state = daily.done ? "done" : "open";
   }
 }
@@ -312,7 +331,11 @@ function renderAchievements() {
     const el = document.createElement("div");
     el.className = "trophy" + (earned ? " trophy-earned" : " trophy-locked");
     el.setAttribute("role", "img");
-    el.setAttribute("aria-label", earned ? `${badge.label} — unlocked` : `${badge.label} — locked`);
+    const badgeName = t(badge.label);
+    el.setAttribute(
+      "aria-label",
+      earned ? t("ach.aria.unlocked", { name: badgeName }) : t("ach.aria.locked", { name: badgeName }),
+    );
     if (earned) {
       // Inline SVG trophy mark (project rule: procedural marks only, no emoji).
       el.innerHTML = `<svg class="trophy-icon" viewBox="0 0 24 24" aria-hidden="true"><g style="stroke: var(--x)" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h12v6a6 6 0 0 1-12 0V6Z"/><path d="M6 6H4a2.5 2.5 0 0 0 0 5h2M18 6h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M12 15v4M9.5 19h5"/></g></svg>`;
@@ -321,16 +344,25 @@ function renderAchievements() {
     }
     const name = document.createElement("span");
     name.className = "trophy-name";
-    name.textContent = badge.label;
+    name.textContent = badgeName;
     const desc = document.createElement("span");
     desc.className = "trophy-desc";
-    desc.textContent = badge.desc;
+    desc.textContent = t(badge.desc);
     el.append(name, desc);
     trophyShelfEl.appendChild(el);
   }
 }
 
 // Player names are user input, so escape them before injecting HTML.
+// The fixed canonical values "Rival" and "Player" (the default name) are
+// stored as-is and read translated at display time while records keep the
+// canonical name (DR-17 S-2).
+function displayPlayer(name) {
+  if (name === RIVAL_NAME) return t("lbl.rival");
+  if (name === DEFAULT_PLAYER_NAME) return t("profile.default");
+  return name;
+}
+
 function escHtml(value) {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -344,7 +376,8 @@ function renderHighScores() {
   if (!highscoreBody) return;
   highscoreBody.innerHTML = "";
   let any = false;
-  for (const { key, label } of HIGHSCORE_GAMES) {
+  for (const { key } of HIGHSCORE_GAMES) {
+    const label = t(`game.${key}`);
     const rows = rankedRows(leaderboard, key);
     if (rows.length === 0) {
       const tr = document.createElement("tr");
@@ -354,14 +387,14 @@ function renderHighScores() {
       any = true;
       for (const row of rows) {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-rank">${row.rank}</td><td class="hs-name">${escHtml(row.name)}</td><td class="hs-wins">${row.wins}</td><td class="hs-draws">${row.draws}</td>`;
+        tr.innerHTML = `<td class="hs-game">${label}</td><td class="hs-rank">${row.rank}</td><td class="hs-name">${escHtml(displayPlayer(row.name))}</td><td class="hs-wins">${row.wins}</td><td class="hs-draws">${row.draws}</td>`;
         highscoreBody.appendChild(tr);
       }
     }
   }
   if (!any) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="hs-empty" colspan="5">No scores yet — finish a round to top the board.</td>`;
+    tr.innerHTML = `<td class="hs-empty" colspan="5">${t("board.empty")}</td>`;
     highscoreBody.appendChild(tr);
   }
 }
@@ -383,10 +416,12 @@ tileSerp.addEventListener("click", () => {
   if (serpRoundPnp !== serpPnp) serpStartRound({ flip: false });
   show("serp");
 });
+tileZom.addEventListener("click", () => { play("enter"); show("zom"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 serpHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+zomHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 
 // ---- Player identity (name + avatar, persistent) ----
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
@@ -424,9 +459,8 @@ function renderAvatar() {
 }
 
 function renderIdentity() {
-  const name = displayName(identity);
-  if (topNameEl) topNameEl.textContent = name;
-  if (topAvatarEl) topAvatarEl.textContent = initialsOf({ name });
+  if (topNameEl) topNameEl.textContent = humanName();
+  if (topAvatarEl) topAvatarEl.textContent = initialsOf(identity);
   const hasIdentity = identity.name.trim() !== "";
   if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
   if (profileNameEl) profileNameEl.value = identity.name;
@@ -463,15 +497,20 @@ identitySkipBtn.addEventListener("click", () => {
   renderIdentity();
 });
 
-renderIdentity();
-renderScoreLabels();
-
 // ---- Name attribution (DR-9 S-3) ----
 // Status banners and score-card labels name the human side (X) from the
 // identity; the O side keeps its generic "Player O" label. History rows use
 // the attributed winnerName instead ("<name> won" vs "Rival won").
+// Status banners and score-card labels name the human side (X) from the
+// identity; the O side keeps its generic "Player O" label. History rows use
+// the attributed winnerName instead ("<name> won" vs "Rival won").
+function humanName() {
+  const name = identity.name.trim();
+  return name || t("profile.default");
+}
+
 function sideName(side) {
-  return side === "X" ? displayName(identity) : "Player O";
+  return side === "X" ? humanName() : t("score.player-o");
 }
 
 function renderScoreLabels() {
@@ -480,12 +519,17 @@ function renderScoreLabels() {
     const xScore = root.querySelector(".score-val.accent-x");
     if (xScore) {
       const label = xScore.closest(".score-card")?.querySelector(".score-label");
-      if (label) label.textContent = displayName(identity);
+      if (label) (label.firstElementChild ?? label).textContent = humanName();
     }
     const oScore = root.querySelector(".score-val.accent-o");
     if (oScore) {
       const label = oScore.closest(".score-card")?.querySelector(".score-label");
-      if (label) label.textContent = "Player O";
+      // TTT's O label wraps #ttt-o-label + the zombie avatar svg: write into
+      // the inner element so this never detaches the skin elements (DR-17 QA).
+      // #ttt-o-label itself is owned by renderZombieSkin (Zombie vs Player O
+      // by bot mode), so repaint order can never clobber it (DR-17 QA r2).
+      const target = label ? (label.firstElementChild ?? label) : null;
+      if (target && target !== tttOLabelEl) target.textContent = t("score.player-o");
     }
   }
 }
@@ -511,6 +555,13 @@ const tttInfectedEl = document.getElementById("ttt-infected");
 const tttGrabEl = document.getElementById("ttt-grab");
 const tttOLabelEl = document.getElementById("ttt-o-label");
 const tttZombieAvatarEl = document.getElementById("ttt-zombie-avatar");
+
+// Boot paint — after the zombie-skin elements exist, because
+// renderScoreLabels defers the TTT O label to renderZombieSkin.
+renderIdentity();
+renderScoreLabels();
+// Canonical stored mode values (match records/daily), never displayed raw:
+// modeLabel() maps them to t() keys at render time (DR-17 S-2).
 const TIER_LABEL = { easy: "Easy", medium: "Medium", hard: "Hard" };
 let tttTier = getDifficulty("ttt");
 
@@ -548,7 +599,7 @@ function renderZombieSkin() {
   if (tttBrainEl) tttBrainEl.hidden = !won;
   if (tttInfectedEl) tttInfectedEl.hidden = !infected;
   if (tttGrabEl) tttGrabEl.hidden = !infected;
-  if (tttOLabelEl) tttOLabelEl.textContent = botMode ? "Zombie" : "Player O";
+  if (tttOLabelEl) tttOLabelEl.textContent = botMode ? t("score.zombie") : t("score.player-o");
   if (tttZombieAvatarEl) tttZombieAvatarEl.hidden = !botMode;
 }
 
@@ -558,7 +609,7 @@ function render() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "cell";
-    button.setAttribute("aria-label", `Cell ${idx + 1}`);
+    button.setAttribute("aria-label", t("cell.aria", { n: idx + 1 }));
     if (cell === "X") button.classList.add("cell-x");
     if (cell === "O") button.classList.add("cell-o");
     if (game.winningLine && game.winningLine.includes(idx)) button.classList.add("cell-win");
@@ -571,13 +622,13 @@ function render() {
   if (scoreMoment && scoreMoment.game === "ttt") {
     renderScoreMoment(statusEl, "ttt", render);
   } else if (game.winner) {
-    statusEl.textContent = `${sideName(game.winner)} wins the round!`;
+    statusEl.textContent = t("status.win", { side: sideName(game.winner) });
     statusEl.dataset.tone = "win";
   } else if (game.draw) {
-    statusEl.textContent = "Draw round — evenly matched.";
+    statusEl.textContent = t("status.draw");
     statusEl.dataset.tone = "draw";
   } else {
-    statusEl.textContent = `${sideName(game.turn)}'s turn`;
+    statusEl.textContent = t("status.turn", { side: sideName(game.turn) });
     statusEl.dataset.tone = "active";
   }
 
@@ -587,8 +638,8 @@ function render() {
 
   streakXEl.hidden = streaks.X < 2;
   streakOEl.hidden = streaks.O < 2;
-  if (streaks.X >= 2) streakXEl.textContent = `Streak x${streaks.X}`;
-  if (streaks.O >= 2) streakOEl.textContent = `Streak x${streaks.O}`;
+  if (streaks.X >= 2) streakXEl.textContent = t("streak.x", { n: streaks.X });
+  if (streaks.O >= 2) streakOEl.textContent = t("streak.x", { n: streaks.O });
 
   document.querySelectorAll(".score-card.winner").forEach((card) => card.classList.remove("winner"));
   const winnerCard =
@@ -622,7 +673,7 @@ function flipCoin(onResult) {
   face.classList.remove("face-x", "face-o");
   coin.classList.remove("land-x", "land-o", "coin-land");
   face.textContent = "?";
-  label.textContent = "Picking who starts…";
+  label.textContent = t("coin.pick");
   overlay.hidden = false;
   coin.style.animation = "none";
   void coin.offsetWidth; // restart the tumble
@@ -632,7 +683,7 @@ function flipCoin(onResult) {
     coinTimer = null;
     coin.style.animation = "";
     face.textContent = winner;
-    label.textContent = `Player ${winner} starts!`;
+    label.textContent = t("coin.start", { p: winner });
     coin.classList.add("coin-land");
     coin.classList.add(winner === "X" ? "land-x" : "land-o");
     setTimeout(() => {
@@ -709,7 +760,7 @@ function recordTttMatch() {
     game: "tic-tac-toe",
     result,
     moves: [...tttMoves],
-    mode: botMode ? TIER_LABEL[tttTier] : "Human vs Human",
+    mode: botMode ? TIER_LABEL[tttTier] : MODE_HVH,
     sides: resolveSides(botMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -741,7 +792,7 @@ function renderMute(muted) {
   muteToggleEl.setAttribute("aria-pressed", String(muted));
   muteToggleEl.setAttribute(
     "aria-label",
-    muted ? "Unmute sound effects" : "Mute sound effects",
+    muted ? t("dock.sound.aria.on") : t("dock.sound.aria"),
   );
 }
 
@@ -759,7 +810,7 @@ botToggleEl.addEventListener("click", () => {
   play("menu");
   botMode = !botMode;
   botToggleEl.setAttribute("aria-pressed", String(botMode));
-  botToggleEl.textContent = botMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  botToggleEl.textContent = botMode ? t("bot.on") : t("bot.off");
   if (botMode && game.winner === null && !game.draw && game.turn === "O") {
     // Bot opens the round as O.
     tttBotTurn();
@@ -822,7 +873,7 @@ function restoreTtt(snapshot) {
   startingPlayer = snapshot.startingPlayer;
   botThinking = false;
   botToggleEl.setAttribute("aria-pressed", String(botMode));
-  botToggleEl.textContent = botMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  botToggleEl.textContent = botMode ? t("bot.on") : t("bot.off");
   if (botMode && game.winner === null && !game.draw && game.turn === "O") {
     // Bot owns O: re-arm its turn exactly like a live round.
     tttBotTurn();
@@ -852,7 +903,10 @@ let othScores = createOthelloScoreboard();
 let othStreaks = createStreak();
 let othStartingPlayer = "X";
 let othPrevBoard = null; // board before the last move, used to animate flips
-let othNote = ""; // e.g. "O has no legal move — X plays again."
+// Pass note stores side codes as { a: skipped, b: mover }; names resolve at
+// paint time (othPassText) so a language switch re-translates a live
+// mid-game note instead of freezing stale strings (DR-17 QA r2).
+let othNote = null;
 let othTier = getDifficulty("oth");
 let othBotMode = false;
 let othBotThinking = false;
@@ -860,6 +914,12 @@ let othBotThinking = false;
 let othWasOver = false;
 let othBotTimer = null;
 let othMoves = [];
+
+// Paint the pass banner from the stored side codes, resolving names through
+// sideName at render time (DR-17 QA r2). Caller guards on othNote.
+function othPassText() {
+  return t("oth.pass", { a: sideName(othNote.a), b: sideName(othNote.b) });
+}
 
 function othRender() {
   const over = othGame.winner !== null || othGame.draw;
@@ -875,7 +935,7 @@ function othRender() {
     button.type = "button";
     button.className = "cell cell-oth";
     button.setAttribute("role", "gridcell");
-    button.setAttribute("aria-label", `Cell ${row},${col}`);
+    button.setAttribute("aria-label", t("cell.aria.rc", { r: row + 1, c: col + 1 }));
     if (cell === "X") button.classList.add("cell-x");
     if (cell === "O") button.classList.add("cell-o");
     if (cell !== null && othPrevBoard && othPrevBoard[idx] !== null && othPrevBoard[idx] !== cell) {
@@ -894,13 +954,19 @@ function othRender() {
   if (scoreMoment && scoreMoment.game === "oth") {
     renderScoreMoment(othStatusEl, "oth", othRender);
   } else if (othGame.winner) {
-    othStatusEl.textContent = `${sideName(othGame.winner)} wins ${Math.max(x, o)}–${Math.min(x, o)}!`;
+    othStatusEl.textContent = t("oth.status.win", {
+      side: sideName(othGame.winner),
+      hi: Math.max(x, o),
+      lo: Math.min(x, o),
+    });
     othStatusEl.dataset.tone = "win";
   } else if (othGame.draw) {
-    othStatusEl.textContent = `Draw round — ${x} discs each.`;
+    othStatusEl.textContent = t("oth.status.draw", { n: x });
     othStatusEl.dataset.tone = "draw";
   } else {
-    othStatusEl.textContent = othNote || `${sideName(othGame.turn)}'s turn`;
+    othStatusEl.textContent = othNote
+      ? othPassText()
+      : t("status.turn", { side: sideName(othGame.turn) });
     othStatusEl.dataset.tone = "active";
   }
 
@@ -910,8 +976,8 @@ function othRender() {
 
   othStreakXEl.hidden = othStreaks.X < 2;
   othStreakOEl.hidden = othStreaks.O < 2;
-  if (othStreaks.X >= 2) othStreakXEl.textContent = `Streak x${othStreaks.X}`;
-  if (othStreaks.O >= 2) othStreakOEl.textContent = `Streak x${othStreaks.O}`;
+  if (othStreaks.X >= 2) othStreakXEl.textContent = t("streak.x", { n: othStreaks.X });
+  if (othStreaks.O >= 2) othStreakOEl.textContent = t("streak.x", { n: othStreaks.O });
 
   document.querySelectorAll("#game-oth .score-card.winner").forEach((card) => card.classList.remove("winner"));
   const winnerCard =
@@ -941,7 +1007,7 @@ function othPlay(row, col) {
   const next = placeDisc(othGame, row, col);
   othPrevBoard = othGame.board;
   othGame = next;
-  othNote = "";
+  othNote = null;
   othMoves.push(row * 8 + col);
 
   if (othGame.winner || othGame.draw) {
@@ -957,7 +1023,7 @@ function othPlay(row, col) {
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
-    othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
+    othNote = { a: skipped, b: mover };
   }
   saveOth();
 }
@@ -1007,7 +1073,7 @@ function recordOthMatch() {
     game: "othello",
     result,
     moves: [...othMoves],
-    mode: othBotMode ? TIER_LABEL[othTier] : "Human vs Human",
+    mode: othBotMode ? TIER_LABEL[othTier] : MODE_HVH,
     sides: resolveSides(othBotMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -1019,7 +1085,7 @@ othNewRoundBtn.addEventListener("click", () => {
   othStartingPlayer = othStartingPlayer === "X" ? "O" : "X";
   othGame = createOthelloGame(othStartingPlayer);
   othPrevBoard = null;
-  othNote = "";
+  othNote = null;
   othMoves = [];
   clearSlot("othello"); // a fresh round overwrites the old saved slot (D-1)
   othRender();
@@ -1035,7 +1101,7 @@ othResetScoresBtn.addEventListener("click", () => {
   othStartingPlayer = "X";
   othGame = createOthelloGame("X");
   othPrevBoard = null;
-  othNote = "";
+  othNote = null;
   othMoves = [];
   clearSlot("othello"); // Reset Scores clears the slot (acceptance 3)
   othRender();
@@ -1073,18 +1139,18 @@ function restoreOth(snapshot) {
   othStreaks = { X: snapshot.streaks.X, O: snapshot.streaks.O };
   othStartingPlayer = snapshot.startingPlayer;
   othPrevBoard = null;
-  othNote = "";
+  othNote = null;
   if (!(othGame.winner || othGame.draw)) {
     const mover = othGame.turn;
     const skipped = mover === "X" ? "O" : "X";
     if (legalMoves(othGame.board, skipped).length === 0) {
-      othNote = `${sideName(skipped)} has no legal move — ${sideName(mover)} plays again.`;
+      othNote = { a: skipped, b: mover };
     }
   }
   othBotMode = snapshot.botMode;
   othBotThinking = false;
   othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
-  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  othBotToggleEl.textContent = othBotMode ? t("bot.on") : t("bot.off");
   if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
     // Bot owns O: re-arm its turn exactly like a live round.
     othBotTurn();
@@ -1174,7 +1240,7 @@ othBotToggleEl.addEventListener("click", () => {
   play("menu");
   othBotMode = !othBotMode;
   othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
-  othBotToggleEl.textContent = othBotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  othBotToggleEl.textContent = othBotMode ? t("bot.on") : t("bot.off");
   if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
     // Bot opens the round as O.
     othBotTurn();
@@ -1620,7 +1686,7 @@ function renderCf4() {
       button.type = "button";
       button.className = "cell";
       button.setAttribute("data-col", String(col));
-      button.setAttribute("aria-label", `Column ${col + 1}, Row ${row + 1}`);
+      button.setAttribute("aria-label", t("cf4.cell.aria", { c: col + 1, r: row + 1 }));
       if (cell === "X") button.classList.add("cell-x");
       if (cell === "O") button.classList.add("cell-o");
       if (cf4Game.winningCells.includes(i)) button.classList.add("cell-win");
@@ -1634,13 +1700,13 @@ function renderCf4() {
   if (scoreMoment && scoreMoment.game === "cf4") {
     renderScoreMoment(cf4StatusEl, "cf4", renderCf4);
   } else if (cf4Game.winner) {
-    cf4StatusEl.textContent = `${sideName(cf4Game.winner)} connects four!`;
+    cf4StatusEl.textContent = t("cf4.status.win", { side: sideName(cf4Game.winner) });
     cf4StatusEl.dataset.tone = "win";
   } else if (cf4Game.draw) {
-    cf4StatusEl.textContent = "Draw — board full, no winner.";
+    cf4StatusEl.textContent = t("cf4.status.draw");
     cf4StatusEl.dataset.tone = "draw";
   } else {
-    cf4StatusEl.textContent = `${sideName(cf4Game.turn)}'s turn`;
+    cf4StatusEl.textContent = t("status.turn", { side: sideName(cf4Game.turn) });
     cf4StatusEl.dataset.tone = "active";
   }
 
@@ -1650,8 +1716,8 @@ function renderCf4() {
 
   cf4StreakXEl.hidden = cf4Streaks.X < 2;
   cf4StreakOEl.hidden = cf4Streaks.O < 2;
-  if (cf4Streaks.X >= 2) cf4StreakXEl.textContent = `Streak x${cf4Streaks.X}`;
-  if (cf4Streaks.O >= 2) cf4StreakOEl.textContent = `Streak x${cf4Streaks.O}`;
+  if (cf4Streaks.X >= 2) cf4StreakXEl.textContent = t("streak.x", { n: cf4Streaks.X });
+  if (cf4Streaks.O >= 2) cf4StreakOEl.textContent = t("streak.x", { n: cf4Streaks.O });
 
   document.querySelectorAll("#game-cf4 .score-card.winner").forEach((card) => card.classList.remove("winner"));
   const winnerCard =
@@ -1786,7 +1852,7 @@ function recordCf4Match() {
     game: "connect-four",
     result,
     moves: [...cf4Moves],
-    mode: cf4BotMode ? TIER_LABEL[cf4Tier] : "Human vs Human",
+    mode: cf4BotMode ? TIER_LABEL[cf4Tier] : MODE_HVH,
     sides: resolveSides(cf4BotMode, displayName(identity)),
     avatar: identityAvatar,
   }));
@@ -1819,7 +1885,7 @@ cf4BotToggleEl.addEventListener("click", () => {
   play("menu");
   cf4BotMode = !cf4BotMode;
   cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
-  cf4BotToggleEl.textContent = cf4BotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  cf4BotToggleEl.textContent = cf4BotMode ? t("bot.on") : t("bot.off");
   if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
     // Bot opens the round as O.
     cf4BotTurn();
@@ -1860,7 +1926,7 @@ function restoreCf4(snapshot) {
   cf4StartingPlayer = snapshot.startingPlayer;
   botThinking = false;
   cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
-  cf4BotToggleEl.textContent = cf4BotMode ? "Play vs Bot: On" : "Play vs Bot: Off";
+  cf4BotToggleEl.textContent = cf4BotMode ? t("bot.on") : t("bot.off");
   if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
     // Bot owns O: re-arm its turn exactly like a live round.
     cf4BotTurn();
@@ -1928,9 +1994,9 @@ const DEMO_GAMES = {
       if (!(next.winner || next.draw) && next.turn === prev.turn) {
         const mover = next.turn;
         const skipped = mover === "X" ? "O" : "X";
-        othNote = `Player ${skipped} has no legal move — Player ${mover} plays again.`;
+        othNote = { a: skipped, b: mover };
       } else {
-        othNote = "";
+        othNote = null;
       }
       othRender();
     },
@@ -2126,7 +2192,7 @@ function renderScores() {
     const table = highScores[game] ?? [];
     if (table.length === 0) {
       const tr = document.createElement("tr");
-      tr.innerHTML = '<td class="hs-empty" colspan="3">No scores yet — play a round to start the board.</td>';
+      tr.innerHTML = `<td class="hs-empty" colspan="3">${t("scores.empty")}</td>`;
       body.appendChild(tr);
       continue;
     }
@@ -2191,6 +2257,10 @@ function restoreReplayHold() {
     }
     serpRender();
     if (serpBotThinking) serpBotTurn(); // resume the interrupted blood move
+  } else if (hold.kind === "zom") {
+    zomGame = hold.state.zomGame;
+    zomTier = hold.state.zomTier;
+    zomRender();
   } else {
     othGame = hold.state.othGame;
     othMoves = hold.state.othMoves;
@@ -2236,26 +2306,21 @@ function renderHistory() {
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
     const gameLabel =
-      match.game === "tic-tac-toe"
-        ? "Tic-Tac-Toe"
-        : match.game === "connect-four"
-          ? "Connect Four"
-          : match.game === "serp"
-            ? "Serpents"
-            : "Othello";
+      match.game === "tic-tac-toe" ? t("game.ttt") : match.game === "connect-four" ? t("game.cf4") : match.game === "serp" ? t("game.serp") : match.game === "zombie-sweep" ? t("game.zom") : t("game.oth");
     // Attributed records show the winner's name ("Deli won"/"Rival won"); old
     // records without winnerName fall back to the bare "X win"/"O win".
+    const winnerLabel = match.winnerName ? displayPlayer(match.winnerName) : "";
     const resultLabel =
       match.result === "X"
-        ? (match.winnerName ? `${match.winnerName} won` : "X win")
+        ? (winnerLabel ? t("hist.won", { name: winnerLabel }) : t("hist.xwin"))
         : match.result === "O"
-          ? (match.winnerName ? `${match.winnerName} won` : "O win")
-          : "draw";
+          ? (winnerLabel ? t("hist.won", { name: winnerLabel }) : t("hist.owin"))
+          : t("hist.draw");
     const time = new Date(match.timestamp).toLocaleString();
     const row = document.createElement("button");
     row.type = "button";
     row.className = "history-row";
-    row.setAttribute("aria-label", `Replay ${gameLabel} match from ${time}`);
+    row.setAttribute("aria-label", t("hist.row.aria", { game: gameLabel, time }));
 
     const result = document.createElement("span");
     result.className = "history-result " + (match.result === "X" ? "x-win" : match.result === "O" ? "o-win" : "draw");
@@ -2264,11 +2329,11 @@ function renderHistory() {
     const main = document.createElement("div");
     main.className = "history-main";
     const left = document.createElement("span");
-    left.textContent = `${gameLabel} · ${match.moves.length} moves · ${match.mode}`;
-    const t = document.createElement("span");
-    t.className = "history-time";
-    t.textContent = time;
-    main.append(left, t);
+    left.textContent = `${gameLabel} · ${t("hist.moves", { n: match.moves.length })} · ${modeLabel(match.mode)}`;
+    const timeEl = document.createElement("span");
+    timeEl.className = "history-time";
+    timeEl.textContent = time;
+    main.append(left, timeEl);
 
     row.append(result, main);
     row.addEventListener("click", () => replayMatch(match.id));
@@ -2288,7 +2353,8 @@ function replayMatch(id) {
   const isCf4 = match.game === "connect-four";
   const isOth = match.game === "othello";
   const isSerp = match.game === "serp";
-  show(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : "oth");
+  const isZom = match.game === "zombie-sweep";
+  show(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : isZom ? "zom" : "oth");
   // Hold the real round so the preview frames never corrupt it (DR-11).
   replayHold = isTtt
     ? { kind: "ttt", state: { game, tttMoves, scores, streaks, botMode, startingPlayer, botThinking } }
@@ -2299,13 +2365,31 @@ function replayMatch(id) {
         }
       : isCf4
       ? { kind: "cf4", state: { cf4Game, cf4Moves, cf4Scores, cf4Streaks, cf4BotMode, cf4StartingPlayer, botThinking } }
-      : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
+      : isZom
+        ? { kind: "zom", state: { zomGame: cloneZom(zomGame), zomTier } }
+        : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
+  // Zombie replay re-plays the recorded rumble infections in order, so the
+  // replayed city lands on the same win/loss as the recorded run (T-90).
+  // Legacy rows without the log fall back to random picks, as before.
+  const zomReplayQ = isZom && Array.isArray(match.infections) ? [...match.infections] : [];
+  const zomReplayPick = (cands) => {
+    const t = zomReplayQ[0];
+    return t !== undefined && cands.includes(t)
+      ? t
+      : cands[Math.floor(Math.random() * cands.length) % cands.length];
+  };
   if (isSerp) {
     // Serpents history stores only destination cells and the opening side
     // alternates on rematch: start from a fresh board with the opening side
     // inferred from the first move, then step forward frame by frame.
     g = serpReplayStart(match.moves);
+  } else if (isZom) {
+    // Zombie replay rebuilds the same city from the recorded starting horde;
+    // the rumbles re-play the recorded infections, so the city matches the
+    // recorded run exactly.
+    g = createZomGame(tierFromZomMode(match.mode));
+    if (Array.isArray(match.initialZombies)) g.zombies = new Set(match.initialZombies);
   } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
@@ -2326,13 +2410,19 @@ function replayMatch(id) {
     }
     const mv = match.moves[i];
     if (isOth) othPrevBoard = g.board;
-    g = isTtt
-      ? playMove(g, mv)
-      : isCf4
-        ? dropDisc(g, mv)
-        : isSerp
-          ? serpReplayStep(g, mv)
-          : placeDisc(g, Math.floor(mv / 8), mv % 8);
+    if (isZom) {
+      const infectsBefore = g.infections.length;
+      g = mv < 0 ? zomToggleFlag(g, ~mv) : zomOpen(g, mv, zomReplayPick);
+      if (g.infections.length > infectsBefore) zomReplayQ.shift();
+    } else {
+      g = isTtt
+        ? playMove(g, mv)
+        : isCf4
+          ? dropDisc(g, mv)
+          : isSerp
+            ? serpReplayStep(g, mv)
+            : placeDisc(g, Math.floor(mv / 8), mv % 8);
+    }
     i++;
     if (isTtt) {
       game = g;
@@ -2343,6 +2433,9 @@ function replayMatch(id) {
     } else if (isSerp) {
       serpGame = g;
       serpRender();
+    } else if (isZom) {
+      zomGame = g;
+      zomRender();
     } else {
       othGame = g;
       othRender();
@@ -2379,6 +2472,7 @@ if (dockHomeBtn) {
       ["game-cf4", "cf4-home-btn"],
       ["game-oth", "oth-home-btn"],
       ["game-serp", "serp-home-btn"],
+      ["game-zom", "zom-home-btn"],
     ];
     for (const [pageId, btnId] of backTargets) {
       const page = document.getElementById(pageId);
@@ -2396,8 +2490,369 @@ renderHistory();
 
 othRender();
 
+// ---------- Zombie City Sweep (DR-16 S-1) ----------
+// Strings live in a bilingual table, default Italian (D6): the language is a
+// store-backed lookup, not a frozen constant, so a future toggle only has to
+// call zomSetLang. The mockup is the visual source of truth (D7).
+const ZOM_T = {
+  it: {
+    sub: "Sgonella i blocchi sicuri prima che l'infezione prenda la città.",
+    inf: "Infezione",
+    rumble: "Ruggine tra",
+    moves: "Mosse",
+    left: "Blocchi",
+    flag: "Bandiera",
+    flagOn: "Bandiera attiva",
+    newCity: "Nuova città",
+    demo: "Demo: partita persa",
+    difficulty: "Difficoltà",
+    easy: "Facile",
+    medium: "Medio",
+    hard: "Difficile",
+    hint: "Tocca per sgonellare · tieni premuto per la bandiera · i numeri = zombie vicini",
+    won: "Città pulita!",
+    wonT: "Hai sgomberato tutti i blocchi sicuri.",
+    lost: "La città è caduta",
+    lostT: (cap) => `L'infezione ha superato il ${cap}%. Riprova — vai più veloce.`,
+    lostZom: "Hai aperto uno zombie. La città è caduta.",
+    cellZom: "Zombie",
+    cellQuar: "Quarantinato",
+    cellBlock: "Blocco",
+  },
+  en: {
+    sub: "Clear every safe block before the infection takes the city.",
+    inf: "Infection",
+    rumble: "Rumble in",
+    moves: "Moves",
+    left: "Blocks",
+    flag: "Flag",
+    flagOn: "Flag mode on",
+    newCity: "New city",
+    demo: "Demo: lost run",
+    difficulty: "Difficulty",
+    easy: "Easy",
+    medium: "Medium",
+    hard: "Hard",
+    hint: "Tap to sweep · hold to flag · numbers = zombies nearby",
+    won: "City cleared!",
+    wonT: "You swept every safe block.",
+    lost: "The city has fallen",
+    lostT: (cap) => `Infection passed ${cap}%. Try again — move faster.`,
+    lostZom: "You opened a zombie. The city has fallen.",
+    cellZom: "Zombie",
+    cellQuar: "Quarantined",
+    cellBlock: "Block",
+  },
+};
+// The site language lives in one guarded storage slot ("brutest-lang",
+// default IT — D6). Labels, difficulty buttons and the banner all resolve
+// through this live value; an unknown or missing stored value falls back to
+// Italian, and a broken storage no-ops like every other store here.
+const ZOM_LANG_KEY = "brutest-lang";
+function zomReadLang() {
+  try {
+    return localStorage.getItem(ZOM_LANG_KEY) === "en" ? "en" : "it";
+  } catch {
+    return "it";
+  }
+}
+let zomLang = zomReadLang();
+
+// The single entry point a language toggle wires to: persist the choice, then
+// relabel the static chrome and re-render so banner strings follow too.
+function zomSetLang(lang) {
+  zomLang = lang === "en" ? "en" : "it";
+  try {
+    localStorage.setItem(ZOM_LANG_KEY, zomLang);
+  } catch {}
+  zomLabels();
+  zomRender();
+}
+
+const zomBoardEl = document.getElementById("zom-board");
+const zomSubEl = document.getElementById("zom-sub");
+const zomBannerEl = document.getElementById("zom-banner");
+let zomBannerTitleEl = document.getElementById("zom-banner-title");
+let zomBannerTextEl = document.getElementById("zom-banner-text");
+const zomFlagBtn = document.getElementById("zom-flag-btn");
+const zomNewBtn = document.getElementById("zom-new-btn");
+const zomDemoBtn = document.getElementById("zom-demo-btn");
+const zomInfEl = document.getElementById("zom-inf");
+const zomRumbleInEl = document.getElementById("zom-rumble-in");
+const zomMovesEl = document.getElementById("zom-moves");
+const zomLeftEl = document.getElementById("zom-left");
+const zomHintEl = document.getElementById("zom-hint");
+const zomBoardWrapEl = document.querySelector(".zom-board-wrap");
+const zomFlagBadgeEl = document.getElementById("zom-flag-badge");
+const zomDiffBtns = document.querySelectorAll("#zom-difficulty .diff-btn");
+
+let zomGame = createZomGame("easy");
+let zomTier = getDifficulty("zombie-sweep");
+let zomFlagMode = false;
+// The run's tapped cells, replay source for history (DR-16 S-2). Quarantine
+// toggles ride along as negative markers (~cell) so a replay never opens a
+// cell the player had flagged.
+let zomMoves = [];
+// The starting horde, snapshotted when the city is built. rumbles mutate
+// zomGame.zombies during the run, so the history record must ride along with
+// this snapshot, not the run-end set — otherwise the replay rebuilds the wrong
+// city with the infections baked in.
+let zomInitialZombies = [];
+const ZOM_BUILDINGS = [[2, 3], [2, 2], [3, 2], [1, 4]];
+
+// Defensive copy of a zombie state (the Sets mutate during a replay).
+function cloneZom(s) {
+  return {
+    ...s,
+    zombies: new Set(s.zombies),
+    opened: new Set(s.opened),
+    flags: new Set(s.flags),
+    fresh: new Set(s.fresh),
+    infections: [...(s.infections ?? [])],
+  };
+}
+
+// Reverse TIER_LABEL for the replay's mode string; unknown falls back to easy.
+function tierFromZomMode(mode) {
+  for (const tier of Object.keys(TIER_LABEL)) {
+    if (TIER_LABEL[tier] === mode) return tier;
+  }
+  return "easy";
+}
+
+function zomLabels() {
+  const t = ZOM_T[zomLang];
+  zomSubEl.textContent = t.sub;
+  document.getElementById("zom-lbl-inf").textContent = t.inf;
+  document.getElementById("zom-lbl-rumble").textContent = t.rumble;
+  document.getElementById("zom-lbl-moves").textContent = t.moves;
+  document.getElementById("zom-lbl-left").textContent = t.left;
+  document.getElementById("zom-lbl-flag").textContent = t.flag;
+  document.getElementById("zom-lbl-flag-on").textContent = t.flagOn;
+  document.getElementById("zom-lbl-new").textContent = t.newCity;
+  document.getElementById("zom-lbl-demo").textContent = t.demo;
+  document.getElementById("zom-lbl-difficulty").textContent = t.difficulty;
+  zomHintEl.textContent = t.hint;
+  for (const btn of zomDiffBtns) btn.textContent = t[btn.dataset.tier];
+}
+
+// The score moment wipes the banner's innerHTML (renderScoreMoment), which
+// detaches the title, text and retry button. Rebuild the static children
+// when the title is no longer connected; retry stays wired through the
+// delegated listener on the banner, so the rebuilt button just works.
+function zomBannerRebuild() {
+  zomBannerEl.innerHTML =
+    '<h2 id="zom-banner-title"></h2><p id="zom-banner-text"></p>' +
+    '<button id="zom-retry" type="button" class="btn" aria-label="' + ZOM_T[zomLang].newCity + '">↻</button>';
+  zomBannerTitleEl = document.getElementById("zom-banner-title");
+  zomBannerTextEl = document.getElementById("zom-banner-text");
+}
+
+function zomRender() {
+  const t = ZOM_T[zomLang];
+  const s = zomGame;
+  const over = s.status !== "playing";
+  // Zombies hide under their buildings while the city stands; the run ending
+  // (win or loss) surfaces the whole horde, the clicked one turning blood.
+  const revealZombies = s.status !== "playing";
+  zomBoardEl.style.setProperty("--zom-w", String(s.w));
+  zomBoardEl.style.setProperty("--zom-h", String(s.h));
+  zomBoardEl.innerHTML = "";
+  const hot = zomInfectionPct(s) >= s.cap * 0.7;
+  for (let i = 0; i < s.w * s.h; i++) {
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "cell";
+    cell.setAttribute("role", "gridcell");
+    if (revealZombies && s.zombies.has(i)) {
+      cell.classList.add("zom");
+      if (s.hit === i) cell.classList.add("hit");
+      cell.innerHTML = '<svg viewBox="0 0 60 100" aria-hidden="true"><use href="#zombie"/></svg>';
+      cell.setAttribute("aria-label", t.cellZom);
+    } else if (s.opened.has(i)) {
+      cell.classList.add("open");
+      const n = zomCount(s, i);
+      if (n) {
+        cell.textContent = String(n);
+        cell.classList.add("n" + n);
+      }
+      cell.setAttribute("aria-label", n ? String(n) : "—");
+    } else {
+      // Closed block = a city building (mockup skin: plain roofs, window grids).
+      const v = i % 4;
+      const [cols] = ZOM_BUILDINGS[v];
+      cell.classList.add("v" + v);
+      if (s.flags.has(i)) cell.classList.add("flag");
+      const lit = (i * 11) % 4 === 0;
+      const nw = cols * ZOM_BUILDINGS[v][1];
+      let wins = "";
+      for (let wI = 0; wI < nw; wI++) {
+        const on = lit && wI === (i * 7) % nw;
+        wins += `<span class="w${on ? " lit" + (hot && i % 8 === 0 ? " red" : "") : ""}"></span>`;
+      }
+      cell.innerHTML = `<span class="bldg"><span class="roof"></span><span class="wins" style="--cols:${cols}">${wins}</span></span>`;
+      cell.setAttribute("aria-label", s.flags.has(i) ? t.cellQuar : t.cellBlock);
+    }
+    if (s.fresh.has(i)) cell.classList.add("new");
+    cell.disabled = over;
+    // Tap/click sweeps (or quarantines in flag mode); long-press ≥450 ms flags.
+    let lp = null;
+    cell.addEventListener("click", () => {
+      if (lp === "f") {
+        lp = null; // the long-press already flagged this cell
+        return;
+      }
+      if (zomFlagMode) zomFlag(i);
+      else zomTap(i);
+    });
+    cell.addEventListener("touchstart", () => {
+      lp = setTimeout(() => {
+        zomFlag(i);
+        lp = "f";
+      }, 450);
+    }, { passive: true });
+    cell.addEventListener("touchend", () => {
+      if (lp !== "f") clearTimeout(lp);
+    });
+    cell.addEventListener("touchmove", () => {
+      clearTimeout(lp);
+      lp = null; // also kill the "fired" guard: a jitter after the flag fired
+      // would otherwise leave lp="f" here and swallow the cell's next tap.
+    });
+    zomBoardEl.appendChild(cell);
+  }
+
+  // HUD chips: plain numbers, no infection bar (D7).
+  zomInfEl.textContent = `${zomInfectionPct(s)}%`;
+  zomRumbleInEl.textContent = String(Math.max(s.movesLeft, 0));
+  zomMovesEl.textContent = String(s.moves);
+  zomLeftEl.textContent = String(zomRemaining(s));
+
+  zomBannerEl.classList.toggle("show", over);
+  zomBannerEl.classList.toggle("win", s.status === "won");
+  if (!zomBannerTitleEl.isConnected) zomBannerRebuild();
+  if (scoreMoment && scoreMoment.game === "zom") {
+    renderScoreMoment(zomBannerEl, "zom", zomRender);
+  } else {
+    delete zomBannerEl.dataset.tone; // drop the gold tone once the moment is gone
+    if (s.status === "won") {
+      zomBannerTitleEl.textContent = t.won;
+      zomBannerTextEl.textContent = t.wonT;
+    } else if (s.status === "lost") {
+      zomBannerTitleEl.textContent = t.lost;
+      zomBannerTextEl.textContent = s.hit !== null ? t.lostZom : t.lostT(s.cap);
+    }
+  }
+}
+
+function zomTap(i) {
+  if (zomGame.status !== "playing") return;
+  zomMoves.push(i);
+  zomOpen(zomGame, i);
+  const s = zomGame;
+  if (s.status === "won") play("win");
+  else if (s.status === "lost") play("draw");
+  else play("move");
+  if (s.status === "won" || s.status === "lost") {
+    // DR-16 S-2: a win ranks the human; a loss counts the city as played with
+    // no win (the Rival takes the O side). The demo loss never gets here.
+    recordHighScore("zom", s.status === "won" ? "X" : "O", false);
+    maybeScoreMoment("zom", s.status === "won" ? "X" : "O", 0);
+    recordZomMatch();
+  }
+  zomRender();
+}
+
+// History record for a finished run (DR-16 S-2). The starting horde rides
+// along so the replay rebuilds the same city.
+function recordZomMatch() {
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "zombie-sweep",
+    result: zomGame.status === "won" ? "X" : "O",
+    moves: [...zomMoves],
+    mode: TIER_LABEL[zomTier],
+    sides: resolveSides(false, displayName(identity)),
+    avatar: identityAvatar,
+    initialZombies: [...zomInitialZombies],
+    infections: [...zomGame.infections],
+  }));
+}
+
+function zomFlag(i) {
+  if (zomGame.status !== "playing") return;
+  zomToggleFlag(zomGame, i);
+  zomMoves.push(~i); // negative marker: replay quarantines the cell, not opens it
+  play("menu");
+  zomRender();
+}
+
+function zomNew() {
+  scoreMoment = null; // an unclaimed score moment never survives a new city
+  zomMoves = [];
+  zomGame = createZomGame(zomTier);
+  zomInitialZombies = [...zomGame.zombies];
+  zomRender();
+}
+
+zomNewBtn.addEventListener("click", () => {
+  play("menu");
+  zomNew();
+});
+zomBannerEl.addEventListener("click", (e) => {
+  // Delegated: the banner rebuilds its children after a score moment, and the
+  // rebuilt retry button must stay wired without re-binding listeners.
+  if (e.target.closest("#zom-retry")) {
+    play("menu");
+    zomNew();
+  }
+});
+// Demo the loss (mockup's "Demo: partita persa"): the horde swells past the
+// cap and the city falls, so the lose banner is one tap away.
+zomDemoBtn.addEventListener("click", () => {
+  if (zomGame.status !== "playing") return;
+  zomDemoLose(zomGame);
+  play("draw");
+  zomRender();
+});
+// Flag mode state lives in one place: the lit button (.btn.on), the badge
+// over the board and the blood ring on the board — never one cue alone.
+function zomSetFlagMode(on) {
+  zomFlagMode = on;
+  zomFlagBtn.classList.toggle("on", on);
+  zomFlagBtn.setAttribute("aria-pressed", String(on));
+  zomBoardWrapEl.classList.toggle("flagmode", on);
+  zomFlagBadgeEl.hidden = !on;
+}
+zomFlagBtn.addEventListener("click", () => {
+  play("menu");
+  zomSetFlagMode(!zomFlagMode);
+});
+
+function selectZomTier(tier) {
+  zomTier = tier;
+  setDifficulty("zombie-sweep", tier);
+  for (const btn of zomDiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of zomDiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectZomTier(btn.dataset.tier);
+    zomNew(); // a new difficulty means a new city
+  });
+}
+
+selectZomTier(zomTier);
+zomLabels();
+zomNew();
+
 // Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
-// / #cf4 / #connect-four / #history) lands straight on that page instead of
+// / #cf4 / #connect-four / #history / #scores) lands straight on that page instead of
 // the home intro, so a link (or a screenshot) can show a game board directly.
 // #serp-save / #serp-continue seed a canned mid-game slot when none exists and
 // land on Home, so the S-3 Continue row is on screen without playing a round.
@@ -2467,3 +2922,81 @@ window.addEventListener("hashchange", applyHashDeepLink);
 
 // DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
 initShellFx(window);
+// DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
+initZombieHops(window);
+
+// ---- Language toggle (DR-17 S-1) ----
+// paintStatic fills every data-i18n target from the dictionary; the header
+// pill reflects the active language. setLang persists + notifies, and the
+// listener repaints static text and every screen — no reload.
+const langBtns = [
+  ["it", document.getElementById("lang-it")],
+  ["en", document.getElementById("lang-en")],
+].filter(([, btn]) => btn);
+
+function paintStatic() {
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll("[data-i18n-html]")) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const el of document.querySelectorAll("[data-i18n-placeholder]")) {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  }
+  for (const el of document.querySelectorAll("[data-i18n-aria-label]")) {
+    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+  }
+}
+
+function renderLangToggle() {
+  const lang = getLang();
+  for (const [l, btn] of langBtns) {
+    btn.setAttribute("aria-pressed", String(lang === l));
+    btn.classList.toggle("lang-on", lang === l);
+  }
+}
+
+// paintStatic paints every [data-i18n] target its default text — including
+// the bot toggles, whose static key is bot.off. Restore each label (and
+// aria-pressed) from the live mode so a lit toggle survives the repaint.
+function paintBotToggles() {
+  for (const [el, on] of [
+    [botToggleEl, botMode],
+    [othBotToggleEl, othBotMode],
+    [cf4BotToggleEl, cf4BotMode],
+  ]) {
+    if (!el) continue;
+    el.textContent = on ? t("bot.on") : t("bot.off");
+    el.setAttribute("aria-pressed", String(Boolean(on)));
+  }
+}
+
+function repaintAll() {
+  paintStatic();
+  paintBotToggles();
+  renderLangToggle();
+  render();
+  renderCf4();
+  othRender();
+  renderIdentity();
+  renderScoreLabels();
+  renderSaved();
+  renderHighScores();
+  renderSeason();
+  renderDaily();
+  renderAchievements();
+  renderHistory();
+  renderScores();
+  renderMute(isMuted());
+}
+
+for (const [l, btn] of langBtns) {
+  btn.addEventListener("click", () => {
+    if (getLang() === l) return; // already active: no repaint churn
+    play("menu");
+    setLang(l);
+  });
+}
+
+onLangChange(() => repaintAll());
+
+// Boot: apply the detected/persisted language to <html> and paint everything.
+document.documentElement.lang = getLang();
+repaintAll();
