@@ -17,7 +17,8 @@ import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } 
 import { play, gamePlay, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
-import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
+import { readIdentity, writeIdentity, displayName, initialsOf, isAvatar, DEFAULT_PLAYER_NAME } from "./identity.js";
+import { ZOMBIE_PACK, PACK_IDS, PACK_PATH } from "./icons-pack.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
 import { initGreeting } from "./greeting.js";
 import { renderChampionShrine } from "./tombstone.js";
@@ -452,7 +453,7 @@ const topNameEl = document.getElementById("top-name");
 const topAvatarEl = document.getElementById("top-avatar");
 
 let identity = readIdentity();
-let identityAvatar = AVATARS.includes(identity.avatar) ? identity.avatar : "initials";
+let identityAvatar = isAvatar(identity.avatar) ? identity.avatar : "initials";
 let promptDismissed = false;
 
 // Procedural avatar marks only — initials text or inline bone/blood SVG, no
@@ -468,6 +469,11 @@ function renderAvatar() {
   if (identityAvatar === "initials") {
     const previewName = profileNameEl ? profileNameEl.value : identity.name;
     profileAvatarEl.innerHTML = AVATAR_MARKS.initials(initialsOf({ name: previewName }));
+  } else if (PACK_IDS.has(identityAvatar)) {
+    // Zombie-pack mark (DR-22): CSS-masked SVG, recolored with the palette
+    // like the Othello tokens. Path is root-relative — ships in dist/ too.
+    const path = PACK_PATH(identityAvatar);
+    profileAvatarEl.innerHTML = `<span class="avatar-mark" style="mask-image:url(${path});-webkit-mask-image:url(${path})"></span>`;
   } else {
     profileAvatarEl.innerHTML = AVATAR_MARKS[identityAvatar];
   }
@@ -483,8 +489,62 @@ function renderIdentity() {
     const active = btn.dataset.avatar === identityAvatar;
     btn.setAttribute("aria-pressed", String(active));
   });
+  for (const btn of packCellEls) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.avatar === identityAvatar));
+  }
   renderAvatar();
 }
+
+// ---- Zombie icon pack picker (DR-22) ----
+// The grid is manifest-driven: one button per ZOMBIE_PACK entry, built at
+// boot (single source of truth — the pack grows without touching HTML). A
+// click applies instantly AND persists (the base three keep their save-path);
+// unknown stored ids fall back to initials, so no cell can be pre-pressed.
+const iconGridEl = document.getElementById("icon-grid");
+const packCountEl = document.getElementById("pack-count");
+const packCellEls = [];
+
+function persistIdentity() {
+  const name = profileNameEl ? profileNameEl.value.trim() : identity.name;
+  identity = writeIdentity({
+    name,
+    avatar: identityAvatar,
+    createdAt: identity.createdAt || new Date().toISOString(),
+  });
+}
+
+if (iconGridEl) {
+  for (const { id, name } of ZOMBIE_PACK) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "icon-cell";
+    btn.dataset.avatar = id;
+    btn.setAttribute("title", name);
+    btn.setAttribute("aria-label", name);
+    btn.setAttribute("aria-pressed", "false");
+    const mask = document.createElement("span");
+    mask.className = "icon-mask";
+    mask.style.maskImage = `url("${PACK_PATH(id)}")`;
+    mask.style.webkitMaskImage = `url("${PACK_PATH(id)}")`;
+    btn.appendChild(mask);
+    btn.addEventListener("click", () => {
+      play("menu");
+      identityAvatar = id;
+      persistIdentity();
+      renderIdentity();
+      renderScoreLabels();
+    });
+    iconGridEl.appendChild(btn);
+    packCellEls.push(btn);
+  }
+}
+
+// The count badge carries the live manifest length ({count} interpolation),
+// so it cannot drift from the grid. Repainted on language change.
+function paintPackCount() {
+  if (packCountEl) packCountEl.textContent = t("hub.profile.pack.count", { count: ZOMBIE_PACK.length });
+}
+paintPackCount();
 
 avatarOptionEls.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -496,12 +556,7 @@ avatarOptionEls.forEach((btn) => {
 
 identitySaveBtn.addEventListener("click", () => {
   play("menu");
-  const name = profileNameEl.value.trim();
-  identity = writeIdentity({
-    name,
-    avatar: identityAvatar,
-    createdAt: identity.createdAt || new Date().toISOString(),
-  });
+  persistIdentity();
   renderIdentity();
   renderScoreLabels();
 });
@@ -3030,6 +3085,7 @@ function repaintAll() {
   othRender();
   serpRender();
   zomSetLang(getLang());
+  paintPackCount();
   renderIdentity();
   renderScoreLabels();
   renderSaved();

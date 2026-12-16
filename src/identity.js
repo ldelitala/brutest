@@ -4,11 +4,21 @@
 // module runs in Node tests and in blocked-storage browsers without crashing.
 //
 // Data contract (DR-9): { name, avatar, createdAt }, localStorage key
-// "brutest-identity". name "" renders as "Player"; avatar ∈ "initials" |
-// "bone" | "blood" (procedural marks only — no emoji or AI imagery).
+// "brutest-identity". name "" renders as "Player"; avatar ∈ the base three
+// ("initials" | "bone" | "blood", procedural marks only — no emoji or AI
+// imagery) or any zombie-pack slug (DR-22). Unknown ids fall back to
+// "initials": the tolerant validation of today, wider set.
+
+import { PACK_IDS } from "./icons-pack.js";
 
 export const IDENTITY_KEY = "brutest-identity";
 export const AVATARS = ["initials", "bone", "blood"];
+
+// A valid avatar id: one of the base three or a pack slug. Unknown ids
+// (removed icon, corrupt storage) render as initials — never crash.
+export function isAvatar(value) {
+  return AVATARS.includes(value) || PACK_IDS.has(value);
+}
 
 // Canonical default name stored when the player never set one (mirrors
 // RIVAL_NAME in highscore.js): records keep "Player", display translates it
@@ -37,7 +47,7 @@ export function createIdentity() {
 export function sanitizeIdentity(value) {
   if (!value || typeof value !== "object") return createIdentity();
   const name = typeof value.name === "string" ? value.name : "";
-  const avatar = AVATARS.includes(value.avatar) ? value.avatar : "initials";
+  const avatar = isAvatar(value.avatar) ? value.avatar : "initials";
   const createdAt = typeof value.createdAt === "string" ? value.createdAt : "";
   return { name, avatar, createdAt };
 }
