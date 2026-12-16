@@ -1312,6 +1312,12 @@ let serpRoundPnp = serpPnp;
 // DR-12: win/lose moment gate (see tttWasOver).
 let serpWasOver = false;
 
+// Side names resolve through the dictionaries (T-99): "Bone"/"Ossa",
+// "Blood"/"Sangue" follow the live language.
+function serpSideName(side) {
+  return t(side === "bone" ? "serp.side.bone" : "serp.side.blood");
+}
+
 function serpRender() {
   const status = serpGetStatus(serpGame);
   const over = status.winner !== null;
@@ -1339,7 +1345,7 @@ function serpRender() {
     button.type = "button";
     button.className = "cell cell-serp";
     button.setAttribute("role", "gridcell");
-    button.setAttribute("aria-label", `Cell ${Math.floor(screen / 8)},${screen % 8}`);
+    button.setAttribute("aria-label", t("cell.aria.rc", { r: Math.floor(screen / 8), c: screen % 8 }));
     if (row <= 1) button.classList.add("goal-blood"); // blood goal band (mockup)
     if (row >= 6) button.classList.add("goal-bone"); // bone goal band
     if (serpSel === idx) button.classList.add("sel");
@@ -1356,7 +1362,7 @@ function serpRender() {
   }
 
   const turnSide = over ? status.winner : serpGame.turn;
-  serpChipTurnEl.textContent = turnSide === "bone" ? "Bone" : "Blood";
+  serpChipTurnEl.textContent = serpSideName(turnSide);
   serpChipTurnEl.dataset.side = turnSide;
   // P&P turn band (mockup-pass-play): "NOW MOVING <side>", colored per side,
   // visible while the two-human game runs and hidden on the win band.
@@ -1364,29 +1370,32 @@ function serpRender() {
   serpTurnBandEl.hidden = !bandOn;
   if (bandOn) {
     serpTurnBandEl.dataset.side = turnSide;
-    serpTurnSideEl.textContent = turnSide === "bone" ? "Bone" : "Blood";
+    serpTurnSideEl.textContent = serpSideName(turnSide);
   }
   serpChipBoneEl.textContent = String(status.counts.bone);
   serpChipBloodEl.textContent = String(status.counts.blood);
   serpChipStreakEl.hidden = pnp || serpStreaks.X < 2; // P&P never feeds streaks
-  if (!pnp && serpStreaks.X >= 2) serpChipStreakEl.textContent = `Streak ×${serpStreaks.X}`;
+  if (!pnp && serpStreaks.X >= 2) serpChipStreakEl.textContent = t("streak.x", { n: serpStreaks.X });
 
   if (!pnp && scoreMoment && scoreMoment.game === "serp") {
     renderScoreMoment(serpStatusEl, "serp", serpRender);
   } else if (over) {
-    const band = status.reason === "eliminated" ? "ELIMINATED" : "BREAKTHROUGH";
-    const who = status.winner === "bone" ? "Bone" : "Blood";
-    serpStatusEl.textContent = `${who} wins — ${band.toLowerCase()}!`;
+    const band = t(status.reason === "eliminated" ? "serp.band.eliminated" : "serp.band.breakthrough");
+    const who = serpSideName(status.winner);
+    serpStatusEl.textContent = t("serp.status.win", { side: who, reason: band.toLowerCase() });
     serpStatusEl.dataset.tone = status.winner === "bone" ? "win" : "draw";
     serpWinBandEl.hidden = false;
     serpWinBandEl.dataset.side = status.winner;
     serpBandTextEl.textContent = band;
   } else if (pnp) {
-    serpStatusEl.textContent = `${turnSide === "bone" ? "Bone" : "Blood"} to move — tap a piece`;
+    serpStatusEl.textContent = t("serp.status.turn", { side: serpSideName(turnSide) });
     serpStatusEl.dataset.tone = "active";
     serpWinBandEl.hidden = true;
   } else {
-    serpStatusEl.textContent = serpGame.turn === "bone" ? "Bone to move — tap a piece" : "Blood is moving…";
+    serpStatusEl.textContent =
+      serpGame.turn === "bone"
+        ? t("serp.status.turn", { side: serpSideName("bone") })
+        : t("serp.status.blood-thinking");
     serpStatusEl.dataset.tone = "active";
     serpWinBandEl.hidden = true;
   }
@@ -2975,6 +2984,8 @@ function repaintAll() {
   render();
   renderCf4();
   othRender();
+  serpRender();
+  zomSetLang(getLang());
   renderIdentity();
   renderScoreLabels();
   renderSaved();
