@@ -38,6 +38,16 @@ export function isDraw(board) {
   return board.every((cell) => cell !== null) && getWinner(board) === null;
 }
 
+// True when neither side can ever complete a line: every winning line already
+// holds both marks, so no remaining empty cell can produce a tris. The round
+// is a draw even though the board is not full (earliest at one empty cell).
+export function isDeadlocked(board) {
+  return WIN_LINES.every((line) => {
+    const marks = line.map((i) => board[i]);
+    return marks.includes("X") && marks.includes("O");
+  });
+}
+
 export function playMove(game, index) {
   if (!Number.isInteger(index) || index < 0 || index > 8) {
     throw new Error(`Invalid board cell: ${index}`);
@@ -52,7 +62,8 @@ export function playMove(game, index) {
   const nextBoard = [...game.board];
   nextBoard[index] = game.turn;
   const win = getWinner(nextBoard);
-  const draw = !win && isDraw(nextBoard);
+  // Draw on a full board, or as soon as no line can still be completed.
+  const draw = !win && (isDraw(nextBoard) || isDeadlocked(nextBoard));
 
   return {
     board: nextBoard,
