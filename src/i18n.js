@@ -431,6 +431,7 @@ export function detectLang(nav) {
 
 /** Active language: stored explicit choice wins; else browser default. */
 export function getLang() {
+  if (memoryLang) return memoryLang;
   const storage = defaultStorage();
   let stored = null;
   try {
@@ -445,6 +446,11 @@ export function getLang() {
 
 const listeners = new Set();
 
+// In-memory fallback for blocked-storage browsers (and Node): the last explicit
+// choice for this session when the write could not be persisted. Cleared as
+// soon as a persist succeeds, so storage stays the source of truth.
+let memoryLang = null;
+
 /**
  * Set the language, persist it, update <html lang>, and notify subscribers.
  * No reload — callers repaint via onLangChange.
@@ -453,11 +459,16 @@ export function setLang(next) {
   const lang = next === "it" ? "it" : "en";
   const prev = getLang();
   const storage = defaultStorage();
+  let persisted = false;
   try {
-    storage?.setItem(LANG_KEY, lang);
+    if (storage) {
+      storage.setItem(LANG_KEY, lang);
+      persisted = true;
+    }
   } catch {
     // persist failed; the in-memory value still applies for the session
   }
+  memoryLang = persisted ? null : lang;
   if (typeof document !== "undefined" && document.documentElement) {
     document.documentElement.lang = lang;
   }

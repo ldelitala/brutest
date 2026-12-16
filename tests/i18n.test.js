@@ -226,3 +226,52 @@ describe("DR-17 QA regression — toggle keeps active state and localizes names"
     assert.doesNotMatch(renderHighScores[0], /\{ key, label \}/, "no destructured hardcoded label");
   });
 });
+
+describe("DR-17 blocked-storage fallback (T-85)", () => {
+  // A browser with blocked storage: getItem answers, setItem throws.
+  function withBlockedStorage({ nav, stored = null } = {}) {
+    Object.defineProperty(globalThis, "navigator", {
+      value: { language: nav },
+      configurable: true,
+      writable: true,
+    });
+    globalThis.window = {
+      localStorage: {
+        getItem: (k) => (k === LANG_KEY ? stored : null),
+        setItem: () => {
+          throw new Error("QuotaExceededError");
+        },
+      },
+    };
+  }
+
+  it("the choice survives a failed persist — the pill does not snap back", () => {
+    withBlockedStorage({ nav: "en" });
+    setLang("it");
+    assert.equal(getLang(), "it", "in-memory fallback applies after the failed write");
+    assert.equal(t("status.turn", { side: "X" }), "Tocca a X", "t() follows the fallback");
+    setLang("en");
+    assert.equal(getLang(), "en", "switching back holds too");
+    assert.equal(t("status.turn", { side: "X" }), "X's turn");
+  });
+
+  it("the failed persist beats a stale stored value", () => {
+    withBlockedStorage({ nav: "en", stored: "en" });
+    setLang("it");
+    assert.equal(getLang(), "it", "the session choice wins over the old stored value");
+  });
+
+  it("a later successful persist clears the in-memory fallback", () => {
+    withBlockedStorage({ nav: "en" });
+    setLang("it");
+    assert.equal(getLang(), "it");
+    const mem = new Map();
+    globalThis.window.localStorage = {
+      getItem: (k) => (k === LANG_KEY ? "en" : null),
+      setItem: (k, v) => mem.set(k, v),
+    };
+    setLang("en");
+    assert.equal(mem.get(LANG_KEY), "en", "working storage is written again");
+    assert.equal(getLang(), "en", "storage is the source of truth after the write");
+  });
+});
