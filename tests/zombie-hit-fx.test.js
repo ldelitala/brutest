@@ -73,6 +73,10 @@ describe("T-107: the lunge is CSS and obeys reduced motion", () => {
   it("the hit zombie lunges via a dedicated keyframe animation", () => {
     const rule = css.slice(css.indexOf(".board-zom .cell.zom.hit svg"));
     assert.match(rule.slice(0, rule.indexOf("}")), /animation: zom-hit-lunge/, "the hit svg animates");
+    // T-107 review pass: the single quick lunge was too fast — the zombie
+    // lunges slowly and keeps lunging through the five-second hold.
+    assert.match(rule.slice(0, rule.indexOf("}")), /1\.2s/, "the lunge runs slowly, not in a blink");
+    assert.match(rule.slice(0, rule.indexOf("}")), /infinite/, "the lunge keeps going through the hold");
     assert.match(rule.slice(0, rule.indexOf("}")), /fill: var\(--blood\)/, "the hit fill stays blood");
     assert.ok(/@keyframes zom-hit-lunge \{/.test(css), "the lunge keyframes exist");
     const kf = css.slice(css.indexOf("@keyframes zom-hit-lunge"));
@@ -88,7 +92,9 @@ describe("T-107: the lunge is CSS and obeys reduced motion", () => {
   it("the banner rises late after a zombie hit and obeys reduced motion", () => {
     const rule = css.slice(css.indexOf(".zom-banner.late.show {")).slice(0, 200);
     assert.match(rule.slice(0, rule.indexOf("}")), /animation: zom-banner-in/, "the banner fades in late");
-    assert.match(rule.slice(0, rule.indexOf("}")), /0\.7s/, "the rise waits for the lunge");
+    // T-107 review pass: the owner wanted to watch the lunge — five full
+    // seconds before the text rises.
+    assert.match(rule.slice(0, rule.indexOf("}")), /5s/, "the rise waits five seconds for the lunge");
     assert.match(rule.slice(0, rule.indexOf("}")), /backwards/, "the banner stays hidden during the delay");
     assert.ok(/@keyframes zom-banner-in \{/.test(css), "the banner rise keyframes exist");
     // Reduced motion kills every animation, so the banner returns to instant.
@@ -96,6 +102,14 @@ describe("T-107: the lunge is CSS and obeys reduced motion", () => {
       css.indexOf("@media (prefers-reduced-motion: reduce)") > css.indexOf("zom-banner-in"),
       "the kill switch sits after the banner rise",
     );
+  });
+
+  it("the banner stacks above the lunging zombie box", () => {
+    // The hit cell carries z-index 5 so the lunge escapes its block; the
+    // banner must sit above it, or the zombie box covers "the city has
+    // fallen" text.
+    const rule = css.slice(css.indexOf(".zom-banner {")).slice(0, 400);
+    assert.match(rule.slice(0, rule.indexOf("}")), /z-index: 10/, "the banner stacks above the hit cell");
   });
 
   it("the lunge dies under prefers-reduced-motion like every other zom motion", () => {
