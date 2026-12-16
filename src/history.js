@@ -16,7 +16,8 @@ export function recordMatch(history, match) {
 // `sides` comes from resolveSides(isBot, identityName): X is the human name, O
 // is the fixed "Rival" in human mode or null in bot mode (a bot never ranks,
 // per D-4, so it never gets a name). Replay still uses only `moves` + `game`
-// (+ `initialZombies` for zombie-sweep, when present).
+// (+ `initialZombies` for zombie-sweep, when present; zombie-sweep moves carry
+// negative quarantine markers, ~cell, so a replay rebuilds the flags too).
 export function buildAttributedMatch({ id, timestamp, game, result, moves, mode, sides, avatar, initialZombies }) {
   const players = [];
   if (sides && sides.X) players.push({ side: "X", name: sides.X, avatar });

@@ -1861,7 +1861,7 @@ function replayMatch(id) {
     }
     const mv = match.moves[i];
     if (isOth) othPrevBoard = g.board;
-    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : isZom ? zomOpen(g, mv) : placeDisc(g, Math.floor(mv / 8), mv % 8);
+    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : isZom ? (mv < 0 ? zomToggleFlag(g, ~mv) : zomOpen(g, mv)) : placeDisc(g, Math.floor(mv / 8), mv % 8);
     i++;
     if (isTtt) {
       game = g;
@@ -1994,7 +1994,10 @@ const zomDiffBtns = document.querySelectorAll("#zom-difficulty .diff-btn");
 let zomGame = createZomGame("easy");
 let zomTier = getDifficulty("zombie-sweep");
 let zomFlagMode = false;
-let zomMoves = []; // the run's tapped cells, replay source for history (DR-16 S-2)
+// The run's tapped cells, replay source for history (DR-16 S-2). Quarantine
+// toggles ride along as negative markers (~cell) so a replay never opens a
+// cell the player had flagged.
+let zomMoves = [];
 // The starting horde, snapshotted when the city is built. rumbles mutate
 // zomGame.zombies during the run, so the history record must ride along with
 // this snapshot, not the run-end set — otherwise the replay rebuilds the wrong
@@ -2180,6 +2183,7 @@ function recordZomMatch() {
 function zomFlag(i) {
   if (zomGame.status !== "playing") return;
   zomToggleFlag(zomGame, i);
+  zomMoves.push(~i); // negative marker: replay quarantines the cell, not opens it
   play("menu");
   zomRender();
 }
