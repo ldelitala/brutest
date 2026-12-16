@@ -53,6 +53,7 @@ import {
   applyMove as svdApplyMove,
   getStatus as svdGetStatus,
   tapAction as svdTapAction,
+  resolveStuck as svdResolveStuckGame,
   isDark as svdIsDark,
   other as svdOther,
 } from "./svd.js";
@@ -1713,6 +1714,8 @@ const SVD_GLYPHS = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♘", P: "♟" 
 
 let svdGame = createSvdGame();
 let svdSel = null; // selected piece index, or null
+let svdMoves = []; // encoded plies (from * 64 + to) for the history row (T-114)
+let svdPassNote = null; // side that sealed & passed, or "stalled" when both are (T-114)
 let svdWasOver = false; // win/lose moment gate (DR-12)
 
 // S-2 The Clock: the remembered time control (default 5+0), the live clock,
@@ -1748,17 +1751,29 @@ function svdSideName(side) {
   return t(side === "chess" ? "svd.side.chess" : "svd.side.dama");
 }
 
+// The pass rule (T-114): a sealed side — the side to move with zero legal
+// moves (a disc pinned on the edge behind enemy pieces) — hands the turn
+// over instead of stalling the duel. The status names the sealed side until
+// the next move resolves it again; "stalled" means BOTH sides are sealed.
+function svdResolveStuck() {
+  const r = svdResolveStuckGame(svdGame);
+  svdPassNote = r === null ? null : r.dead ? "stalled" : r.passed;
+}
+
 function svdStartRound() {
   svdGame = createSvdGame(); // a fresh coin flip decides the opener
   svdClock = createClock(svdClockTc); // New Match resets both clocks (S-2)
   svdClockLast = null;
   svdSel = null;
+  svdMoves = [];
+  svdPassNote = null;
   svdWasOver = false;
   if (svdBotTimer) {
     clearTimeout(svdBotTimer);
     svdBotTimer = null;
   }
   svdSyncTimePicker();
+  svdResolveStuck(); // a sealed opener (never in practice, but cheap)
   svdRender();
   svdMaybeBot(); // a bot-owned coin flip answers itself
 }
@@ -1830,18 +1845,26 @@ function svdRender() {
     svdBandTextEl.textContent = band;
     if (!svdWasOver) {
       winMoment(svdStatusEl);
-      // S-3: a finished BOT match lands on the high-score board, Serpents
-      // pattern — human = Chess = the X side; the bot never ranks. Pass &
-      // Play records nothing.
-      if (svdMode === "bot") recordHighScore("svd", winner === "chess" ? "X" : "O", true);
+      // T-114: every finished svd match lands on the history page (both
+      // modes) — a replayed row must not re-record. S-3: a finished BOT match
+      // lands on the high-score board too, Serpents pattern — human = Chess =
+      // the X side; the bot never ranks.
+      if (replayTimer === null) {
+        if (svdMode === "bot") recordHighScore("svd", winner === "chess" ? "X" : "O", true);
+        recordSvdMatch(winner);
+      }
     }
   } else {
     svdStatusEl.textContent =
       svdGame.chain !== null
         ? t("svd.status.chain")
-        : botUp
-          ? t("svd.status.bot", { side: svdSideName("dama") })
-          : t("svd.status.turn", { side: svdSideName(svdGame.turn) });
+        : svdPassNote === "stalled"
+          ? t("svd.status.stalled")
+          : svdPassNote !== null
+            ? t("svd.status.sealed", { side: svdSideName(svdPassNote) })
+            : botUp
+              ? t("svd.status.bot", { side: svdSideName("dama") })
+              : t("svd.status.turn", { side: svdSideName(svdGame.turn) });
     svdStatusEl.dataset.tone = "active";
     svdWinBandEl.hidden = true;
   }
@@ -1871,14 +1894,33 @@ function svdPlay(mv) {
   } catch {
     return; // illegal move: ignore
   }
+  svdMoves.push(mv.from * 64 + mv.to); // the history row replays these plies
   gamePlay("move", "svd");
   // Fischer: the bonus lands when the mover's move completes (a chain is one
   // move — the clock only sees its end), never after the flag or a win.
   if (!res.chainMore && !res.winner && svdClock.flagFallen() === null) svdClock.addIncrement(sideMoved);
   svdSel = res.chainMore ? mv.to : null; // the chain locks the piece
+  if (!res.winner) svdResolveStuck(); // a sealed side passes its turn (T-114)
   if (res.winner) gamePlay(res.winner === "chess" || svdMode === "pnp" ? "win" : "loss", "svd");
   svdRender();
   svdMaybeBot(); // the human's move hands the turn to the bot (or the chain continues)
+}
+
+// T-114: the svd match history row. X = the chess side (the human in Bot
+// mode), O = the draughts side; a flag fall records its winner like any
+// board win. P&P and Bot both land on the page — every other game does.
+function recordSvdMatch(winnerSide) {
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "svd",
+    result: winnerSide === "chess" ? "X" : "O",
+    moves: [...svdMoves],
+    mode: svdMode === "bot" ? "Bot" : MODE_HVH,
+    sides: resolveSides(svdMode === "bot", displayName(identity)),
+    avatar: identityAvatar,
+  }));
 }
 
 svdNewBtn.addEventListener("click", () => { play("menu"); svdStartRound(); });
@@ -2568,6 +2610,14 @@ function restoreReplayHold() {
     zomGame = hold.state.zomGame;
     zomTier = hold.state.zomTier;
     zomRender();
+  } else if (hold.kind === "svd") {
+    svdGame = hold.state.svdGame;
+    svdMoves = hold.state.svdMoves;
+    svdSel = hold.state.svdSel;
+    svdWasOver = hold.state.svdWasOver;
+    svdPassNote = hold.state.svdPassNote;
+    svdRender();
+    if (svdBotTurnNow()) svdMaybeBot(); // resume the interrupted bot move
   } else {
     othGame = hold.state.othGame;
     othMoves = hold.state.othMoves;
@@ -2604,6 +2654,16 @@ function loadHistory() {
   }
 }
 
+// History game labels, one table (T-114): add a game here, not another arm
+// of a ternary chain. Unknown legacy labels fall through to Othello.
+const HISTORY_GAME_LABEL_KEYS = {
+  "tic-tac-toe": "game.ttt",
+  "connect-four": "game.cf4",
+  serp: "game.serp",
+  "zombie-sweep": "game.zom",
+  svd: "game.svd",
+};
+
 function renderHistory() {
   historyListEl.innerHTML = "";
   if (history.matches.length === 0) {
@@ -2612,8 +2672,11 @@ function renderHistory() {
   }
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
+    // Game label by table; unknown legacy labels fall through to Othello.
     const gameLabel =
-      match.game === "tic-tac-toe" ? t("game.ttt") : match.game === "connect-four" ? t("game.cf4") : match.game === "serp" ? t("game.serp") : match.game === "zombie-sweep" ? t("game.zom") : t("game.oth");
+      HISTORY_GAME_LABEL_KEYS[match.game]
+        ? t(HISTORY_GAME_LABEL_KEYS[match.game])
+        : t("game.oth");
     // Attributed records show the winner's name ("Deli won"/"Rival won"); old
     // records without winnerName fall back to the bare "X win"/"O win".
     const winnerLabel = match.winnerName ? displayPlayer(match.winnerName) : "";
@@ -2661,7 +2724,8 @@ function replayMatch(id) {
   const isOth = match.game === "othello";
   const isSerp = match.game === "serp";
   const isZom = match.game === "zombie-sweep";
-  show(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : isZom ? "zom" : "oth");
+  const isSvd = match.game === "svd";
+  show(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : isZom ? "zom" : isSvd ? "svd" : "oth");
   // Hold the real round so the preview frames never corrupt it (DR-11).
   replayHold = isTtt
     ? { kind: "ttt", state: { game, tttMoves, scores, streaks, botMode, startingPlayer, botThinking } }
@@ -2674,7 +2738,12 @@ function replayMatch(id) {
       ? { kind: "cf4", state: { cf4Game, cf4Moves, cf4Scores, cf4Streaks, cf4BotMode, cf4StartingPlayer, botThinking } }
       : isZom
         ? { kind: "zom", state: { zomGame: cloneZom(zomGame), zomTier } }
-        : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
+        : isSvd
+          ? {
+              kind: "svd",
+              state: { svdGame, svdMoves, svdSel, svdWasOver, svdPassNote },
+            }
+          : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
   // Zombie replay re-plays the recorded rumble infections in order, so the
   // replayed city lands on the same win/loss as the recorded run (T-90).
@@ -2697,6 +2766,13 @@ function replayMatch(id) {
     // recorded run exactly.
     g = createZomGame(tierFromZomMode(match.mode));
     if (Array.isArray(match.initialZombies)) g.zombies = new Set(match.initialZombies);
+  } else if (isSvd) {
+    // Svd replay steps the recorded plies (from * 64 + to). The coin flip is
+    // inferred from the first move's origin: discs start on rows 0-2, chess
+    // on rows 6-7.
+    const first = match.moves[0] ?? 0;
+    const opener = Math.floor(Math.floor(first / 64) / 8) <= 2 ? "dama" : "chess";
+    g = createSvdGame(() => (opener === "chess" ? 0.25 : 0.75));
   } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
@@ -2728,7 +2804,9 @@ function replayMatch(id) {
           ? dropDisc(g, mv)
           : isSerp
             ? serpReplayStep(g, mv)
-            : placeDisc(g, Math.floor(mv / 8), mv % 8);
+            : isSvd
+              ? svdReplayStep(g, mv)
+              : placeDisc(g, Math.floor(mv / 8), mv % 8);
     }
     i++;
     if (isTtt) {
@@ -2740,6 +2818,9 @@ function replayMatch(id) {
     } else if (isSerp) {
       serpGame = g;
       serpRender();
+    } else if (isSvd) {
+      svdGame = g;
+      svdRender();
     } else if (isZom) {
       zomGame = g;
       zomRender();
@@ -2748,6 +2829,16 @@ function replayMatch(id) {
       othRender();
     }
   }, 320);
+}
+
+// Svd replay step helper (T-114): decode an encoded ply and apply it against
+// the live legal moves; an unplayable legacy row simply holds the board.
+function svdReplayStep(game, enc) {
+  const from = Math.floor(enc / 64);
+  const to = enc % 64;
+  const legal = svdLegalMoves(game).find((m) => m.from === from && m.to === to);
+  if (legal) svdApplyMove(game, legal);
+  return game;
 }
 
 clearHistoryBtn.addEventListener("click", () => {

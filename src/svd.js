@@ -322,6 +322,20 @@ export function applyMove(game, move) {
   return { captured, promoted, chainMore, winner: winnerFromBoard(board) };
 }
 
+// The pass rule (T-114): a sealed side — the side to move with zero legal
+// moves (e.g. a disc pinned on the edge behind enemy pieces) — passes its
+// turn instead of stalling the duel. Returns null when the side to move can
+// play or the game is already decided; otherwise { passed, dead }: `passed`
+// is the side that handed the turn over, `dead` is true when the OTHER side
+// is sealed too (neither can move — the duel is stalled, no winner).
+export function resolveStuck(game) {
+  if (getStatus(game).winner !== null) return null;
+  if (legalMoves(game).length > 0) return null;
+  const passed = game.turn;
+  game.turn = other(game.turn);
+  return { passed, dead: legalMoves(game).length === 0 };
+}
+
 // UI tap reducer (pure, serp convention): a board tap for the side to move.
 // Own piece -> select/deselect; a legal destination -> the move (capture or
 // chain jump); any other tap clears the selection. No-op when the game is
