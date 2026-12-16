@@ -65,6 +65,12 @@ describe("Mini Arcade: hash deep-links", () => {
     assert.equal(viewFromHash("#history", views), "history");
   });
 
+  it("maps Scores-page hashes (DR-16 S-2 verification deep-links)", () => {
+    assert.equal(viewFromHash("#scores", views), "scores");
+    assert.equal(viewFromHash("#high-scores", views), "scores");
+    assert.equal(viewFromHash("#highscores", views), "scores");
+  });
+
   it("returns null for empty or unknown hashes", () => {
     assert.equal(viewFromHash("", views), null);
     assert.equal(viewFromHash("#nope", views), null);

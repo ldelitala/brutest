@@ -90,7 +90,7 @@ describe("BRUTEST DR-12 zombie shell markup", () => {
     for (const block of blocks) {
       if (!block.includes("var(--rot)")) continue;
       assert.ok(
-        /\.(zed|eye|horde|zombie|zhead|gravestone|stone|foot-line)/.test(block),
+        /\.(zed|eye|horde|zombie|zom|board-zom|zhead|gravestone|stone|foot-line)/.test(block),
         `--rot leaked outside zombie context: ${block.slice(0, 120)}`,
       );
     }

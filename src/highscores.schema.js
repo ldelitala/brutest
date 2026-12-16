@@ -6,7 +6,8 @@
 /**
  * @typedef {Object} HighScoreEntry
  * @property {number} score    - Round score: ttt/cf4 win 3 / draw 1; oth the
- *                               human's final disc count (0-64).
+ *                               human's final disc count (0-64); zom a swept
+ *                               city 1, a lost city 0 (DR-16 D5).
  * @property {string} initials - 1-3 chars of A-Z/0-9, typed at round end (D-3).
  * @property {string} at       - ISO timestamp, informational only; "" acceptable.
  */
@@ -17,4 +18,6 @@
  * @property {HighScoreEntry[]} cf4 - Top-5 table for Connect Four, score desc.
  * @property {HighScoreEntry[]} oth - Top-5 table for Othello, score desc.
  *   Equal scores keep the earlier entry first (stable insert, D-4).
+ * @property {HighScoreEntry[]} zom - Top-5 table for Zombie City Sweep (DR-16),
+ *   score desc.
  */
