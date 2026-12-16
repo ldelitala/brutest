@@ -107,10 +107,13 @@ describe("DR-12 game skins — shared constraints", () => {
 
   it("no game rules, scoring or history files were touched by the skins", () => {
     // The skins live in app render hooks, styles and markup only.
-    for (const f of ["tic-tac-toe.js", "connect-four.js", "othello.js", "history.js", "streak.js"]) {
+    for (const f of ["tic-tac-toe.js", "connect-four.js", "othello.js", "streak.js"]) {
       const src = readFileSync(join(here, "..", "src", f), "utf8");
       assert.ok(!/zombie|infection|clot|blaze/.test(src), `${f} has no skin code`);
     }
+    // history.js gained zombie-sweep replay support in DR-16 S-2, but no skin code.
+    const history = readFileSync(join(here, "..", "src", "history.js"), "utf8");
+    assert.ok(!/infection|clot|blaze/.test(history), "history.js has no skin code");
   });
 
   it("all skin motion dies under prefers-reduced-motion", () => {

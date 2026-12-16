@@ -7,9 +7,11 @@
  * @typedef {Object} AttributedMatch
  * @property {string} id        - Unique id (Date.now().toString(36) + seq).
  * @property {string} timestamp - ISO timestamp.
- * @property {"tic-tac-toe"|"connect-four"|"othello"} game
+ * @property {"tic-tac-toe"|"connect-four"|"othello"|"zombie-sweep"} game
  * @property {"X"|"O"|"draw"} result
  * @property {number[]} moves   - Played moves in order (replay source of truth).
+ * @property {number[]}? initialZombies - Zombie-sweep only (DR-16 S-2): the
+ *   starting horde cells, so a replay rebuilds the same city.
  * @property {string} mode      - "Easy" | "Human vs Human".
  * @property {Array<{side:"X"|"O", name:string, avatar?:string}>} players
  * @property {string} winnerName - Identity name of the winner, or "Rival"; "draw" → "".

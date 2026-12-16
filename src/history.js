@@ -1,6 +1,8 @@
 // Pure, Node-testable Match History module.
-// A match record carries: id, timestamp (ISO), game ("tic-tac-toe" | "connect-four"),
-// result ("X" | "O" | "draw"), moves (array of played moves in order), mode ("Easy" | "Human vs Human").
+// A match record carries: id, timestamp (ISO), game ("tic-tac-toe" | "connect-four" | "othello" |
+// "zombie-sweep"), result ("X" | "O" | "draw"), moves (array of played moves in order),
+// mode ("Easy" | "Human vs Human"). Zombie runs add "initialZombies" — the starting
+// horde cells, so a replay can rebuild the same city (DR-16 S-2).
 export function createHistory() {
   return { matches: [] };
 }
@@ -13,8 +15,9 @@ export function recordMatch(history, match) {
 // the winner, so history rows can render "<name> won" instead of a bare X/O.
 // `sides` comes from resolveSides(isBot, identityName): X is the human name, O
 // is the fixed "Rival" in human mode or null in bot mode (a bot never ranks,
-// per D-4, so it never gets a name). Replay still uses only `moves` + `game`.
-export function buildAttributedMatch({ id, timestamp, game, result, moves, mode, sides, avatar }) {
+// per D-4, so it never gets a name). Replay still uses only `moves` + `game`
+// (+ `initialZombies` for zombie-sweep, when present).
+export function buildAttributedMatch({ id, timestamp, game, result, moves, mode, sides, avatar, initialZombies }) {
   const players = [];
   if (sides && sides.X) players.push({ side: "X", name: sides.X, avatar });
   if (sides && sides.O) players.push({ side: "O", name: sides.O });
@@ -24,7 +27,17 @@ export function buildAttributedMatch({ id, timestamp, game, result, moves, mode,
       : result === "X"
         ? (sides && sides.X) || ""
         : (sides && sides.O) || "";
-  return { id, timestamp, game, result, moves, mode, players, winnerName };
+  return {
+    id,
+    timestamp,
+    game,
+    result,
+    moves,
+    mode,
+    players,
+    winnerName,
+    ...(Array.isArray(initialZombies) ? { initialZombies: [...initialZombies] } : {}),
+  };
 }
 
 export function clearHistory() {

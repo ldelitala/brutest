@@ -93,3 +93,27 @@ describe("DR-14 S-2 Scores page (source contract)", () => {
     assert.ok(css.includes(".scores-page"), ".scores-page block exists");
   });
 });
+describe("Zombie records (DR-16 S-2)", () => {
+  it("registers the zombie game in the shared games list", () => {
+    const block = app.slice(app.indexOf("const HIGHSCORE_GAMES = ["));
+    assert.ok(block.slice(0, 400).includes('key: "zom"'), "HIGHSCORE_GAMES includes zom");
+    assert.match(app, /key: "zom", label: "Zombie"/, "zom entry labelled Zombie");
+  });
+
+  it("shows a zombie table with its own Reset button on the Scores page", () => {
+    assert.ok(html.includes('id="scores-body-zom"'), "table body for zom");
+    assert.ok(html.includes('id="scores-reset-zom"'), "reset button for zom");
+  });
+
+  it("records the zombie outcome when a run ends", () => {
+    assert.match(app, /recordHighScore\("zom",[\s\S]{0,80}"zom" \|\| "draw"|"zom", s\.status === "won" \? "X" : "O"/,
+      "zom outcome recorded from the run status");
+    assert.match(app, /maybeScoreMoment\("zom"/, "zom arms the high-score moment");
+  });
+
+  it("labels and replays zombie matches in History", () => {
+    assert.match(app, /"zombie-sweep" \? "Zombie Sweep"/, "history labels zombie matches");
+    assert.match(app, /match\.game === "zombie-sweep"/, "replay recognises zombie matches");
+    assert.match(app, /game: "zombie-sweep"/, "zombie matches are recorded in history");
+  });
+});

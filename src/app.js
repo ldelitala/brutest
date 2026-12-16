@@ -151,6 +151,7 @@ const HIGHSCORE_GAMES = [
   { key: "ttt", label: "Tic-Tac-Toe" },
   { key: "cf4", label: "Connect Four" },
   { key: "oth", label: "Othello" },
+  { key: "zom", label: "Zombie" },
 ];
 
 // ---- Arcade high-score moment (DR-14 S-1) ----
@@ -1730,6 +1731,10 @@ function restoreReplayHold() {
     cf4StartingPlayer = hold.state.cf4StartingPlayer;
     botThinking = hold.state.botThinking;
     renderCf4();
+  } else if (hold.kind === "zom") {
+    zomGame = hold.state.zomGame;
+    zomTier = hold.state.zomTier;
+    zomRender();
   } else {
     othGame = hold.state.othGame;
     othMoves = hold.state.othMoves;
@@ -1775,7 +1780,7 @@ function renderHistory() {
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
     const gameLabel =
-      match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : match.game === "connect-four" ? "Connect Four" : "Othello";
+      match.game === "tic-tac-toe" ? "Tic-Tac-Toe" : match.game === "connect-four" ? "Connect Four" : match.game === "zombie-sweep" ? "Zombie Sweep" : "Othello";
     // Attributed records show the winner's name ("Deli won"/"Rival won"); old
     // records without winnerName fall back to the bare "X win"/"O win".
     const resultLabel =
@@ -1820,15 +1825,23 @@ function replayMatch(id) {
   const isTtt = match.game === "tic-tac-toe";
   const isCf4 = match.game === "connect-four";
   const isOth = match.game === "othello";
-  show(isTtt ? "ttt" : isCf4 ? "cf4" : "oth");
+  const isZom = match.game === "zombie-sweep";
+  show(isTtt ? "ttt" : isCf4 ? "cf4" : isZom ? "zom" : "oth");
   // Hold the real round so the preview frames never corrupt it (DR-11).
   replayHold = isTtt
     ? { kind: "ttt", state: { game, tttMoves, scores, streaks, botMode, startingPlayer, botThinking } }
     : isCf4
       ? { kind: "cf4", state: { cf4Game, cf4Moves, cf4Scores, cf4Streaks, cf4BotMode, cf4StartingPlayer, botThinking } }
-      : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
+      : isZom
+        ? { kind: "zom", state: { zomGame: cloneZom(zomGame), zomTier } }
+        : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
-  if (isOth) {
+  if (isZom) {
+    // Zombie replay rebuilds the same city from the recorded starting horde;
+    // the rumble spreads on its own, so later infections may differ.
+    g = createZomGame(tierFromZomMode(match.mode));
+    if (Array.isArray(match.initialZombies)) g.zombies = new Set(match.initialZombies);
+  } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
     const first = match.moves[0];
@@ -1848,7 +1861,7 @@ function replayMatch(id) {
     }
     const mv = match.moves[i];
     if (isOth) othPrevBoard = g.board;
-    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : placeDisc(g, Math.floor(mv / 8), mv % 8);
+    g = isTtt ? playMove(g, mv) : isCf4 ? dropDisc(g, mv) : isZom ? zomOpen(g, mv) : placeDisc(g, Math.floor(mv / 8), mv % 8);
     i++;
     if (isTtt) {
       game = g;
@@ -1856,6 +1869,9 @@ function replayMatch(id) {
     } else if (isCf4) {
       cf4Game = g;
       renderCf4();
+    } else if (isZom) {
+      zomGame = g;
+      zomRender();
     } else {
       othGame = g;
       othRender();
@@ -1975,7 +1991,27 @@ const zomDiffBtns = document.querySelectorAll("#zom-difficulty .diff-btn");
 let zomGame = createZomGame("easy");
 let zomTier = getDifficulty("zombie-sweep");
 let zomFlagMode = false;
+let zomMoves = []; // the run's tapped cells, replay source for history (DR-16 S-2)
 const ZOM_BUILDINGS = [[2, 3], [2, 2], [3, 2], [1, 4]];
+
+// Defensive copy of a zombie state (the Sets mutate during a replay).
+function cloneZom(s) {
+  return {
+    ...s,
+    zombies: new Set(s.zombies),
+    opened: new Set(s.opened),
+    flags: new Set(s.flags),
+    fresh: new Set(s.fresh),
+  };
+}
+
+// Reverse TIER_LABEL for the replay's mode string; unknown falls back to easy.
+function tierFromZomMode(mode) {
+  for (const tier of Object.keys(TIER_LABEL)) {
+    if (TIER_LABEL[tier] === mode) return tier;
+  }
+  return "easy";
+}
 
 function zomLabels() {
   const t = ZOM_T[zomLang];
@@ -2070,7 +2106,9 @@ function zomRender() {
 
   zomBannerEl.classList.toggle("show", over);
   zomBannerEl.classList.toggle("win", s.status === "won");
-  if (s.status === "won") {
+  if (scoreMoment && scoreMoment.game === "zom") {
+    renderScoreMoment(zomBannerEl, "zom", zomRender);
+  } else if (s.status === "won") {
     zomBannerTitleEl.textContent = t.won;
     zomBannerTextEl.textContent = t.wonT;
   } else if (s.status === "lost") {
@@ -2081,11 +2119,37 @@ function zomRender() {
 
 function zomTap(i) {
   if (zomGame.status !== "playing") return;
+  zomMoves.push(i);
   zomOpen(zomGame, i);
-  if (zomGame.status === "won") play("win");
-  else if (zomGame.status === "lost") play("draw");
+  const s = zomGame;
+  if (s.status === "won") play("win");
+  else if (s.status === "lost") play("draw");
   else play("move");
+  if (s.status === "won" || s.status === "lost") {
+    // DR-16 S-2: a win ranks the human; a loss counts the city as played with
+    // no win (the Rival takes the O side). The demo loss never gets here.
+    recordHighScore("zom", s.status === "won" ? "X" : "O", false);
+    maybeScoreMoment("zom", s.status === "won" ? "X" : "O", 0);
+    recordZomMatch();
+  }
   zomRender();
+}
+
+// History record for a finished run (DR-16 S-2). The starting horde rides
+// along so the replay rebuilds the same city.
+function recordZomMatch() {
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "zombie-sweep",
+    result: zomGame.status === "won" ? "X" : "O",
+    moves: [...zomMoves],
+    mode: TIER_LABEL[zomTier],
+    sides: resolveSides(false, displayName(identity)),
+    avatar: identityAvatar,
+    initialZombies: [...zomGame.zombies],
+  }));
 }
 
 function zomFlag(i) {
@@ -2096,6 +2160,8 @@ function zomFlag(i) {
 }
 
 function zomNew() {
+  scoreMoment = null; // an unclaimed score moment never survives a new city
+  zomMoves = [];
   zomGame = createZomGame(zomTier);
   zomRender();
 }
