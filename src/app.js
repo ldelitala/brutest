@@ -43,6 +43,15 @@ import {
   clearSlot,
   replaySnapshot,
 } from "./savegame.js";
+import {
+  createGame as createZomGame,
+  count as zomCount,
+  open as zomOpen,
+  toggleFlag as zomToggleFlag,
+  infectionPct as zomInfectionPct,
+  remaining as zomRemaining,
+  demoLose as zomDemoLose,
+} from "./zombie-sweep.js";
 import { initShellFx, winMoment, fxEnabled } from "./fx.js";
 
 // ---- Save & Resume replay api (DR-11 S-2) ----
@@ -62,13 +71,16 @@ const GAME_API = {
 const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
 const gameOth = document.getElementById("game-oth");
+const gameZom = document.getElementById("game-zom");
 const homePageEl = document.getElementById("home-page");
 const tileTtt = document.getElementById("tile-ttt");
 const tileCf4 = document.getElementById("tile-cf4");
 const tileOth = document.getElementById("tile-oth");
+const tileZom = document.getElementById("tile-zom");
 const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
+const zomHomeBtn = document.getElementById("zom-home-btn");
 const historyPageEl = document.getElementById("history-page");
 const scoresPageEl = document.getElementById("scores-page");
 
@@ -80,6 +92,7 @@ const navViews = [
   { id: "ttt", type: "game" },
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
+  { id: "zom", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
 ];
@@ -90,6 +103,7 @@ const viewEls = {
   ttt: gameTtt,
   cf4: gameCf4,
   oth: gameOth,
+  zom: gameZom,
   history: historyPageEl,
   scores: scoresPageEl,
 };
@@ -343,9 +357,11 @@ function recordHighScore(game, result, isBot) {
 tileTtt.addEventListener("click", () => { play("enter"); show("ttt"); });
 tileCf4.addEventListener("click", () => { play("enter"); show("cf4"); });
 tileOth.addEventListener("click", () => { play("enter"); show("oth"); });
+tileZom.addEventListener("click", () => { play("enter"); show("zom"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+zomHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 
 // ---- Player identity (name + avatar, persistent) ----
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
@@ -1875,6 +1891,7 @@ if (dockHomeBtn) {
       ["game-ttt", "ttt-home-btn"],
       ["game-cf4", "cf4-home-btn"],
       ["game-oth", "oth-home-btn"],
+      ["game-zom", "zom-home-btn"],
     ];
     for (const [pageId, btnId] of backTargets) {
       const page = document.getElementById(pageId);
@@ -1891,6 +1908,252 @@ loadHistory();
 renderHistory();
 
 othRender();
+
+// ---------- Zombie City Sweep (DR-16 S-1) ----------
+// Strings live in a bilingual table, default Italian (D6): the future site
+// toggle is a lookup change. The mockup is the visual source of truth (D7).
+const ZOM_T = {
+  it: {
+    sub: "Sgonella i blocchi sicuri prima che l'infezione prenda la città.",
+    inf: "Infezione",
+    rumble: "Ruggine tra",
+    moves: "Mosse",
+    left: "Blocchi",
+    flag: "Bandiera",
+    flagOn: "Bandiera attiva",
+    newCity: "Nuova città",
+    demo: "Demo: partita persa",
+    difficulty: "Difficoltà",
+    easy: "Facile",
+    medium: "Medio",
+    hard: "Difficile",
+    hint: "Tocca per sgonellare · tieni premuto per la bandiera · i numeri = zombie vicini",
+    won: "Città pulita!",
+    wonT: "Hai sgomberato tutti i blocchi sicuri.",
+    lost: "La città è caduta",
+    lostT: (cap) => `L'infezione ha superato il ${cap}%. Riprova — vai più veloce.`,
+    lostZom: "Hai aperto uno zombie. La città è caduta.",
+  },
+  en: {
+    sub: "Clear every safe block before the infection takes the city.",
+    inf: "Infection",
+    rumble: "Rumble in",
+    moves: "Moves",
+    left: "Blocks",
+    flag: "Flag",
+    flagOn: "Flag mode on",
+    newCity: "New city",
+    demo: "Demo: lost run",
+    difficulty: "Difficulty",
+    easy: "Easy",
+    medium: "Medium",
+    hard: "Hard",
+    hint: "Tap to sweep · hold to flag · numbers = zombies nearby",
+    won: "City cleared!",
+    wonT: "You swept every safe block.",
+    lost: "The city has fallen",
+    lostT: (cap) => `Infection passed ${cap}%. Try again — move faster.`,
+    lostZom: "You opened a zombie. The city has fallen.",
+  },
+};
+const zomLang = "it";
+
+const zomBoardEl = document.getElementById("zom-board");
+const zomSubEl = document.getElementById("zom-sub");
+const zomBannerEl = document.getElementById("zom-banner");
+const zomBannerTitleEl = document.getElementById("zom-banner-title");
+const zomBannerTextEl = document.getElementById("zom-banner-text");
+const zomRetryBtn = document.getElementById("zom-retry");
+const zomFlagBtn = document.getElementById("zom-flag-btn");
+const zomNewBtn = document.getElementById("zom-new-btn");
+const zomDemoBtn = document.getElementById("zom-demo-btn");
+const zomInfEl = document.getElementById("zom-inf");
+const zomRumbleInEl = document.getElementById("zom-rumble-in");
+const zomMovesEl = document.getElementById("zom-moves");
+const zomLeftEl = document.getElementById("zom-left");
+const zomHintEl = document.getElementById("zom-hint");
+const zomBoardWrapEl = document.querySelector(".zom-board-wrap");
+const zomFlagBadgeEl = document.getElementById("zom-flag-badge");
+const zomDiffBtns = document.querySelectorAll("#zom-difficulty .diff-btn");
+
+let zomGame = createZomGame("easy");
+let zomTier = getDifficulty("zombie-sweep");
+let zomFlagMode = false;
+const ZOM_BUILDINGS = [[2, 3], [2, 2], [3, 2], [1, 4]];
+
+function zomLabels() {
+  const t = ZOM_T[zomLang];
+  zomSubEl.textContent = t.sub;
+  document.getElementById("zom-lbl-inf").textContent = t.inf;
+  document.getElementById("zom-lbl-rumble").textContent = t.rumble;
+  document.getElementById("zom-lbl-moves").textContent = t.moves;
+  document.getElementById("zom-lbl-left").textContent = t.left;
+  document.getElementById("zom-lbl-flag").textContent = t.flag;
+  document.getElementById("zom-lbl-flag-on").textContent = t.flagOn;
+  document.getElementById("zom-lbl-new").textContent = t.newCity;
+  document.getElementById("zom-lbl-demo").textContent = t.demo;
+  document.getElementById("zom-lbl-difficulty").textContent = t.difficulty;
+  zomHintEl.textContent = t.hint;
+  for (const btn of zomDiffBtns) btn.textContent = t[btn.dataset.tier];
+}
+
+function zomRender() {
+  const t = ZOM_T[zomLang];
+  const s = zomGame;
+  const over = s.status !== "playing";
+  // Zombies hide under their buildings while the city stands; the run ending
+  // (win or loss) surfaces the whole horde, the clicked one turning blood.
+  const revealZombies = s.status !== "playing";
+  zomBoardEl.style.setProperty("--zom-w", String(s.w));
+  zomBoardEl.style.setProperty("--zom-h", String(s.h));
+  zomBoardEl.innerHTML = "";
+  const hot = zomInfectionPct(s) >= s.cap * 0.7;
+  for (let i = 0; i < s.w * s.h; i++) {
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "cell";
+    cell.setAttribute("role", "gridcell");
+    if (revealZombies && s.zombies.has(i)) {
+      cell.classList.add("zom");
+      if (s.hit === i) cell.classList.add("hit");
+      cell.innerHTML = '<svg viewBox="0 0 60 100" aria-hidden="true"><use href="#zombie"/></svg>';
+      cell.setAttribute("aria-label", "Zombie");
+    } else if (s.opened.has(i)) {
+      cell.classList.add("open");
+      const n = zomCount(s, i);
+      if (n) {
+        cell.textContent = String(n);
+        cell.classList.add("n" + n);
+      }
+      cell.setAttribute("aria-label", n ? String(n) : "—");
+    } else {
+      // Closed block = a city building (mockup skin: plain roofs, window grids).
+      const v = i % 4;
+      const [cols] = ZOM_BUILDINGS[v];
+      cell.classList.add("v" + v);
+      if (s.flags.has(i)) cell.classList.add("flag");
+      const lit = (i * 11) % 4 === 0;
+      const nw = cols * ZOM_BUILDINGS[v][1];
+      let wins = "";
+      for (let wI = 0; wI < nw; wI++) {
+        const on = lit && wI === (i * 7) % nw;
+        wins += `<span class="w${on ? " lit" + (hot && i % 8 === 0 ? " red" : "") : ""}"></span>`;
+      }
+      cell.innerHTML = `<span class="bldg"><span class="roof"></span><span class="wins" style="--cols:${cols}">${wins}</span></span>`;
+      cell.setAttribute("aria-label", s.flags.has(i) ? "Quarantined" : "Block");
+    }
+    if (s.fresh.has(i)) cell.classList.add("new");
+    cell.disabled = over;
+    // Tap/click sweeps (or quarantines in flag mode); long-press ≥450 ms flags.
+    let lp = null;
+    cell.addEventListener("click", () => {
+      if (lp === "f") {
+        lp = null; // the long-press already flagged this cell
+        return;
+      }
+      if (zomFlagMode) zomFlag(i);
+      else zomTap(i);
+    });
+    cell.addEventListener("touchstart", () => {
+      lp = setTimeout(() => {
+        zomFlag(i);
+        lp = "f";
+      }, 450);
+    }, { passive: true });
+    cell.addEventListener("touchend", () => {
+      if (lp !== "f") clearTimeout(lp);
+    });
+    cell.addEventListener("touchmove", () => clearTimeout(lp));
+    zomBoardEl.appendChild(cell);
+  }
+
+  // HUD chips: plain numbers, no infection bar (D7).
+  zomInfEl.textContent = `${zomInfectionPct(s)}%`;
+  zomRumbleInEl.textContent = String(Math.max(s.movesLeft, 0));
+  zomMovesEl.textContent = String(s.moves);
+  zomLeftEl.textContent = String(zomRemaining(s));
+
+  zomBannerEl.classList.toggle("show", over);
+  zomBannerEl.classList.toggle("win", s.status === "won");
+  if (s.status === "won") {
+    zomBannerTitleEl.textContent = t.won;
+    zomBannerTextEl.textContent = t.wonT;
+  } else if (s.status === "lost") {
+    zomBannerTitleEl.textContent = t.lost;
+    zomBannerTextEl.textContent = s.hit !== null ? t.lostZom : t.lostT(s.cap);
+  }
+}
+
+function zomTap(i) {
+  if (zomGame.status !== "playing") return;
+  zomOpen(zomGame, i);
+  if (zomGame.status === "won") play("win");
+  else if (zomGame.status === "lost") play("draw");
+  else play("move");
+  zomRender();
+}
+
+function zomFlag(i) {
+  if (zomGame.status !== "playing") return;
+  zomToggleFlag(zomGame, i);
+  play("menu");
+  zomRender();
+}
+
+function zomNew() {
+  zomGame = createZomGame(zomTier);
+  zomRender();
+}
+
+zomNewBtn.addEventListener("click", () => {
+  play("menu");
+  zomNew();
+});
+zomRetryBtn.addEventListener("click", () => {
+  play("menu");
+  zomNew();
+});
+// Demo the loss (mockup's "Demo: partita persa"): the horde swells past the
+// cap and the city falls, so the lose banner is one tap away.
+zomDemoBtn.addEventListener("click", () => {
+  if (zomGame.status !== "playing") return;
+  zomDemoLose(zomGame);
+  play("draw");
+  zomRender();
+});
+// Flag mode state lives in one place: the lit button (.btn.on), the badge
+// over the board and the blood ring on the board — never one cue alone.
+function zomSetFlagMode(on) {
+  zomFlagMode = on;
+  zomFlagBtn.classList.toggle("on", on);
+  zomFlagBtn.setAttribute("aria-pressed", String(on));
+  zomBoardWrapEl.classList.toggle("flagmode", on);
+  zomFlagBadgeEl.hidden = !on;
+}
+zomFlagBtn.addEventListener("click", () => {
+  play("menu");
+  zomSetFlagMode(!zomFlagMode);
+});
+
+function selectZomTier(tier) {
+  zomTier = tier;
+  setDifficulty("zombie-sweep", tier);
+  for (const btn of zomDiffBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.tier === tier));
+  }
+}
+
+for (const btn of zomDiffBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    selectZomTier(btn.dataset.tier);
+    zomNew(); // a new difficulty means a new city
+  });
+}
+
+selectZomTier(zomTier);
+zomLabels();
+zomNew();
 
 // Hash deep-link: opening the site on #othello (or #oth / #ttt / #tic-tac-toe
 // / #cf4 / #connect-four / #history) lands straight on that page instead of
