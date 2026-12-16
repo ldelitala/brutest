@@ -15,12 +15,15 @@ describe("BRUTEST DR-12 zombie shell markup", () => {
     assert.ok(html.includes('class="zed"') || html.includes("zed"), "shambling zombie silhouettes exist");
   });
 
-  it("owner-review removals: no test copy, no greeting, no tagline, no hands", () => {
+  it("owner-review removals: no test copy, no greeting, no tagline", () => {
     assert.ok(!html.includes("brutto test"), "leftover test tagline removed");
     assert.ok(!html.includes("the horde shambling in the dark"), "horde tagline removed");
     assert.ok(!html.includes("identity-greeting"), "welcome-back greeting removed");
-    assert.ok(!/class="hand/.test(html), "graveyard hands removed");
     assert.ok(!appSource.includes("Welcome back"), "no welcome-back copy in js");
+    // DR-20 S-1: the graveyard hands return — but only as the idle spell's
+    // staggered `.hand.h1`..h7 pop crew, not always-on markup copy.
+    assert.match(html, /class="hand h1"/, "hands ride the idle spell (S-1)");
+    assert.equal((html.match(/class="hand h\d"/g) ?? []).length, 7, "exactly seven hands");
   });
 
   it("eyes that follow the finger have a container to live in", () => {

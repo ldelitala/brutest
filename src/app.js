@@ -68,7 +68,7 @@ import {
   remaining as zomRemaining,
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
-import { initShellFx, initZombieHops, winMoment, fxEnabled, prefersReducedMotion } from "./fx.js";
+import { initShellFx, initZombieHops, initIdleLife, winMoment, fxEnabled, prefersReducedMotion } from "./fx.js";
 import { renderTicker, dayRng, initCodewordFx, initTrophyPoke } from "./sparks.js";
 import { initClutch } from "./clutch.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
@@ -2959,6 +2959,10 @@ window.addEventListener("hashchange", applyHashDeepLink);
 initShellFx(window);
 // DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
 initZombieHops(window);
+// DR-20 S-1: idle life — >10s quiet on Home wakes the graveyard (fog, hands,
+// darting eyes) and the dock micro-loops; any activity settles it. Holds on a
+// dock icon fire a one-shot bigger reaction.
+initIdleLife(window);
 // DR-20 S-3: the sign-holder greets a returning player by name — once per
 // session, only when a name is set. Wired after the hops so the clone never
 // joins the hop traffic.
