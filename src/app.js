@@ -1975,9 +1975,8 @@ const zomLang = "it";
 const zomBoardEl = document.getElementById("zom-board");
 const zomSubEl = document.getElementById("zom-sub");
 const zomBannerEl = document.getElementById("zom-banner");
-const zomBannerTitleEl = document.getElementById("zom-banner-title");
-const zomBannerTextEl = document.getElementById("zom-banner-text");
-const zomRetryBtn = document.getElementById("zom-retry");
+let zomBannerTitleEl = document.getElementById("zom-banner-title");
+let zomBannerTextEl = document.getElementById("zom-banner-text");
 const zomFlagBtn = document.getElementById("zom-flag-btn");
 const zomNewBtn = document.getElementById("zom-new-btn");
 const zomDemoBtn = document.getElementById("zom-demo-btn");
@@ -2026,6 +2025,18 @@ function zomLabels() {
   document.getElementById("zom-lbl-difficulty").textContent = t.difficulty;
   zomHintEl.textContent = t.hint;
   for (const btn of zomDiffBtns) btn.textContent = t[btn.dataset.tier];
+}
+
+// The score moment wipes the banner's innerHTML (renderScoreMoment), which
+// detaches the title, text and retry button. Rebuild the static children
+// when the title is no longer connected; retry stays wired through the
+// delegated listener on the banner, so the rebuilt button just works.
+function zomBannerRebuild() {
+  zomBannerEl.innerHTML =
+    '<h2 id="zom-banner-title"></h2><p id="zom-banner-text"></p>' +
+    '<button id="zom-retry" type="button" class="btn" aria-label="New city">↻</button>';
+  zomBannerTitleEl = document.getElementById("zom-banner-title");
+  zomBannerTextEl = document.getElementById("zom-banner-text");
 }
 
 function zomRender() {
@@ -2106,14 +2117,18 @@ function zomRender() {
 
   zomBannerEl.classList.toggle("show", over);
   zomBannerEl.classList.toggle("win", s.status === "won");
+  if (!zomBannerTitleEl.isConnected) zomBannerRebuild();
   if (scoreMoment && scoreMoment.game === "zom") {
     renderScoreMoment(zomBannerEl, "zom", zomRender);
-  } else if (s.status === "won") {
-    zomBannerTitleEl.textContent = t.won;
-    zomBannerTextEl.textContent = t.wonT;
-  } else if (s.status === "lost") {
-    zomBannerTitleEl.textContent = t.lost;
-    zomBannerTextEl.textContent = s.hit !== null ? t.lostZom : t.lostT(s.cap);
+  } else {
+    delete zomBannerEl.dataset.tone; // drop the gold tone once the moment is gone
+    if (s.status === "won") {
+      zomBannerTitleEl.textContent = t.won;
+      zomBannerTextEl.textContent = t.wonT;
+    } else if (s.status === "lost") {
+      zomBannerTitleEl.textContent = t.lost;
+      zomBannerTextEl.textContent = s.hit !== null ? t.lostZom : t.lostT(s.cap);
+    }
   }
 }
 
@@ -2170,9 +2185,13 @@ zomNewBtn.addEventListener("click", () => {
   play("menu");
   zomNew();
 });
-zomRetryBtn.addEventListener("click", () => {
-  play("menu");
-  zomNew();
+zomBannerEl.addEventListener("click", (e) => {
+  // Delegated: the banner rebuilds its children after a score moment, and the
+  // rebuilt retry button must stay wired without re-binding listeners.
+  if (e.target.closest("#zom-retry")) {
+    play("menu");
+    zomNew();
+  }
 });
 // Demo the loss (mockup's "Demo: partita persa"): the horde swells past the
 // cap and the city falls, so the lose banner is one tap away.

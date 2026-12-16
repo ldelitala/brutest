@@ -1005,8 +1005,10 @@ h2 {
 }
 
 /* DR-14 S-1: round-end "New high score!" moment — celebration tone plus the
-   three-char arcade initials entry. */
-.status-banner[data-tone="score"] {
+   three-char arcade initials entry. The zombie banner (.zom-banner) carries
+   its own tone variant, so child rules below stand alone. */
+.status-banner[data-tone="score"],
+.zom-banner[data-tone="score"] {
   border-color: rgba(255, 196, 61, 0.55);
   background: rgba(255, 196, 61, 0.14);
   color: var(--accent, var(--text));
@@ -1015,12 +1017,17 @@ h2 {
   gap: 8px;
   flex-wrap: wrap;
 }
+.zom-banner[data-tone="score"] {
+  /* Solid dark base under the gold wash so the city stays hidden behind. */
+  background: linear-gradient(rgba(255, 196, 61, 0.14), rgba(255, 196, 61, 0.14))
+    rgba(11, 9, 8, 0.94);
+}
 
-.status-banner .score-moment-text {
+.score-moment-text {
   font-weight: 700;
 }
 
-.status-banner .score-initials-input {
+.score-initials-input {
   width: 72px;
   padding: 6px 8px;
   border-radius: 8px;
@@ -1035,8 +1042,8 @@ h2 {
   text-transform: uppercase;
 }
 
-.status-banner .score-save-btn,
-.status-banner .score-cancel-btn {
+.score-save-btn,
+.score-cancel-btn {
   padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -1048,8 +1055,8 @@ h2 {
   cursor: pointer;
 }
 
-.status-banner .score-save-btn:hover,
-.status-banner .score-cancel-btn:hover {
+.score-save-btn:hover,
+.score-cancel-btn:hover {
   border-color: var(--accent, var(--border));
 }
 
