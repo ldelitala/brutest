@@ -47,6 +47,14 @@ import {
   seedMidPlay as serpSeedMidPlay,
   seedMidPlayMoves as serpSeedMidPlayMoves,
 } from "./serpents.js";
+import {
+  createSvdGame,
+  legalMoves as svdLegalMoves,
+  applyMove as svdApplyMove,
+  getStatus as svdGetStatus,
+  tapAction as svdTapAction,
+  isDark as svdIsDark,
+} from "./svd.js";
 import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
   createSnapshot,
@@ -99,6 +107,7 @@ const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
 const gameOth = document.getElementById("game-oth");
 const gameSerp = document.getElementById("game-serp");
+const gameVsd = document.getElementById("game-vsd");
 const gameZom = document.getElementById("game-zom");
 const homePageEl = document.getElementById("home-page");
 const tileTtt = document.getElementById("tile-ttt");
@@ -106,11 +115,13 @@ const tileCf4 = document.getElementById("tile-cf4");
 const tileOth = document.getElementById("tile-oth");
 const tileSerp = document.getElementById("tile-serp");
 const tileZom = document.getElementById("tile-zom");
+const tileSvd = document.getElementById("tile-svd");
 const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
 const serpHomeBtn = document.getElementById("serp-home-btn");
 const zomHomeBtn = document.getElementById("zom-home-btn");
+const svdHomeBtn = document.getElementById("svd-home-btn");
 const historyPageEl = document.getElementById("history-page");
 const scoresPageEl = document.getElementById("scores-page");
 
@@ -123,6 +134,7 @@ const navViews = [
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
   { id: "serp", type: "game" },
+  { id: "svd", type: "game" },
   { id: "zom", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
@@ -135,6 +147,7 @@ const viewEls = {
   cf4: gameCf4,
   oth: gameOth,
   serp: gameSerp,
+  svd: gameVsd,
   zom: gameZom,
   history: historyPageEl,
   scores: scoresPageEl,
@@ -417,11 +430,13 @@ tileSerp.addEventListener("click", () => {
   show("serp");
 });
 tileZom.addEventListener("click", () => { play("enter"); show("zom"); });
+tileSvd.addEventListener("click", () => { play("enter"); show("svd"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 serpHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 zomHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+svdHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 
 // ---- Player identity (name + avatar, persistent) ----
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
@@ -1657,6 +1672,133 @@ window.addEventListener("beforeunload", saveActiveRound);
 show("home");
 render();
 serpRender();
+
+// ---- Scacchi vs Dama (DR-21 S-1) ----
+// Hot-seat duel on one board: chess army vs checkers discs, coin-flip opener,
+// asymmetric wins (chess: wipe every disc; dama: capture the King). No clock
+// and no bot yet (S-2/S-3); no save slot (D7 defers save & resume).
+const svdBoardEl = document.getElementById("svd-board");
+const svdStatusEl = document.getElementById("svd-status");
+const svdCoinEl = document.getElementById("svd-coin");
+const svdChipTurnEl = document.getElementById("svd-chip-turn");
+const svdChipMoveEl = document.getElementById("svd-chip-move");
+const svdChipChessEl = document.getElementById("svd-chip-chess");
+const svdChipDamaEl = document.getElementById("svd-chip-dama");
+const svdWinBandEl = document.getElementById("svd-win-band");
+const svdBandTextEl = document.getElementById("svd-band-text");
+const svdNewBtn = document.getElementById("svd-new-btn");
+
+// Chess glyph set (Apple Symbols): the pieces are bone figures on the board.
+const SVD_GLYPHS = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♘", P: "♟" };
+
+let svdGame = createSvdGame();
+let svdSel = null; // selected piece index, or null
+let svdWasOver = false; // win/lose moment gate (DR-12)
+
+function svdSideName(side) {
+  return t(side === "chess" ? "svd.side.chess" : "svd.side.dama");
+}
+
+function svdStartRound() {
+  svdGame = createSvdGame(); // a fresh coin flip decides the opener
+  svdSel = null;
+  svdWasOver = false;
+  svdRender();
+}
+
+function svdRender() {
+  const status = svdGetStatus(svdGame);
+  const over = status.winner !== null;
+  // Selected piece -> legal destinations; captures highlighted apart.
+  const selMoves =
+    !over && svdSel !== null && svdGame.board[svdSel] && svdGame.board[svdSel].side === svdGame.turn
+      ? svdLegalMoves(svdGame).filter((m) => m.from === svdSel)
+      : [];
+  const legalTo = new Map(selMoves.map((m) => [m.to, m]));
+
+  svdBoardEl.innerHTML = "";
+  for (let i = 0; i < 64; i++) {
+    const cell = svdGame.board[i];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cell cell-svd";
+    if (svdIsDark(i)) button.classList.add("dark"); // standard parity: a1 dark
+    button.setAttribute("role", "gridcell");
+    button.setAttribute("aria-label", t("cell.aria.rc", { r: Math.floor(i / 8), c: i % 8 }));
+    if (svdSel === i) button.classList.add("sel");
+    if (svdGame.chain === i) button.classList.add("chain"); // chain-locked piece
+    const target = legalTo.get(i);
+    if (target) button.classList.add(target.capture !== null ? "cap" : "legal");
+    if (cell !== null) {
+      const piece = document.createElement("span");
+      if (cell.side === "chess") {
+        piece.className = "svd-piece";
+        piece.textContent = SVD_GLYPHS[cell.type];
+        piece.setAttribute("data-g", SVD_GLYPHS[cell.type]); // inner-shadow gradient
+      } else {
+        piece.className = cell.type === "D" ? "svd-disc svd-disc-crown" : "svd-disc";
+      }
+      button.appendChild(piece);
+    }
+    button.disabled = over;
+    button.addEventListener("click", () => handleSvdClick(i));
+    svdBoardEl.appendChild(button);
+  }
+
+  const turnSide = over ? status.winner : svdGame.turn;
+  svdChipTurnEl.textContent = svdSideName(turnSide);
+  svdChipMoveEl.textContent = String(svdGame.moveNo);
+  svdChipChessEl.textContent = String(status.counts.chess);
+  svdChipDamaEl.textContent = String(status.counts.dama);
+  svdCoinEl.textContent = t("svd.coin", { side: svdSideName(svdGame.flip) });
+  svdStatusEl.dataset.turn = turnSide;
+
+  if (over) {
+    const band = t(status.winner === "dama" ? "svd.band.king" : "svd.band.wipe");
+    svdStatusEl.textContent = t("svd.status.win", { side: svdSideName(status.winner), reason: band.toLowerCase() });
+    svdStatusEl.dataset.tone = "win";
+    svdWinBandEl.hidden = false;
+    svdWinBandEl.dataset.side = status.winner;
+    svdBandTextEl.textContent = band;
+    if (!svdWasOver) winMoment(svdStatusEl);
+  } else {
+    svdStatusEl.textContent =
+      svdGame.chain !== null
+        ? t("svd.status.chain")
+        : t("svd.status.turn", { side: svdSideName(svdGame.turn) });
+    svdStatusEl.dataset.tone = "active";
+    svdWinBandEl.hidden = true;
+  }
+  svdWasOver = over;
+}
+
+// Tap flow through the pure engine reducer: own piece -> select/deselect;
+// legal destination -> move; other taps clear. Chain: only the chained
+// piece's jumps are legal (engine), so the selection stays locked to it.
+function handleSvdClick(i) {
+  const tap = svdTapAction(svdGame, svdSel, i);
+  svdSel = tap.sel;
+  if (tap.move) {
+    svdPlay(tap.move);
+    return;
+  }
+  svdRender();
+}
+
+function svdPlay(mv) {
+  let res;
+  try {
+    res = svdApplyMove(svdGame, mv);
+  } catch {
+    return; // illegal move: ignore
+  }
+  gamePlay("move", "svd");
+  svdSel = res.chainMore ? mv.to : null; // the chain locks the piece
+  if (res.winner) gamePlay("win", "svd");
+  svdRender();
+}
+
+svdNewBtn.addEventListener("click", () => { play("menu"); svdStartRound(); });
 
 // ---- Connect Four ----
 const cf4BoardEl = document.getElementById("cf4-board");
@@ -2987,6 +3129,7 @@ function repaintAll() {
   renderCf4();
   othRender();
   serpRender();
+  svdRender();
   zomSetLang(getLang());
   renderIdentity();
   renderScoreLabels();

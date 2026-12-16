@@ -4,7 +4,7 @@ BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
 sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
-logo, a bottom dock (Cabinet / Ledger / Sound), four playable games, zombie-themed
+logo, a bottom dock (Cabinet / Ledger / Sound), six playable games, zombie-themed
 sound effects, a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
@@ -48,6 +48,14 @@ control drops the slot.
   shows a losing run on demand). Zombie wins count on the weekly leaderboard
   and the High Scores page like the other games; a loss counts the city as
   played with no win.
+- **Scacchi vs Dama** — asymmetric hot-seat duel on one 8×8 board: the chess
+  side moves a full army with standard chess moves (castling, auto-queen,
+  no en passant, no check/checkmate — the King is captured physically), the
+  dama side moves checkers discs (diagonal steps, jump captures, multi-jump
+  chains, crown at the far end). A coin flip at the start decides who opens;
+  chess wins by capturing every disc, dama wins by capturing the King. Pass &
+  Play on one device; the chess clock and the bot opponent land in later
+  slices of the same Draft.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are
@@ -77,6 +85,7 @@ running page.
 Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
 `#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
+`#vsd` (also `#chess`, `#dama`, `#checkers`, `#scacchi`) for Scacchi vs Dama,
 `#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
 `#highscores`), and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
