@@ -9,8 +9,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { installGlobals } from "./dom-stub.js";
-import { createSerpentsGame, legalMoves, applyMove } from "../src/serpents.js";
-import { createSerpSnapshot } from "../src/savegame.js";
+import { createSerpentsGame, legalMoves, applyMove, getStatus } from "../src/serpents.js";
+import {
+  createSerpSnapshot,
+  SERP_SHOT_MOVES,
+  parseSnapshot,
+} from "../src/savegame.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
@@ -40,6 +44,18 @@ function midGameSave() {
 async function bootWithSave() {
   const env = installGlobals({ html, hash: "" });
   env.window.localStorage.setItem("brutest-save-serp", JSON.stringify(midGameSave()));
+  const url = new URL("../src/app.js", import.meta.url);
+  url.searchParams.set("boot", String(++bootSeq));
+  await import(url.href);
+  return env;
+}
+
+// Boot on a deep link with an optional pre-set slot ("#serp-save" shot path).
+async function bootHashed({ hash = "", seed = undefined } = {}) {
+  const env = installGlobals({ html, hash });
+  if (seed !== undefined) {
+    env.window.localStorage.setItem("brutest-save-serp", seed);
+  }
   const url = new URL("../src/app.js", import.meta.url);
   url.searchParams.set("boot", String(++bootSeq));
   await import(url.href);
@@ -145,5 +161,84 @@ describe("Serpents save & resume: the Continue row and an exact restore", () => 
       env.window.localStorage.getItem("brutest-save-serp"), null,
       "the slot is gone from storage",
     );
+  });
+});
+
+// The "#serp-save" re-shoot path: booting on the deep link seeds the canned
+// mid-game round when no slot exists, lands on Home, and the Continue row is
+// on screen — the S-3 acceptance view without playing a round first.
+describe("#serp-save deep link: the Continue row on screen straight away", () => {
+  let env;
+  let doc;
+  before(async () => {
+    env = await bootHashed({ hash: "#serp-save" });
+    doc = env.document;
+  });
+  after(async () => {
+    await waitFor(() => doc.getElementById("serp-chip-turn").textContent === "Bone");
+    await new Promise((r) => setTimeout(r, 50));
+    env.restore();
+  });
+
+  it("seeds the slot on an empty browser and shows the saved-serp row on Home", () => {
+    assert.equal(doc.getElementById("home-page").hidden, false, "Home is the landing view");
+    const games = doc.getElementById("saved-games");
+    assert.equal(games.hidden, false, "the saved-games section is visible");
+    assert.equal(doc.getElementById("saved-serp").hidden, false, "saved-serp row visible");
+    assert.equal(doc.getElementById("saved-oth").hidden, true, "no other rows");
+    const snap = parseSnapshot(env.window.localStorage.getItem("brutest-save-serp"));
+    assert.ok(snap, "a valid serp snapshot was seeded");
+    assert.equal(snap.tier, "hard");
+    assert.deepEqual(snap.moves, SERP_SHOT_MOVES);
+  });
+
+  it("the seeded round replays to an in-progress match on Blood's turn", () => {
+    const snap = parseSnapshot(env.window.localStorage.getItem("brutest-save-serp"));
+    let g = createSerpentsGame();
+    for (const mv of snap.moves) {
+      const legal = legalMoves(g).find((m) => m.from === mv.from && m.to === mv.to);
+      assert.ok(legal, `move ${mv.from}->${mv.to} is legal`);
+      g = applyMove(g, legal);
+    }
+    const status = getStatus(g);
+    assert.equal(status.winner, null, "the round is still open");
+    assert.equal(g.turn, snap.turn, "the replay lands on the stored turn");
+    assert.deepEqual(status.counts, { bone: 16, blood: 15 }, "the scripted capture happened");
+  });
+
+  it("Continue on the seeded row resumes the exact match", async () => {
+    doc.getElementById("continue-serp").click();
+    assert.equal(doc.getElementById("game-serp").hidden, false, "Serpents view showing");
+    assert.equal(doc.getElementById("serp-chip-bone").textContent, "16", "bone pieces intact");
+    assert.equal(doc.getElementById("serp-chip-blood").textContent, "15", "blood lost one piece");
+    assert.equal(doc.getElementById("serp-chip-turn").textContent, "Blood", "saved turn was Blood");
+    const replied = await waitFor(
+      () => doc.getElementById("serp-chip-turn").textContent === "Bone",
+    );
+    assert.ok(replied, "the bot resumed its turn unaided");
+  });
+});
+
+describe("#serp-save never clobbers a real saved round", () => {
+  it("an existing slot survives the seed", async () => {
+    const own = createSerpSnapshot({
+      moves: SERP_SHOT_MOVES,
+      streaks: { X: 7, O: 7 },
+      tier: "easy",
+      turn: "blood",
+      startingPlayer: "bone",
+    });
+    const seedJson = JSON.stringify(own);
+    const env = await bootHashed({ hash: "#serp-save", seed: seedJson });
+    const doc = env.document;
+    try {
+      assert.equal(
+        env.window.localStorage.getItem("brutest-save-serp"), seedJson,
+        "the real slot is untouched, not the shot seed",
+      );
+      assert.equal(doc.getElementById("saved-serp").hidden, false, "its row shows anyway");
+    } finally {
+      env.restore();
+    }
   });
 });

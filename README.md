@@ -35,7 +35,9 @@ control drops the slot.
   hub; P&P rounds record no scores or streaks, and P&P rounds are not saved —
   only Serpents vs the bot leaves a Continue row. `#serp-pnp` (also `#pass-play`
   or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
-  Play button is that link.
+  Play button is that link. `#serp-save` seeds a mid-game round and lands on
+  the home hub, so the Continue row can be checked without playing first (it
+  never overwrites a real saved round).
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are
@@ -64,7 +66,8 @@ running page.
 
 Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
-`#serp-pnp` for Serpents Pass & Play, and `#history` open straight
+`#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
+and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
 changes.
 

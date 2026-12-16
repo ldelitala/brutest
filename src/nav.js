@@ -37,6 +37,10 @@ const HASH_ALIASES = {
   "serp-pnp": "serp",
   "pass-play": "serp",
   pnp: "serp",
+  // Save & Resume re-shoot path (DR-18 S-3): land on Home with a seeded
+  // mid-game Continue row so the row is on screen without playing a round.
+  "serp-save": "home",
+  "serp-continue": "home",
   history: "history",
 };
 
@@ -46,6 +50,14 @@ export function isSerpPnpHash(hash) {
   if (typeof hash !== "string") return false;
   const norm = "#" + hash.replace(/^#/, "").trim().toLowerCase();
   return norm === "#serp-pnp" || norm === "#pass-play" || norm === "#pnp";
+}
+
+// True when the hash names a seeded Continue-row deep link (#serp-save,
+// #serp-continue). Pair with viewFromHash to land on Home.
+export function isSerpSaveHash(hash) {
+  if (typeof hash !== "string") return false;
+  const norm = "#" + hash.replace(/^#/, "").trim().toLowerCase();
+  return norm === "#serp-save" || norm === "#serp-continue";
 }
 
 // Returns the registered view id a location hash points at, or null when the

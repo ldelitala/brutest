@@ -71,6 +71,31 @@ export function createSerpSnapshot({ moves, streaks, tier, turn, startingPlayer 
   };
 }
 
+// Canned mid-game position for the "#serp-save" deep link (QA/screenshot
+// re-shoot path, same pattern as the "#serp-pnp" link): Bone (6,0)->(5,0),
+// Blood (1,1)->(2,1), Bone (5,0)->(4,0), Blood (2,1)->(3,1), Bone captures
+// (4,0)x(3,1). Five moves in, Blood to move, Bone owns cell 25, blood down to
+// 15 — an in-progress round that survives replaySnapshot's checks.
+export const SERP_SHOT_MOVES = [
+  { from: 48, to: 40 },
+  { from: 9, to: 17 },
+  { from: 40, to: 32 },
+  { from: 17, to: 25 },
+  { from: 32, to: 25 },
+];
+
+// Snapshot for the shot seed: hard tier, a x2 streak, Blood (the bot) to move
+// so Continue re-arms the bot turn like a real interrupted round.
+export function createSerpShotSave() {
+  return createSerpSnapshot({
+    moves: SERP_SHOT_MOVES,
+    streaks: { X: 2, O: 0 },
+    tier: "hard",
+    turn: "blood",
+    startingPlayer: "bone",
+  });
+}
+
 export function serializeSnapshot(snapshot) {
   return JSON.stringify(snapshot);
 }
