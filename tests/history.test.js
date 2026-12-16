@@ -226,7 +226,22 @@ describe("Zombie match record (DR-16 S-2)", () => {
     assert.equal(m.winnerName, "Deli");
   });
 
-  it("omits initialZombies for the other games", () => {
+  it("carries the rumble infection log for zombie replays", () => {
+    const m = buildAttributedMatch({
+      id: "m11",
+      timestamp: "2026-12-16T00:00:00.000Z",
+      game: "zombie-sweep",
+      result: "X",
+      moves: [0, ~5, 1],
+      mode: "Easy",
+      sides: { X: "Deli", O: "Rival" },
+      initialZombies: [7],
+      infections: [12, 13],
+    });
+    assert.deepEqual(m.infections, [12, 13]);
+  });
+
+  it("omits initialZombies and infections when absent", () => {
     const m = buildAttributedMatch({
       id: "m10",
       timestamp: "2026-12-16T00:00:00.000Z",
@@ -237,5 +252,6 @@ describe("Zombie match record (DR-16 S-2)", () => {
       sides: { X: "Deli", O: "Rival" },
     });
     assert.ok(!("initialZombies" in m));
+    assert.ok(!("infections" in m));
   });
 });

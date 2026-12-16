@@ -30,6 +30,7 @@ export function createGame(tier = "easy", rand = Math.random) {
     opened: new Set(),
     flags: new Set(),
     fresh: new Set(), // tiles infected by the last rumble (UI flash)
+    infections: [], // every rumble-infected cell, in order (replay log)
     movesLeft: t.rumbleEvery,
     moves: 0,
     status: "playing", // "playing" | "won" | "lost"
@@ -102,7 +103,7 @@ export function remaining(state) {
  * (the clicked cell becomes `state.hit`). Zero-count areas flood-open. Every
  * move that opens something spends one rumble step; at zero the rumble fires.
  */
-export function open(state, i) {
+export function open(state, i, pick) {
   if (state.status !== "playing") return state;
   if (i < 0 || i >= state.w * state.h) throw new Error(`Invalid cell: ${i}`);
   if (state.opened.has(i) || state.flags.has(i)) return state;
@@ -121,7 +122,7 @@ export function open(state, i) {
 
   state.moves += 1;
   state.movesLeft -= 1;
-  if (state.movesLeft <= 0) rumble(state);
+  if (state.movesLeft <= 0) rumble(state, pick);
   if (state.status === "playing" && state.opened.size + state.zombies.size === state.w * state.h) {
     state.status = "won";
   }
@@ -170,11 +171,15 @@ export function demoLose(state, rand = Math.random) {
 
 /**
  * The rumble: infect one random candidate adjacent to the horde. A candidate
- * is unopened, unflagged, not already a zombie, and not proven safe. When
- * nothing qualifies the rumble defers (the counter stays at 0 and retries on
- * the next move). Infection reaching the cap loses the city.
+ * is unopened, unflagged, not already a zombie, and not proven safe. `pick`
+ * (cands) => target chooses the infection (default: uniform random), so a
+ * replay can re-play the recorded infection and land on the same win/loss.
+ * When nothing qualifies the rumble defers (the counter stays at 0 and
+ * retries on the next move). Infection reaching the cap loses the city.
  */
-export function rumble(state, rand = Math.random) {
+const defaultPick = (cands) => cands[Math.floor(Math.random() * cands.length) % cands.length];
+
+export function rumble(state, pick = defaultPick) {
   if (state.status !== "playing") return state;
   const seen = new Set();
   const cands = [];
@@ -188,9 +193,12 @@ export function rumble(state, rand = Math.random) {
     }
   }
   if (cands.length === 0) return state; // defer: movesLeft stays at 0
-  const target = cands[Math.floor(rand() * cands.length) % cands.length];
+  let target = pick(cands);
+  if (!cands.includes(target)) target = defaultPick(cands); // stale hook target
   state.zombies.add(target);
   state.fresh = new Set([target]);
+  if (!state.infections) state.infections = [];
+  state.infections.push(target);
   state.movesLeft = state.rumbleEvery;
   if (infectionPct(state) >= state.cap) state.status = "lost";
   return state;

@@ -175,7 +175,13 @@ describe("zombie board — HUD, banners and controls", () => {
 
   it("the replay keeps quarantined flags: toggles ride the moves as negative markers", () => {
     assert.match(appSource, /zomMoves\.push\(~i\)/, "zomFlag records the toggle as ~i");
-    assert.match(appSource, /mv < 0 \? zomToggleFlag\(g, ~mv\) : zomOpen\(g, mv\)/, "replay quarantines on negative markers");
+    assert.match(appSource, /mv < 0 \? zomToggleFlag\(g, ~mv\) : zomOpen\(g, mv, zomReplayPick\)/, "replay quarantines on negative markers");
+  });
+
+  it("the replay re-plays the recorded rumble infections, not fresh randomness", () => {
+    assert.match(appSource, /infections: \[\.\.\.zomGame\.infections\]/, "the record carries the infection log");
+    assert.match(appSource, /zomReplayQ = isZom && Array\.isArray\(match\.infections\) \? \[\.\.\.match\.infections\] : \[\]/, "replay queues the recorded infections");
+    assert.match(appSource, /cands\.includes\(t\)/, "the pick hook replays the recorded target when it qualifies");
   });
 
   it("replaying flag+tap keeps the quarantine; tapping blind opens the zombie", () => {
