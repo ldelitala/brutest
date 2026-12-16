@@ -615,6 +615,10 @@ h2 {
   flex-direction: column;
   gap: 10px;
 }
+/* #profile is the deep-link target (#profile): clear the sticky header. */
+#profile {
+  scroll-margin-top: 64px;
+}
 .profile-head {
   display: flex;
   align-items: center;

@@ -2990,6 +2990,13 @@ function serpSeedMidShot() {
   serpRender();
 }
 
+// Section deep-link: "#profile" is not a nav view, it scrolls the home-page
+// profile card (icon pack grid) into view — below the sticky header.
+function hashSectionTarget() {
+  const slug = window.location.hash.replace(/^#/, "").split("?")[0].trim().toLowerCase();
+  return slug === "profile" ? document.getElementById("profile") : null;
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
@@ -3006,6 +3013,8 @@ function applyHashDeepLink() {
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
   }
+  const section = hashSectionTarget();
+  if (section && section.scrollIntoView) section.scrollIntoView({ block: "start" });
 }
 applyHashDeepLink();
 // Same-page hash edits (no reload, e.g. the address bar changed in place)

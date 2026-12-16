@@ -88,7 +88,8 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
 `#highscores`), and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
-changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
+changes. `#profile` stays on the home page but scrolls straight to the
+Player Profile card with the zombie icon pack grid on screen. `#serp?mid` additionally opens the Serpents board seeded mid-play,
 with a selected piece and a highlighted enemy ready to capture.
 
 The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in

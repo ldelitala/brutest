@@ -17,8 +17,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(here, "..", "public", "index.html"), "utf8");
 
 let bootSeq = 0;
-async function boot(seed) {
-  const env = installGlobals({ html, seed });
+async function boot(seed, opts = {}) {
+  const env = installGlobals({ html, seed, ...opts });
   const url = new URL("../src/app.js", import.meta.url);
   url.searchParams.set("boot", String(++bootSeq));
   await import(url.href);
@@ -108,5 +108,21 @@ describe("DR-22 zombie pack picker (rendered home page)", () => {
     } finally {
       reenv.restore();
     }
+  });
+
+  it("#profile deep-link scrolls the profile card (grid) into view on load", async () => {
+    const reenv = await boot(undefined, { hash: "#profile" });
+    try {
+      const card = reenv.document.getElementById("profile");
+      assert.ok(card, "profile card carries the deep-link id");
+      assert.ok(card._scrolledIntoView, "boot scrolled the profile card into view");
+      assert.equal(cells(reenv.document).length, ZOMBIE_PACK.length, "grid built on the deep-linked page");
+    } finally {
+      reenv.restore();
+    }
+  });
+
+  it("plain cold load does not scroll — hero stays first", () => {
+    assert.ok(!doc.getElementById("profile")._scrolledIntoView, "no scroll without the hash");
   });
 });
