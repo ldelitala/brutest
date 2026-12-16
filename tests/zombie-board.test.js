@@ -133,6 +133,16 @@ describe("zombie board — HUD, banners and controls", () => {
     assert.match(appSource, /touchmove/, "movement cancels the long-press");
   });
 
+  it("a touchmove after a fired long-press clears the guard, so the next tap is not swallowed", () => {
+    // The "f" guard must die on movement, not just clearTimeout a string: a
+    // jitter after the flag fired would otherwise leave lp="f" on the cell.
+    assert.match(
+      appSource,
+      /touchmove", \(\) => \{\s*clearTimeout\(lp\);\s*lp = null;/,
+      "touchmove cancels the arm AND the fired-flag guard"
+    );
+  });
+
   it("flag mode is unmistakable: lit button, on-board badge, ring on the board", () => {
     assert.match(css, /\.btn\.on \{[\s\S]*?background: var\(--blood\)/, ".btn.on lights blood-red per the mockup");
     assert.ok(html.includes('id="zom-flag-badge"'), "on-board badge element exists");
