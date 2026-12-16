@@ -173,6 +173,15 @@ describe("boot smoke: plain home boot still shows home", () => {
     assert.ok(doc.getElementById("serp-pnp-btn"), "Serpents card carries the Pass & Play button");
   });
 
+  it("Pass & Play sits on its own row, not squeezed into the tier row", () => {
+    // Owner bounce: the button was a 5th flex child of the no-wrap tier row
+    // and overflowed off-screen (body overflow-x: hidden clipped it).
+    const pnpBtn = doc.getElementById("serp-pnp-btn");
+    assert.equal(pnpBtn.closest("#serp-difficulty"), null, "outside the bot tier row");
+    const row = pnpBtn.parent;
+    assert.ok(row && row.getAttribute("id") === "serp-hub-pnp", "wrapped in its own #serp-hub-pnp row");
+  });
+
   it("the hub Pass & Play control is a real link to the #serp-pnp deep link", () => {
     const pnpBtn = doc.getElementById("serp-pnp-btn");
     assert.equal(pnpBtn.tagName, "A", "Pass & Play is an anchor (followable link)");
