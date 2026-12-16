@@ -294,6 +294,54 @@ h2 {
   100% { transform: none; clip-path: inset(0); }
 }
 
+/* ---------- DR-20 S-2: codeword — cratered red moon + blood shadow ---------- */
+/* Hidden until `.hero.moonred`. The real-moon read (owner): soft-edged
+   crater spots and inset sphere shading over the blood palette. Decorative;
+   the reduce block below swaps the ramp for a static reveal. */
+.hero > .moon {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 3;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 63% 28%, rgba(122, 7, 3, 0.6) 0 7%, rgba(122, 7, 3, 0.28) 8%, transparent 10%),
+    radial-gradient(circle at 30% 55%, rgba(122, 7, 3, 0.55) 0 10%, rgba(122, 7, 3, 0.25) 11%, transparent 13%),
+    radial-gradient(circle at 50% 74%, rgba(58, 4, 2, 0.5) 0 5%, transparent 7%),
+    radial-gradient(circle at 74% 60%, rgba(122, 7, 3, 0.45) 0 4%, transparent 6%),
+    radial-gradient(circle at 26% 24%, rgba(255, 120, 90, 0.35) 0 6%, transparent 8%),
+    radial-gradient(circle at 36% 32%, #ff5240, var(--blood) 58%, var(--blood-deep));
+  box-shadow:
+    inset -9px -11px 16px rgba(58, 4, 2, 0.6),
+    inset 5px 6px 10px rgba(255, 140, 110, 0.22),
+    0 0 46px 12px rgba(227, 18, 11, 0.42);
+}
+.hero.moonred .moon {
+  opacity: 1;
+  animation: swell 1.6s ease-in-out infinite alternate;
+}
+@keyframes swell {
+  from { transform: scale(1); }
+  to { transform: scale(1.14); }
+}
+/* Blood shadow drips down under the letters (~3 s; the class comes off on a
+   timer). Tongue-out was dropped as ugly — the drip is the whole reaction. */
+.logo.bleed {
+  animation: bleed 1.5s ease-in-out 2 alternate both;
+}
+@keyframes bleed {
+  from { text-shadow: 0.02em 0.05em 0 var(--blood-deep); }
+  to {
+    text-shadow:
+      0.03em 0.14em 0 var(--blood-deep),
+      0.015em 0.28em 0.01em rgba(122, 7, 3, 0.65);
+  }
+}
+
 /* ---------- Section headers: huge display type, no boxes ---------- */
 .sec-h {
   display: flex;
@@ -865,6 +913,41 @@ h2 {
   font-size: 11px;
   color: var(--muted);
   font-style: italic;
+}
+
+/* ---------- DR-20 S-2: trophy poke — slow rattle (earned), slow sulk (locked) ---------- */
+/* Tap-only decoration: `.poke` rides on/off (animationend or a second tap).
+   Owner: much slower, travel less — halved amplitudes, long cycles. The
+   cycle is two alternate iterations: rattle 2.4 s, sulk 2.8 s, "?" jiggle
+   2.4 s. Reduced motion never gets `.poke`: `.poke-still` flashes instead. */
+.trophy.poke {
+  box-shadow: 4px 4px 0 var(--blood);
+}
+.trophy-earned.poke {
+  animation: rattle 1.2s ease-in-out 2 alternate;
+}
+@keyframes rattle {
+  from { transform: rotate(-2deg) translateX(-1px); }
+  to { transform: rotate(2deg) translateX(1px); }
+}
+.trophy-locked.poke {
+  animation: sulk 1.4s ease-in-out 2 alternate;
+}
+@keyframes sulk {
+  from { transform: rotate(-1deg); }
+  to { transform: rotate(1deg); }
+}
+.trophy-locked.poke .trophy-lock {
+  display: inline-block;
+  animation: jigq 1.2s ease-in-out 2 alternate;
+}
+@keyframes jigq {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-1px) rotate(3deg); }
+}
+.trophy.poke-still {
+  border-color: var(--blood);
+  box-shadow: 4px 4px 0 var(--blood-deep);
 }
 
 /* ---------- Bottom dock: fixed cabinet chrome ---------- */
@@ -2354,6 +2437,17 @@ a.btn {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* DR-20 S-2 sparks: explicit reduced paths — the moon simply appears (no
+     swell ramp) and the blood shadow settles as a static drip. */
+  .hero.moonred .moon {
+    opacity: 1;
+    transform: none;
+  }
+  .logo.bleed {
+    text-shadow:
+      0.03em 0.14em 0 var(--blood-deep),
+      0.015em 0.28em 0.01em rgba(122, 7, 3, 0.65);
   }
 }
 

@@ -67,6 +67,7 @@ import {
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
 import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
+import { renderTicker, dayRng, initCodewordFx, initTrophyPoke } from "./sparks.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
@@ -2933,6 +2934,10 @@ window.addEventListener("hashchange", applyHashDeepLink);
 initShellFx(window);
 // DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
 initZombieHops(window);
+// DR-20 S-2: the `norte` codeword (cratered red moon + blood shadow) and the
+// trophy-shelf poke. Decorative; nothing gated, reduced-motion aware.
+initCodewordFx({ win: window, doc: document });
+initTrophyPoke({ win: window, shelf: trophyShelfEl });
 
 // ---- Language toggle (DR-17 S-1) ----
 // paintStatic fills every data-i18n target from the dictionary; the header
@@ -2979,6 +2984,10 @@ function paintBotToggles() {
 
 function repaintAll() {
   paintStatic();
+  // DR-20 S-2: the ticker span is content-swapped (base cries + flavour
+  // segments), not left to paintStatic — same marquee, new personality.
+  const tickerNow = new Date();
+  renderTicker({ doc: document, t, date: tickerNow, rng: dayRng(tickerNow) });
   paintBotToggles();
   renderLangToggle();
   render();

@@ -22,6 +22,39 @@ export const STRINGS = {
     "ticker.line":
       `INSERT COIN ${NB}///${NB} THE HORDE HUNGERS ${NB}///${NB} BLOOD VS BONE ${NB}///${NB} NOBODY LEAVES THE CABINET ${NB}///${NB} BRAINS NOT INCLUDED ${NB}///${NB}` +
       ` INSERT COIN ${NB}///${NB} THE HORDE HUNGERS ${NB}///${NB} BLOOD VS BONE ${NB}///${NB} NOBODY LEAVES THE CABINET ${NB}///${NB} BRAINS NOT INCLUDED ${NB}///${NB}${NB}`,
+    // DR-20 S-2 ticker personalities: base battle cries (rebuilt into the
+    // marquee by src/sparks.js) + the flavour pool — rumours, tiny haiku,
+    // and the eight moon phases. Language-aware like the rest of the site.
+    "ticker.cries":
+      `INSERT COIN${NB}///${NB}THE HORDE HUNGERS${NB}///${NB}BLOOD VS BONE${NB}///${NB}NOBODY LEAVES THE CABINET${NB}///${NB}BRAINS NOT INCLUDED`,
+    "ticker.moon.0": "NEW MOON",
+    "ticker.moon.1": "WAXING CRESCENT",
+    "ticker.moon.2": "FIRST QUARTER",
+    "ticker.moon.3": "WAXING GIBBOUS",
+    "ticker.moon.4": "FULL MOON",
+    "ticker.moon.5": "WANING GIBBOUS",
+    "ticker.moon.6": "LAST QUARTER",
+    "ticker.moon.7": "WANING CRESCENT",
+    "ticker.flav.r1": "RUMOUR: Z3 HASN'T BLINKED SINCE TUESDAY",
+    "ticker.flav.r2": "RUMOUR: THE COFFEE IN THE SERVER ROOM IS BLOOD",
+    "ticker.flav.r3": "RUMOUR: SOMEBODY FED THE ZOMBIES AFTER MIDNIGHT",
+    "ticker.flav.r4": "RUMOUR: THE LEADERBOARD REMEMBERS YOUR NAME",
+    "ticker.flav.r5": "RUMOUR: THE GRAVEYARD WAS WEEDED TWICE",
+    "ticker.flav.r6": "RUMOUR: A BONE NEEDLE TAPS THE GLASS",
+    "ticker.flav.r7": "RUMOUR: THE DAILY CHALLENGE BIT BACK",
+    "ticker.flav.r8": "RUMOUR: THE CABINET COUNTS YOUR HEARTBEATS",
+    "ticker.flav.r9": "RUMOUR: THE HIGH SCORES DIG GRAVES AT DUSK",
+    "ticker.flav.r10": "RUMOUR: THE ZOMBIES PRACTISED THEIR WAVING",
+    "ticker.flav.r11": "RUMOUR: THE MARQUEE HAS NEVER SEEN THE SUN",
+    "ticker.flav.r12": "RUMOUR: SOMEWHERE, A GRAVESTONE SNIFFS THE RAIN",
+    "ticker.flav.h1": "HAIKU: BRAINS NOT INCLUDED / NOBODY LEAVES THE CABINET / IT STILL SMELLS NICE",
+    "ticker.flav.h2": "HAIKU: SIX WHITE LINES — THE BOT SEES / A GAP AT THE CENTRE / IT SMILES WITHOUT A FACE",
+    "ticker.flav.h3": "HAIKU: BONE ON BONE SCORE / THE LEDGER TURNS ITS OWN PAGE / SOMETHING READS TOO",
+    "ticker.flav.h4": "HAIKU: STAKED THROUGH THE HEART / TIC TAC TOE, THREE IN A ROW / SAME OLD MELODY",
+    "ticker.flav.h5": "HAIKU: FOUR ROWS DEEP DARK / THE DISC FINDS ITS OWN WAY DOWN / THE HORDE ANSWERS LAST",
+    "ticker.flav.h6": "HAIKU: CHECKERED COUNCIL / BLOOD MOVES FIRST, BONE MOVES NEXT / THE BOARD HOLDS ITS BREATH",
+    "ticker.flav.h7": "HAIKU: SLITHERING SNAKE LINES / THE SERPENT SWALLOWS THE SCREEN / NOBODY LEAVES",
+    "ticker.flav.h8": "HAIKU: INSERT COIN, DIG / THE GRAVE HAS ROOM FOR ONE MORE / THE CABINET HUMS LOW",
 
     // home hub
     "home.aria": "BRUTEST home",
@@ -259,6 +292,37 @@ export const STRINGS = {
     "ticker.line":
       `INSERISCI MONETA ${NB}///${NB} LA BRANCATA AFFAMA ${NB}///${NB} SANGUE VS OSSA ${NB}///${NB} NESSUN ESCE DALL'ARARIO ${NB}///${NB} CERVELLI NON INCLUSI ${NB}///${NB}` +
       ` INSERISCI MONETA ${NB}///${NB} LA BRANCATA AFFAMA ${NB}///${NB} SANGUE VS OSSA ${NB}///${NB} NESSUN ESCE DALL'ARARIO ${NB}///${NB} CERVELLI NON INCLUSI ${NB}///${NB}${NB}`,
+    // DR-20 S-2 ticker personalities (IT).
+    "ticker.cries":
+      `INSERISCI MONETA${NB}///${NB}LA BRANCATA AFFAMA${NB}///${NB}SANGUE VS OSSA${NB}///${NB}NESSUN ESCE DALL'ARARIO${NB}///${NB}CERVELLI NON INCLUSI`,
+    "ticker.moon.0": "LUNA NUOVA",
+    "ticker.moon.1": "LUNA CRESCENTE",
+    "ticker.moon.2": "PRIMO QUARTO",
+    "ticker.moon.3": "LUNA GIBBOSA CRESCENTE",
+    "ticker.moon.4": "LUNA PIENA",
+    "ticker.moon.5": "LUNA GIBBOSA CALANTE",
+    "ticker.moon.6": "ULTIMO QUARTO",
+    "ticker.moon.7": "LUNA CALANTE",
+    "ticker.flav.r1": "RUMORE: Z3 NON SBATTA LE PALELLE DA MARTEDÌ",
+    "ticker.flav.r2": "RUMORE: IL CAFFÈ NEL SERVER È SANGUE",
+    "ticker.flav.r3": "RUMORE: QUALCUNO HA SFAMATO ZOMBIE A MEZZANOTTE",
+    "ticker.flav.r4": "RUMORE: LA CLASSIFICA RICORDA IL TUO NOME",
+    "ticker.flav.r5": "RUMORE: HANNO DISERBATO IL CIMITERO DUE VOLTE",
+    "ticker.flav.r6": "RUMORE: UN AGO D'OSSO TOCCA IL VETRO",
+    "ticker.flav.r7": "RUMORE: LA SFIDA GIORNALIERA HA MORSO",
+    "ticker.flav.r8": "RUMORE: L'ARARIO CONTA I TUOI BATTITI",
+    "ticker.flav.r9": "RUMORE: I PRIMARI SCOVANO LE TOMBE AL TRAMONTO",
+    "ticker.flav.r10": "RUMORE: GLI ZOMBIE PROVANO IL SALUTO",
+    "ticker.flav.r11": "RUMORE: IL MARQUEE NON HA MAI VISTO IL SOLE",
+    "ticker.flav.r12": "RUMORE: DA PARTE, UNA LAPIDE ANNUSA LA PIOGGIA",
+    "ticker.flav.h1": "HAIKU: CERVELLI NON INCLUSI / NESSUN ESCE DALL'ARARIO / E PROFUMA ANCORA",
+    "ticker.flav.h2": "HAIKU: SEI RIGHE BIANCHE — IL BOT VEDE / UN VUOTO AL CENTRO / SORRIDE SENZA FACCIA",
+    "ticker.flav.h3": "HAIKU: OSSA SU OSSA SEGNO / IL REGISTRO VOLTA PAGINA / QUALCOSA LEGGE GIÀ",
+    "ticker.flav.h4": "HAIKU: TRAFITTO AL CUORE / TRE DI FILA, TIC TAC TOE / STESSA VECCHIA CANZONE",
+    "ticker.flav.h5": "HAIKU: QUATTRO RIGHE NERE / LA FETTIA TROVA LA PROPRIA STRADA / LA BRANCATA RISPONDE",
+    "ticker.flav.h6": "HAIKU: CONSIGLIO A SCACCHIERE / SANGUE PRIMA, POI LE OSSA / LA SCACCHIERA TRATTIENE IL RESPIRO",
+    "ticker.flav.h7": "HAIKU: SERPENTI DI LINEE / IL SERPENTE INGOIA LO SCHERMO / NESSUN ESCE",
+    "ticker.flav.h8": "HAIKU: INSERISCI MONETA, SCAVA / LA TOMBA HA POSTO PER UNO / L'ARARIO BRUISA BASSO",
 
     // home hub
     "home.aria": "BRUTEST casa",
