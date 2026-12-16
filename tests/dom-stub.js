@@ -123,7 +123,9 @@ export class El {
   focus() {}
   blur() {}
   setSelectionRange() {}
-  scrollIntoView() {}
+  // Records the last scrollIntoView options so tests can assert a reveal
+  // (real browsers get the same call; the stub keeps it observable).
+  scrollIntoView(opts) { this._scrolledIntoView = opts ?? true; }
 
   closest(selector) {
     let node = this;

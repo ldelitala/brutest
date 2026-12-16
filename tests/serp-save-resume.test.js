@@ -192,6 +192,12 @@ describe("#serp-save deep link: the Continue row on screen straight away", () =>
     assert.deepEqual(snap.moves, SERP_SHOT_MOVES);
   });
 
+  it("scrolls the hub to the saved-games section so the row is on screen", () => {
+    const games = doc.getElementById("saved-games");
+    assert.ok(games._scrolledIntoView, "the section was scrolled into view on boot");
+    assert.equal(games._scrolledIntoView.block, "center", "centred, not flush to an edge");
+  });
+
   it("the seeded round replays to an in-progress match on Blood's turn", () => {
     const snap = parseSnapshot(env.window.localStorage.getItem("brutest-save-serp"));
     let g = createSerpentsGame();
@@ -216,6 +222,22 @@ describe("#serp-save deep link: the Continue row on screen straight away", () =>
       () => doc.getElementById("serp-chip-turn").textContent === "Bone",
     );
     assert.ok(replied, "the bot resumed its turn unaided");
+  });
+});
+
+describe("the Continue-row scroll is scoped to the deep link", () => {
+  it("a plain Home boot leaves the scroll alone", async () => {
+    const env = await bootHashed({ hash: "" });
+    const doc = env.document;
+    try {
+      assert.equal(doc.getElementById("home-page").hidden, false, "Home is the landing view");
+      assert.equal(
+        doc.getElementById("saved-games")._scrolledIntoView, undefined,
+        "no reveal scroll without #serp-save",
+      );
+    } finally {
+      env.restore();
+    }
   });
 });
 

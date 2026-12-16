@@ -36,8 +36,9 @@ control drops the slot.
   only Serpents vs the bot leaves a Continue row. `#serp-pnp` (also `#pass-play`
   or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
   Play button is that link. `#serp-save` seeds a mid-game round and lands on
-  the home hub, so the Continue row can be checked without playing first (it
-  never overwrites a real saved round).
+  the home hub scrolled to the "Unfinished business" section, so the Continue
+  row is on screen without playing first (it never overwrites a real saved
+  round).
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are

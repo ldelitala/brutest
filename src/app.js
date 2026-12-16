@@ -2424,17 +2424,34 @@ function seedSerpShotSave() {
   writeSlot("serpents", createSerpShotSave());
 }
 
+// Scroll the saved-games section into the viewport. The row sits well below
+// the hero + tiles on both widths, so without this a screenshot (or a first
+// look) at the top of Home shows the hero and never the Continue row.
+// Instant scroll on purpose: nothing animates, so a shot never catches half.
+function revealSavedGames() {
+  const el = savedGamesEl || document.getElementById("saved-games");
+  if (!el || el.hidden) return;
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ block: "center" });
+    return;
+  }
+  const box = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+  if (box) window.scrollTo({ top: Math.max(0, box.top + (window.scrollY || 0) - 80) });
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
     // #serp-pnp / #pass-play: land straight on a fresh two-human round.
     serpEnterPnp();
   }
-  if (isSerpSaveHash(window.location.hash)) {
+  const isShotSave = isSerpSaveHash(window.location.hash);
+  if (isShotSave) {
     // #serp-save: seed the Continue-row shot, then Home (renderSaved shows it).
     seedSerpShotSave();
   }
   if (deepLinkView) show(deepLinkView);
+  if (isShotSave && deepLinkView === "home") revealSavedGames();
 }
 applyHashDeepLink();
 // Same-page hash edits (no reload, e.g. the address bar changed in place)
