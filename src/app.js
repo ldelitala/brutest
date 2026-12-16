@@ -15,6 +15,7 @@ import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
 import { play, gamePlay, playCue, setMuted, isMuted } from "./sound.js";
+import { createMusicPlayer, isMusicOn, setMusicOn } from "./music.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
@@ -132,6 +133,10 @@ const navViews = [
   { id: "scores", type: "scores" },
 ];
 let nav = createNav(navViews);
+// T-115: generative soundtrack — calm "crypt" theme on Home/Ledger/Scores,
+// faster "hunt" theme in each game (own key per game). Silenced by the master
+// Sound mute and the dock Music toggle; starts on the first tap (autoplay).
+const music = createMusicPlayer({ isSilenced: () => isMuted() });
 
 const viewEls = {
   home: homePageEl,
@@ -159,6 +164,7 @@ function show(view) {
   for (const [id, el] of Object.entries(viewEls)) {
     el.hidden = !isActive(nav, id);
   }
+  music.setView(view);
   if (isActive(nav, "history")) renderHistory();
   if (isActive(nav, "scores")) renderScores();
   if (isActive(nav, "home")) {
@@ -564,6 +570,7 @@ const scoreDrawsEl = document.getElementById("score-draws");
 const newRoundBtn = document.getElementById("new-round-btn");
 const resetScoresBtn = document.getElementById("reset-scores-btn");
 const muteToggleEl = document.getElementById("mute-toggle");
+const musicToggleEl = document.getElementById("music-toggle");
 const streakXEl = document.getElementById("streak-x");
 const streakOEl = document.getElementById("streak-o");
 const botToggleEl = document.getElementById("bot-toggle");
@@ -833,11 +840,27 @@ muteToggleEl.addEventListener("click", () => {
   const muted = !isMuted();
   setMuted(muted);
   renderMute(muted);
+  music.sync();
   if (!muted) playCue("menu", null, { variant: "toggle", on: true }); // confirmation blip when sound comes back on
 });
 
 // ---- Initial mute state from persisted storage ----
 renderMute(isMuted());
+
+// ---- Music toggle (T-115) ----
+function renderMusic(on) {
+  musicToggleEl.setAttribute("aria-pressed", String(on));
+  musicToggleEl.setAttribute("aria-label", on ? t("dock.music.aria") : t("dock.music.aria.on"));
+}
+
+musicToggleEl.addEventListener("click", () => {
+  const on = setMusicOn(!isMusicOn());
+  renderMusic(on);
+  music.sync();
+  if (on) playCue("menu", null, { variant: "toggle", on: true });
+});
+
+renderMusic(isMusicOn());
 
 botToggleEl.addEventListener("click", () => {
   botMode = !botMode;
@@ -3179,6 +3202,7 @@ function repaintAll() {
   renderHistory();
   renderScores();
   renderMute(isMuted());
+  renderMusic(isMusicOn());
 }
 
 for (const [l, btn] of langBtns) {
