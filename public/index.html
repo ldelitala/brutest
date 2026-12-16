@@ -484,6 +484,10 @@
         <section class="arena">
           <div id="svd-status" class="status-banner" data-tone="active" aria-live="polite"></div>
           <p id="svd-coin" class="svd-coin" role="status"></p>
+          <div class="svd-clocks" role="group" data-i18n-aria-label="svd.clock.aria" aria-label="Chess clocks">
+            <div id="svd-clock-chess" class="clock clock-chess"><span class="clock-side" data-i18n="svd.side.chess">Chess</span><b id="svd-clock-chess-ms">05:00</b></div>
+            <div id="svd-clock-dama" class="clock clock-dama"><span class="clock-side" data-i18n="svd.side.dama">Draughts</span><b id="svd-clock-dama-ms">05:00</b></div>
+          </div>
           <div class="svd-hud" data-i18n-aria-label="svd.hud.aria" aria-label="Match status">
             <span class="svd-chip"><span data-i18n="svd.chip.turn">Turn</span> <strong id="svd-chip-turn"></strong></span>
             <span class="svd-chip"><span data-i18n="svd.chip.move">Move</span> <strong id="svd-chip-move"></strong></span>
@@ -503,7 +507,13 @@
             <div class="svd-cond svd-cond-dama"><small data-i18n="svd.cond.dama.tag">Dama wins if</small><b data-i18n="svd.cond.dama.txt">Captures the King</b></div>
           </div>
           <p class="svd-note" data-i18n="svd.note">Chess: standard moves, castling, auto-queen — no en passant, no mate; the King is captured. Dama: diagonals, jumps, multi-jump, crown at the far end.</p>
-          <div class="controls">
+          <div class="controls svd-controls">
+            <div id="svd-time" class="svd-time" role="group" data-i18n-aria-label="svd.time.aria" aria-label="Time control">
+              <span class="svd-time-lbl" data-i18n="svd.time.label" aria-hidden="true">Time</span>
+              <button type="button" class="btn btn-secondary diff-btn time-btn" data-time="3+2" aria-pressed="false">3+2</button>
+              <button type="button" class="btn btn-secondary diff-btn time-btn" data-time="5+0" aria-pressed="true">5+0</button>
+              <button type="button" class="btn btn-secondary diff-btn time-btn" data-time="10+0" aria-pressed="false">10+0</button>
+            </div>
             <button id="svd-new-btn" type="button" class="btn btn-primary" data-i18n="svd.new">New Match</button>
           </div>
         </section>
