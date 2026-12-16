@@ -31,7 +31,8 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   diagonally; reach the far line or wipe the horde to win. Bot tiers Easy,
   Medium, and Hard, or Pass & Play: two humans, one phone, the board rotates
   so the side to move sees their goal row on top. Mode is picked on the home
-  hub; P&P rounds record no scores or streaks. `#serp-pnp` (also `#pass-play`
+  hub or in the mode row above the in-game board; P&P rounds record no scores
+  or streaks. `#serp-pnp` (also `#pass-play`
   or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
   Play button is that link.
 

@@ -1203,8 +1203,14 @@ const serpChipStreakEl = document.getElementById("serp-chip-streak");
 const serpWinBandEl = document.getElementById("serp-win-band");
 const serpBandTextEl = document.getElementById("serp-band-text");
 const serpNewBattleBtn = document.getElementById("serp-new-battle-btn");
-const serpDiffBtns = document.querySelectorAll("#serp-difficulty .diff-btn");
-const serpPnpBtn = document.getElementById("serp-pnp-btn");
+// Mode controls live in two places that must stay in sync: the hub card
+// (#serp-difficulty tiers + #serp-hub-pnp link) and the in-game mode row
+// above the board (#game-serp .serp-mode-row), so the shot never lands
+// below the fold (T-82 QA bounce).
+const serpDiffBtns = document.querySelectorAll(
+  "#serp-difficulty .diff-btn, #game-serp .serp-mode-row .diff-btn",
+);
+const serpPnpBtns = ["serp-pnp-btn", "serp-pnp-btn-game"].map((id) => document.getElementById(id));
 const serpTurnBandEl = document.getElementById("serp-turn-band");
 const serpTurnSideEl = document.getElementById("serp-turn-side");
 
@@ -1460,11 +1466,12 @@ function selectSerpTier(tier) {
   serpSetMode("bot"); // picking a tier leaves Pass & Play
 }
 
-// Hub mode toggle: "bot" (tier buttons lit) vs "pnp" (mode button lit).
+// Mode toggle: "bot" (tier buttons lit) vs "pnp" (mode button lit). Mirrored
+// across the hub card and the in-game mode row.
 function serpSetMode(mode) {
   serpPnp = mode;
   setSerpMode(mode);
-  serpPnpBtn.setAttribute("aria-pressed", String(mode === "pnp"));
+  for (const btn of serpPnpBtns) btn.setAttribute("aria-pressed", String(mode === "pnp"));
   for (const btn of serpDiffBtns) {
     if (btn.classList.contains("mode-btn")) continue;
     btn.setAttribute("aria-pressed", String(mode !== "pnp" && btn.dataset.tier === serpTier));
@@ -1480,18 +1487,24 @@ function serpEnterPnp() {
   show("serp");
 }
 
-serpPnpBtn.addEventListener("click", () => {
-  play("menu");
-  // The anchor also moves the hash; a following hashchange re-runs
-  // serpEnterPnp() idempotently (same mode, same fresh round).
-  serpEnterPnp();
-});
+for (const btn of serpPnpBtns) {
+  btn.addEventListener("click", () => {
+    play("menu");
+    // The hub control is an anchor; it also moves the hash and a following
+    // hashchange re-runs serpEnterPnp() idempotently (same mode, fresh round).
+    serpEnterPnp();
+  });
+}
 
 for (const btn of serpDiffBtns) {
   if (btn.classList.contains("mode-btn")) continue;
+  const onGamePage = !!btn.closest(".serp-mode-row");
   btn.addEventListener("click", () => {
     play("menu");
     selectSerpTier(btn.dataset.tier);
+    // In-game: the tier applies at once with a fresh round. On the hub the
+    // next tile tap starts the round in the new mode (tileSerp handler).
+    if (onGamePage) serpStartRound({ flip: false });
   });
 }
 

@@ -157,6 +157,76 @@ describe("boot smoke: #serp deep link lands on the game (bot mode default)", () 
   });
 });
 
+describe("boot smoke: Serpents mode row sits above the board on the game page", () => {
+  let env;
+  let doc;
+  before(async () => {
+    env = await boot("#serp");
+    doc = env.document;
+  });
+  after(() => env.restore());
+
+  it("#game-serp carries a mode row with tiers and a Pass & Play button", () => {
+    const row = doc.querySelector("#game-serp .serp-mode-row");
+    assert.ok(row, ".serp-mode-row exists inside #game-serp");
+    const tiers = row.querySelectorAll(".diff-btn").map((b) => b.getAttribute("data-tier"));
+    assert.deepEqual(tiers.sort(), ["easy", "hard", "medium"], "three tier buttons");
+    assert.ok(doc.getElementById("serp-pnp-btn-game"), "game-page Pass & Play button exists");
+  });
+
+  it("the mode row is above the board (in the first viewport, not below the fold)", () => {
+    const row = doc.querySelector("#game-serp .serp-mode-row");
+    const wrap = doc.querySelector("#game-serp .serp-wrap");
+    const sibs = row.parent.children;
+    const rowAt = sibs.indexOf(row);
+    const wrapAt = sibs.indexOf(wrap);
+    const controlsAt = sibs.indexOf(doc.querySelector("#game-serp .controls"));
+    assert.ok(rowAt >= 0 && wrapAt >= 0, "row and board share a parent (the arena)");
+    // The row must come before the board — and far before New Battle.
+    assert.ok(rowAt < wrapAt, `mode row (${rowAt}) sits above the board wrapper (${wrapAt})`);
+    assert.ok(rowAt < controlsAt, "mode row sits above the New Battle controls");
+    assert.ok(row.closest("#game-serp"), "row lives on the game page, not the hub");
+  });
+
+  it("clicking the game-page Pass & Play switches to a live two-human round", () => {
+    doc.getElementById("serp-pnp-btn-game").click();
+    const band = doc.getElementById("serp-turn-band");
+    assert.equal(band.hidden, false, "turn band visible in P&P");
+    assert.equal(boardCells(doc).length, 64, "board rendered fresh");
+    assert.equal(
+      doc.getElementById("serp-pnp-btn-game").getAttribute("aria-pressed"),
+      "true", "game P&P button engaged",
+    );
+    assert.equal(
+      doc.getElementById("serp-pnp-btn").getAttribute("aria-pressed"),
+      "true", "hub P&P button mirrors the mode",
+    );
+    const tier = doc.querySelector("#game-serp .serp-mode-row .diff-btn[data-tier=\"easy\"]");
+    assert.equal(tier.getAttribute("aria-pressed"), "false", "tier buttons unlit in P&P");
+  });
+
+  it("clicking a game-page tier returns to bot mode and syncs both rows", () => {
+    doc.querySelector("#game-serp .serp-mode-row .diff-btn[data-tier=\"hard\"]").click();
+    assert.equal(doc.getElementById("serp-turn-band").hidden, true, "turn band hidden in bot mode");
+    assert.equal(
+      doc.getElementById("serp-pnp-btn-game").getAttribute("aria-pressed"),
+      "false", "game P&P unlit",
+    );
+    assert.equal(
+      doc.getElementById("serp-pnp-btn").getAttribute("aria-pressed"),
+      "false", "hub P&P unlit",
+    );
+    const gameHard = doc.querySelector("#game-serp .serp-mode-row .diff-btn[data-tier=\"hard\"]");
+    const hubHard = doc.querySelector("#serp-difficulty .diff-btn[data-tier=\"hard\"]");
+    assert.equal(gameHard.getAttribute("aria-pressed"), "true", "game Hard lit");
+    assert.equal(hubHard.getAttribute("aria-pressed"), "true", "hub Hard mirrors the tier");
+    assert.match(
+      doc.getElementById("serp-status").textContent,
+      /Bone to move/, "bot-mode status, fresh round",
+    );
+  });
+});
+
 describe("boot smoke: plain home boot still shows home", () => {
   let env;
   let doc;
