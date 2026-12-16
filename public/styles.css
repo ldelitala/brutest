@@ -150,6 +150,46 @@ h2 {
   letter-spacing: 0.12em;
   color: var(--muted);
 }
+/* DR-17: segmented IT | EN language pill — right of the player chip.
+   Dark container, 1px border; the active side lights blood red (.lang-on). */
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lang-toggle {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--bone);
+  background: var(--chrome);
+  font-family: var(--mono);
+}
+.lang-toggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--bone-dim);
+  font: inherit;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.lang-toggle button.lang-on {
+  background: var(--blood);
+  color: var(--bone);
+}
+.lang-toggle button:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: -2px;
+}
+.lang-sep {
+  align-self: center;
+  color: var(--bone-dim);
+  font-size: 11px;
+  user-select: none;
+}
 .who i {
   width: 30px;
   height: 30px;

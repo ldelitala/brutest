@@ -66,7 +66,7 @@ describe("DR-14 S-2 Scores page (source contract)", () => {
   });
 
   it("shows an empty-state row per empty board", () => {
-    assert.match(app, /No scores yet/, "empty-state message rendered");
+    assert.match(app, /t\("scores\.empty"\)/, "empty-state message rendered via i18n key");
   });
 
   it("reset clears only that game, persists, and re-renders", () => {
