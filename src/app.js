@@ -14,7 +14,7 @@ import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
 import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
-import { play, gamePlay, setMuted, isMuted } from "./sound.js";
+import { play, gamePlay, playCue, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
 import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
@@ -181,6 +181,10 @@ function playMenu() {
 function playNav() {
   play("nav");
 }
+function gridPan(col, cols) {
+  if (cols <= 1) return 0;
+  return ((col / (cols - 1)) - 0.5) * 1.1;
+}
 // ---- Leaderboard (named, persistent) ----
 const highscoreBody = document.getElementById("highscore-body");
 let leaderboard = readLeaderboard();
@@ -207,6 +211,7 @@ function maybeScoreMoment(game, result, humanDiscs) {
   const score = scoreFor(game, result, humanDiscs);
   if (!qualifies(highScores[game], score)) return;
   scoreMoment = { game, score, typed: null }; // typed: live initials draft, survives repaints (T-86)
+  playCue("fanfare", game, { variant: "highscore", delay: 0.42 });
 }
 
 // Build the celebration UI into a game's status banner: text, an auto-
@@ -236,7 +241,7 @@ function renderScoreMoment(el, game, rerender) {
   saveBtn.className = "score-save-btn";
   saveBtn.textContent = t("btn.save");
   saveBtn.addEventListener("click", () => {
-    play("menu");
+    play("fanfare", null, undefined, game, { variant: "save" });
     const initials = sanitizeInitials(input.value);
     const moment = scoreMoment;
     scoreMoment = null; // Save/Cancel only; an empty field skips the entry
@@ -313,6 +318,7 @@ function evaluateDaily(match) {
   writeDaily(daily);
   writeLeaderboard(leaderboard);
   achievements = unlockDailyBadge(achievements);
+  playCue("fanfare", daily.game, { variant: "daily", delay: 0.52 });
   renderDaily();
   renderHighScores();
   renderAchievements();
@@ -488,14 +494,14 @@ function renderIdentity() {
 
 avatarOptionEls.forEach((btn) => {
   btn.addEventListener("click", () => {
-    play("menu");
+    playCue("menu", null, { variant: "toggle", on: true });
     identityAvatar = btn.dataset.avatar;
     renderIdentity();
   });
 });
 
 identitySaveBtn.addEventListener("click", () => {
-  play("menu");
+  playCue("fanfare", null, { variant: "profile" });
   const name = profileNameEl.value.trim();
   identity = writeIdentity({
     name,
@@ -693,6 +699,7 @@ function flipCoin(onResult) {
   coin.style.animation = "none";
   void coin.offsetWidth; // restart the tumble
   coin.style.animation = `coin-tumble ${duration}ms linear`;
+  playCue("coin", null, { phase: "toss" });
 
   coinTimer = setTimeout(() => {
     coinTimer = null;
@@ -701,6 +708,7 @@ function flipCoin(onResult) {
     label.textContent = t("coin.start", { p: winner });
     coin.classList.add("coin-land");
     coin.classList.add(winner === "X" ? "land-x" : "land-o");
+    playCue("coin", null, { phase: "land", winner });
     setTimeout(() => {
       overlay.hidden = true;
       onResult(winner);
@@ -708,11 +716,15 @@ function flipCoin(onResult) {
   }, duration);
 }
 
-function settleTtt(moveGame) {
+function settleTtt(moveGame, moveIdx = null) {
   // In bot mode the human is X: a bot win is a defeat, not a celebration.
   if (moveGame.winner) gamePlay(botMode && moveGame.winner === "O" ? "loss" : "win", "ttt");
   else if (moveGame.draw) gamePlay("draw", "ttt");
-  else gamePlay("move", "ttt");
+  else {
+    const pan = typeof moveIdx === "number" ? gridPan(moveIdx % 3, 3) : 0;
+    const side = moveGame.turn === "X" ? "O" : "X";
+    playCue("move", "ttt", { pan, side, tension: infectionLevel(moveGame) / 100 });
+  }
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
@@ -737,7 +749,7 @@ function tttBotTurn() {
     if (botIdx !== null) {
       game = playMove(game, botIdx);
       tttMoves.push(botIdx);
-      settleTtt(game);
+      settleTtt(game, botIdx);
       saveTtt();
     }
     render();
@@ -750,7 +762,7 @@ function handleCellClick(index) {
   if (botMode && game.turn !== "X") return; // human is X; bot owns O
   game = playMove(game, index);
   tttMoves.push(index);
-  settleTtt(game);
+  settleTtt(game, index);
   tttBotTurn();
   saveTtt();
   render();
@@ -760,7 +772,11 @@ function addMatch(match) {
   history = recordMatch(history, match);
   persistHistory();
   evaluateDaily(match);
+  const prevUnlocked = achievements.unlocked.length;
   achievements = evaluateMatch(achievements, match);
+  if (achievements.unlocked.length > prevUnlocked) {
+    playCue("fanfare", null, { variant: "badge", delay: 0.68 });
+  }
   writeAchievements(achievements);
   renderAchievements();
   renderHistory();
@@ -782,8 +798,8 @@ function recordTttMatch() {
   }));
 }
 
-function startTttRound() {
-  play("menu");
+function startTttRound({ skipMenu = false } = {}) {
+  if (!skipMenu) play("menu");
   scoreMoment = null; // an unclaimed score moment never survives a new round
   flipCoin((winner) => {
     startingPlayer = winner;
@@ -796,12 +812,13 @@ function startTttRound() {
   });
 }
 
-newRoundBtn.addEventListener("click", startTttRound);
+newRoundBtn.addEventListener("click", () => startTttRound());
 
 resetScoresBtn.addEventListener("click", () => {
+  playCue("menu", null, { variant: "reset" });
   scores = createScoreboard();
   streaks = createStreak();
-  startTttRound();
+  startTttRound({ skipMenu: true });
 });
 
 function renderMute(muted) {
@@ -816,15 +833,15 @@ muteToggleEl.addEventListener("click", () => {
   const muted = !isMuted();
   setMuted(muted);
   renderMute(muted);
-  if (!muted) play("menu"); // confirmation blip when sound comes back on
+  if (!muted) playCue("menu", null, { variant: "toggle", on: true }); // confirmation blip when sound comes back on
 });
 
 // ---- Initial mute state from persisted storage ----
 renderMute(isMuted());
 
 botToggleEl.addEventListener("click", () => {
-  play("menu");
   botMode = !botMode;
+  playCue("menu", null, { variant: "toggle", on: botMode });
   botToggleEl.setAttribute("aria-pressed", String(botMode));
   botToggleEl.textContent = botMode ? t("bot.on") : t("bot.off");
   if (botMode && game.winner === null && !game.draw && game.turn === "O") {
@@ -1020,6 +1037,8 @@ function othRender() {
 // high scores, sounds, pass note).
 function othPlay(row, col) {
   const mover = othGame.turn;
+  const flips = flipsFor(othGame.board, row, col, mover).length;
+  const pan = gridPan(col, 8);
   const next = placeDisc(othGame, row, col);
   othPrevBoard = othGame.board;
   othGame = next;
@@ -1035,11 +1054,12 @@ function othPlay(row, col) {
     if (othGame.winner) gamePlay(othBotMode && othGame.winner === "O" ? "loss" : "win", "oth");
     else gamePlay("draw", "oth");
   } else {
-    gamePlay("move", "oth");
+    playCue("move", "oth", { flips, pan, side: mover });
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
     othNote = { a: skipped, b: mover };
+    playCue("pass", "oth", { pan, delay: 0.24 });
   }
   saveOth();
 }
@@ -1110,7 +1130,7 @@ othNewRoundBtn.addEventListener("click", () => {
 });
 
 othResetScoresBtn.addEventListener("click", () => {
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   scoreMoment = null;
   othScores = createOthelloScoreboard();
   othStreaks = createStreak();
@@ -1240,32 +1260,32 @@ continueSerpBtn.addEventListener("click", () => {
 
 discardTttBtn.addEventListener("click", () => {
   if (clutch.tugRow(savedTttEl)) return;
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   clearSlot("tic-tac-toe");
   renderSaved();
 });
 discardCf4Btn.addEventListener("click", () => {
   if (clutch.tugRow(savedCf4El)) return;
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   clearSlot("connect-four");
   renderSaved();
 });
 discardOthBtn.addEventListener("click", () => {
   if (clutch.tugRow(savedOthEl)) return;
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   clearSlot("othello");
   renderSaved();
 });
 discardSerpBtn.addEventListener("click", () => {
   if (clutch.tugRow(savedSerpEl)) return;
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   clearSlot("serpents");
   renderSaved();
 });
 
 othBotToggleEl.addEventListener("click", () => {
-  play("menu");
   othBotMode = !othBotMode;
+  playCue("menu", null, { variant: "toggle", on: othBotMode });
   othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
   othBotToggleEl.textContent = othBotMode ? t("bot.on") : t("bot.off");
   if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
@@ -1439,11 +1459,18 @@ function serpRender() {
 function handleSerpClick(idx) {
   if (demoState) return;
   const mySide = serpRoundPnp === "pnp" ? serpGame.turn : "bone";
+  const prevSel = serpSel;
   const tap = serpTapAction(serpGame, serpSel, idx, mySide);
   serpSel = tap.sel;
   if (tap.move) {
     serpPlay(tap.move);
     return;
+  }
+  if (tap.sel !== prevSel) {
+    playCue("select", "serp", {
+      deselect: tap.sel === null,
+      pan: gridPan(idx % 8, 8),
+    });
   }
   serpRender();
 }
@@ -1457,11 +1484,14 @@ function serpPlay(mv) {
   } catch {
     return; // illegal move: ignore
   }
+  const mover = serpGame.turn;
   serpGame = next;
   serpSel = null;
   serpMoves.push(mv.to);
   serpSnapMoves.push({ from: mv.from, to: mv.to });
-  gamePlay("move", "serp");
+  const pan = gridPan(mv.to % 8, 8);
+  if (mv.capture !== null) playCue("capture", "serp", { pan, side: mover });
+  else playCue("move", "serp", { pan, side: mover });
   const status = serpGetStatus(serpGame);
   if (status.winner) {
     if (serpRoundPnp === "pnp") serpSettlePnp(status);
@@ -1534,7 +1564,9 @@ function serpBotTurn() {
       serpGame = serpApplyMove(serpGame, mv);
       serpMoves.push(mv.to);
       serpSnapMoves.push({ from: mv.from, to: mv.to });
-      play("move");
+      const pan = gridPan(mv.to % 8, 8);
+      if (mv.capture !== null) playCue("capture", "serp", { pan, side: "blood" });
+      else playCue("move", "serp", { pan, side: "blood" });
       const next = serpGetStatus(serpGame);
       if (next.winner) serpSettle(next);
     }
@@ -1832,10 +1864,14 @@ function spawnCf4SkullDrop(cellEl, row) {
   });
 }
 
-function settleCf4(moveGame) {
+function settleCf4(moveGame, col = null, row = -1) {
   if (moveGame.winner) gamePlay(cf4BotMode && moveGame.winner === "O" ? "loss" : "win", "cf4");
   else if (moveGame.draw) gamePlay("draw", "cf4");
-  else gamePlay("move", "cf4");
+  else {
+    const pan = typeof col === "number" ? gridPan(col, CF4_COLS) : 0;
+    const side = moveGame.turn === "X" ? "O" : "X";
+    playCue("move", "cf4", { pan, dropRow: row, side });
+  }
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
@@ -1860,7 +1896,7 @@ function cf4BotTurn() {
     if (botCol !== null) {
       cf4Game = dropDisc(cf4Game, botCol);
       cf4Moves.push(botCol);
-      settleCf4(cf4Game);
+      settleCf4(cf4Game, botCol, topmostFilledRow(cf4Game.board, botCol));
       saveCf4();
     }
     renderCf4();
@@ -1873,7 +1909,7 @@ function handleCf4Drop(col) {
   if (cf4BotMode && cf4Game.turn !== "X") return; // human is X; bot owns O
   cf4Game = dropDisc(cf4Game, col);
   cf4Moves.push(col);
-  settleCf4(cf4Game);
+  settleCf4(cf4Game, col, topmostFilledRow(cf4Game.board, col));
   cf4BotTurn();
   saveCf4();
   renderCf4();
@@ -1895,8 +1931,8 @@ function recordCf4Match() {
   }));
 }
 
-function startCf4Round() {
-  play("menu");
+function startCf4Round({ skipMenu = false } = {}) {
+  if (!skipMenu) play("menu");
   scoreMoment = null; // an unclaimed score moment never survives a new round
   flipCoin((winner) => {
     cf4StartingPlayer = winner;
@@ -1910,17 +1946,18 @@ function startCf4Round() {
   });
 }
 
-cf4NewRoundBtn.addEventListener("click", startCf4Round);
+cf4NewRoundBtn.addEventListener("click", () => startCf4Round());
 
 cf4ResetScoresBtn.addEventListener("click", () => {
+  playCue("menu", null, { variant: "reset" });
   cf4Scores = createCf4Scoreboard();
   cf4Streaks = createStreak();
-  startCf4Round();
+  startCf4Round({ skipMenu: true });
 });
 
 cf4BotToggleEl.addEventListener("click", () => {
-  play("menu");
   cf4BotMode = !cf4BotMode;
+  playCue("menu", null, { variant: "toggle", on: cf4BotMode });
   cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
   cf4BotToggleEl.textContent = cf4BotMode ? t("bot.on") : t("bot.off");
   if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
@@ -2027,11 +2064,12 @@ const DEMO_GAMES = {
     step: (next, prev) => {
       othPrevBoard = prev.board;
       othGame = next;
-      demoSound(next);
+      demoSound(next, prev);
       if (!(next.winner || next.draw) && next.turn === prev.turn) {
         const mover = next.turn;
         const skipped = mover === "X" ? "O" : "X";
         othNote = { a: skipped, b: mover };
+        playCue("pass", "oth", { delay: 0.24 });
       } else {
         othNote = null;
       }
@@ -2060,14 +2098,25 @@ const DEMO_GAMES = {
   },
 };
 
+function countBoardFlips(prevBoard, nextBoard) {
+  if (!prevBoard || !nextBoard) return 0;
+  let flips = 0;
+  for (let i = 0; i < nextBoard.length; i++) {
+    if (prevBoard[i] !== null && prevBoard[i] !== nextBoard[i]) flips += 1;
+  }
+  return flips;
+}
+
 // Move/win/draw feedback while a demo plays (read-only: no recording).
-function demoSound(game) {
+function demoSound(game, prev = null) {
   // Serpents carries no winner/draw flags; the status call decides.
   if (game.kind === "serp") {
     gamePlay(serpGetStatus(game).winner ? "win" : "move", "serp");
   } else if (game.winner) gamePlay("win", game.kind);
   else if (game.draw) gamePlay("draw", game.kind);
-  else gamePlay("move", game.kind);
+  else if (game.kind === "oth" && prev?.board) {
+    playCue("move", "oth", { flips: countBoardFlips(prev.board, game.board) });
+  } else gamePlay("move", game.kind);
 }
 
 function demoEls(key) {
@@ -2247,7 +2296,7 @@ for (const { key: game } of HIGHSCORE_GAMES) {
   const resetBtn = document.getElementById(`scores-reset-${game}`);
   if (!resetBtn) continue;
   resetBtn.addEventListener("click", () => {
-    play("menu");
+    playCue("menu", null, { variant: "reset" });
     highScores = resetTable(highScores, game);
     writeHighScores(highScores);
     renderScores();
@@ -2378,6 +2427,56 @@ function renderHistory() {
   }
 }
 
+function replayStepSound(kind, mv, prev, next) {
+  if (kind === "zom") {
+    const idx = mv < 0 ? ~mv : mv;
+    const pan = gridPan(idx % next.w, next.w);
+    if (mv < 0) playCue("flag", "zom", { flagged: next.flags.has(~mv), pan, quiet: true });
+    else if (next.status === "won") gamePlay("win", "zom");
+    else if (next.status === "lost") {
+      if (next.hit !== null) playCue("bite", "zom", { pan });
+      gamePlay("loss", "zom");
+    } else {
+      playCue("move", "zom", {
+        pan,
+        revealed: next.opened.size - prev.opened,
+        danger: zomCount(next, mv),
+        quiet: true,
+      });
+      if (next.infections.length > prev.infects) playCue("rumble", "zom", { pan, delay: 0.12 });
+    }
+    return;
+  }
+  if (kind === "ttt") {
+    const pan = gridPan(mv % 3, 3);
+    if (next.winner) gamePlay("win", "ttt");
+    else if (next.draw) gamePlay("draw", "ttt");
+    else playCue("move", "ttt", { pan, quiet: true });
+    return;
+  }
+  if (kind === "cf4") {
+    const pan = gridPan(mv, CF4_COLS);
+    if (next.winner) gamePlay("win", "cf4");
+    else if (next.draw) gamePlay("draw", "cf4");
+    else playCue("move", "cf4", { pan, dropRow: topmostFilledRow(next.board, mv), quiet: true });
+    return;
+  }
+  if (kind === "serp") {
+    const pan = gridPan(mv % 8, 8);
+    const captured = next.board.filter(Boolean).length < prev.count;
+    if (serpGetStatus(next).winner) gamePlay("win", "serp");
+    else playCue(captured ? "capture" : "move", "serp", { pan, quiet: true });
+    return;
+  }
+  const pan = gridPan(mv % 8, 8);
+  if (next.winner) gamePlay("win", "oth");
+  else if (next.draw) gamePlay("draw", "oth");
+  else {
+    playCue("move", "oth", { flips: countBoardFlips(prev.board, next.board), pan, quiet: true });
+    if (next.turn === prev.turn) playCue("pass", "oth", { pan, delay: 0.24 });
+  }
+}
+
 function replayMatch(id) {
   const match = history.matches.find((m) => m.id === id);
   if (!match) return;
@@ -2448,10 +2547,16 @@ function replayMatch(id) {
     const mv = match.moves[i];
     if (isOth) othPrevBoard = g.board;
     if (isZom) {
-      const infectsBefore = g.infections.length;
+      const zomPrev = { opened: g.opened.size, infects: g.infections.length };
       g = mv < 0 ? zomToggleFlag(g, ~mv) : zomOpen(g, mv, zomReplayPick);
-      if (g.infections.length > infectsBefore) zomReplayQ.shift();
+      if (g.infections.length > zomPrev.infects) zomReplayQ.shift();
+      replayStepSound("zom", mv, zomPrev, g);
     } else {
+      const prev = {
+        board: g.board,
+        turn: g.turn,
+        count: isSerp ? g.board.filter(Boolean).length : 0,
+      };
       g = isTtt
         ? playMove(g, mv)
         : isCf4
@@ -2459,6 +2564,7 @@ function replayMatch(id) {
           : isSerp
             ? serpReplayStep(g, mv)
             : placeDisc(g, Math.floor(mv / 8), mv % 8);
+      replayStepSound(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : "oth", mv, prev, g);
     }
     i++;
     if (isTtt) {
@@ -2481,7 +2587,7 @@ function replayMatch(id) {
 }
 
 clearHistoryBtn.addEventListener("click", () => {
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   if (replayTimer) {
     clearInterval(replayTimer);
     replayTimer = null;
@@ -2784,12 +2890,29 @@ function zomRender() {
 
 function zomTap(i) {
   if (zomGame.status !== "playing") return;
+  const openedBefore = zomGame.opened.size;
+  const infectsBefore = zomGame.infections.length;
   zomMoves.push(i);
   zomOpen(zomGame, i);
   const s = zomGame;
+  const pan = gridPan(i % s.w, s.w);
+  const openedDelta = s.opened.size - openedBefore;
+  const rumbled = s.infections.length > infectsBefore;
   if (s.status === "won") gamePlay("win", "zom");
-  else if (s.status === "lost") gamePlay("loss", "zom");
-  else gamePlay("move", "zom");
+  else if (s.status === "lost") {
+    if (s.hit !== null) playCue("bite", "zom", { pan });
+    else playCue("rumble", "zom", { pan, critical: true });
+    gamePlay("loss", "zom");
+  } else {
+    playCue("move", "zom", {
+      pan,
+      revealed: openedDelta,
+      danger: zomCount(s, i),
+    });
+    if (rumbled) {
+      playCue("rumble", "zom", { pan, delay: 0.12 });
+    }
+  }
   if (s.status === "won" || s.status === "lost") {
     // DR-16 S-2: a win ranks the human; a loss counts the city as played with
     // no win (the Rival takes the O side). The demo loss never gets here.
@@ -2822,7 +2945,10 @@ function zomFlag(i) {
   if (zomGame.status !== "playing") return;
   zomToggleFlag(zomGame, i);
   zomMoves.push(~i); // negative marker: replay quarantines the cell, not opens it
-  play("menu");
+  playCue("flag", "zom", {
+    flagged: zomGame.flags.has(i),
+    pan: gridPan(i % zomGame.w, zomGame.w),
+  });
   zomRender();
 }
 
@@ -2851,6 +2977,7 @@ zomBannerEl.addEventListener("click", (e) => {
 zomDemoBtn.addEventListener("click", () => {
   if (zomGame.status !== "playing") return;
   zomDemoLose(zomGame);
+  playCue("rumble", "zom", { critical: true });
   gamePlay("loss", "zom");
   zomRender();
 });
@@ -2864,8 +2991,8 @@ function zomSetFlagMode(on) {
   zomFlagBadgeEl.hidden = !on;
 }
 zomFlagBtn.addEventListener("click", () => {
-  play("menu");
   zomSetFlagMode(!zomFlagMode);
+  playCue("menu", null, { variant: "toggle", on: zomFlagMode });
 });
 
 function selectZomTier(tier) {
