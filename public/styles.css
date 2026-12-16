@@ -1849,6 +1849,24 @@ a.btn {
 .svd-clocks .clock-dama.on b {
   color: #9fce5a;
 }
+/* S-3 mode row: Bot vs Pass & Play toggle (mirrors the serpents mode row). */
+.svd-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.svd-mode-row .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  text-align: center;
+}
+.svd-mode-row .mode-btn {
+  width: auto; /* undo .mode-btn's full-width hub layout: the toggle sits inline */
+}
 /* Time-control picker: the pre-match control trio beside New Match. */
 .svd-time {
   display: flex;

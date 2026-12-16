@@ -56,6 +56,8 @@ import {
   isDark as svdIsDark,
   other as svdOther,
 } from "./svd.js";
+import { svdBotMove, SVD_BOT_DELAY_MS } from "./svd-bot.js";
+import { getSvdMode, setSvdMode } from "./svd-mode.js";
 import {
   createClock,
   formatClockMs,
@@ -208,6 +210,7 @@ const HIGHSCORE_GAMES = [
   { key: "oth" },
   { key: "serp" },
   { key: "zom" },
+  { key: "svd" },
 ];
 
 // ---- Arcade high-score moment (DR-14 S-1) ----
@@ -1684,7 +1687,9 @@ serpRender();
 // Hot-seat duel on one board: chess army vs checkers discs, coin-flip opener,
 // asymmetric wins (chess: wipe every disc; dama: capture the King). The S-2
 // chess clock (src/svd-clock.js) runs both panels, flag fall = loss; the time
-// control is picked pre-match and remembered. No bot yet (S-3); no save slot
+// control is picked pre-match and remembered. S-3: the greedy bot owns the
+// Draughts side behind a Bot/Pass & Play toggle, and bot wins land on the
+// high-score board; no save slot
 // (D7 defers save & resume).
 const svdBoardEl = document.getElementById("svd-board");
 const svdStatusEl = document.getElementById("svd-status");
@@ -1701,6 +1706,7 @@ const svdClockDamaEl = document.getElementById("svd-clock-dama");
 const svdClockChessMsEl = document.getElementById("svd-clock-chess-ms");
 const svdClockDamaMsEl = document.getElementById("svd-clock-dama-ms");
 const svdTimeBtns = [...document.querySelectorAll("#svd-time .time-btn")];
+const svdModeBtns = [...document.querySelectorAll("#svd-mode .mode-btn")];
 
 // Chess glyph set (Apple Symbols): the pieces are bone figures on the board.
 const SVD_GLYPHS = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♘", P: "♟" };
@@ -1714,6 +1720,15 @@ let svdWasOver = false; // win/lose moment gate (DR-12)
 let svdClockTc = loadTimeControl(localStorage);
 let svdClock = createClock(svdClockTc);
 let svdClockLast = null;
+
+// S-3 The Bot: human always plays CHESS (bottom); the bot owns DAMA. The mode
+// ("bot" | "pnp") persists under its own storage key and a mode change
+// re-deals the match. svdBotTimer paces the bot ~SVD_BOT_DELAY_MS behind the
+// human; chain links re-arm through the same timer.
+let svdMode = getSvdMode();
+let svdBotTimer = null;
+const svdBotTurnNow = () =>
+  svdMode === "bot" && svdGetStatus(svdGame).winner === null && svdClock.flagFallen() === null && svdGame.turn === "dama";
 
 function svdSyncTimePicker() {
   for (const btn of svdTimeBtns) {
@@ -1739,8 +1754,13 @@ function svdStartRound() {
   svdClockLast = null;
   svdSel = null;
   svdWasOver = false;
+  if (svdBotTimer) {
+    clearTimeout(svdBotTimer);
+    svdBotTimer = null;
+  }
   svdSyncTimePicker();
   svdRender();
+  svdMaybeBot(); // a bot-owned coin flip answers itself
 }
 
 function svdRender() {
@@ -1756,6 +1776,7 @@ function svdRender() {
       ? svdLegalMoves(svdGame).filter((m) => m.from === svdSel)
       : [];
   const legalTo = new Map(selMoves.map((m) => [m.to, m]));
+  const botUp = svdBotTurnNow(); // bot mode, draughts to move: the human waits
 
   svdBoardEl.innerHTML = "";
   for (let i = 0; i < 64; i++) {
@@ -1781,7 +1802,7 @@ function svdRender() {
       }
       button.appendChild(piece);
     }
-    button.disabled = over;
+    button.disabled = over || botUp;
     button.addEventListener("click", () => handleSvdClick(i));
     svdBoardEl.appendChild(button);
   }
@@ -1807,12 +1828,20 @@ function svdRender() {
     svdWinBandEl.hidden = false;
     svdWinBandEl.dataset.side = winner;
     svdBandTextEl.textContent = band;
-    if (!svdWasOver) winMoment(svdStatusEl);
+    if (!svdWasOver) {
+      winMoment(svdStatusEl);
+      // S-3: a finished BOT match lands on the high-score board, Serpents
+      // pattern — human = Chess = the X side; the bot never ranks. Pass &
+      // Play records nothing.
+      if (svdMode === "bot") recordHighScore("svd", winner === "chess" ? "X" : "O", true);
+    }
   } else {
     svdStatusEl.textContent =
       svdGame.chain !== null
         ? t("svd.status.chain")
-        : t("svd.status.turn", { side: svdSideName(svdGame.turn) });
+        : botUp
+          ? t("svd.status.bot", { side: svdSideName("dama") })
+          : t("svd.status.turn", { side: svdSideName(svdGame.turn) });
     svdStatusEl.dataset.tone = "active";
     svdWinBandEl.hidden = true;
   }
@@ -1824,6 +1853,7 @@ function svdRender() {
 // legal destination -> move; other taps clear. Chain: only the chained
 // piece's jumps are legal (engine), so the selection stays locked to it.
 function handleSvdClick(i) {
+  if (svdBotTurnNow()) return; // the bot owns the board while it thinks
   const tap = svdTapAction(svdGame, svdSel, i);
   svdSel = tap.sel;
   if (tap.move) {
@@ -1846,11 +1876,44 @@ function svdPlay(mv) {
   // move — the clock only sees its end), never after the flag or a win.
   if (!res.chainMore && !res.winner && svdClock.flagFallen() === null) svdClock.addIncrement(sideMoved);
   svdSel = res.chainMore ? mv.to : null; // the chain locks the piece
-  if (res.winner) gamePlay("win", "svd");
+  if (res.winner) gamePlay(res.winner === "chess" || svdMode === "pnp" ? "win" : "loss", "svd");
   svdRender();
+  svdMaybeBot(); // the human's move hands the turn to the bot (or the chain continues)
 }
 
 svdNewBtn.addEventListener("click", () => { play("menu"); svdStartRound(); });
+
+// S-3 The Bot: schedule the bot's next hop ~500ms behind. Chain links re-arm
+// through the same timer (after a bot move the turn is still "dama" while
+// the chain runs). Guards: Pass & Play, an over/flagged match, wrong turn.
+function svdMaybeBot() {
+  if (svdBotTimer !== null || !svdBotTurnNow()) return;
+  const timer = setTimeout(() => {
+    svdBotTimer = null;
+    if (typeof document === "undefined") return; // stub env torn down (node --test)
+    const mv = svdBotTurnNow() ? svdBotMove(svdGame) : null;
+    if (mv) svdPlay(mv); // repaint, sound, clock, chain re-arm
+  }, SVD_BOT_DELAY_MS);
+  timer.unref?.(); // no-op in browsers; lets `node --test` exit
+  svdBotTimer = timer;
+}
+
+// Mode toggle: Bot (human Chess vs the bot's Draughts) vs Pass & Play.
+// The choice persists under its own key; switching re-deals the match.
+function svdSetMode(mode) {
+  svdMode = mode;
+  setSvdMode(mode);
+  for (const btn of svdModeBtns) btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
+}
+for (const btn of svdModeBtns) {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.mode === svdMode) return;
+    play("menu");
+    svdSetMode(btn.dataset.mode);
+    svdStartRound();
+  });
+}
+svdSetMode(svdMode); // light the remembered mode at boot
 
 // Time-control picker (3+2 / 5+0 / 10+0): chosen pre-match, remembered in
 // storage, and starting a fresh match at the new pace.
@@ -3221,6 +3284,7 @@ function repaintAll() {
   othRender();
   serpRender();
   svdRender();
+  svdMaybeBot(); // a bot-owned opening flip (boot or language switch) answers itself
   zomSetLang(getLang());
   renderIdentity();
   renderScoreLabels();
