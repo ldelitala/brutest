@@ -146,6 +146,26 @@ describe("DR-20 S-2 — trophy poke (delegated behaviour)", () => {
 });
 
 describe("DR-20 S-2 — trophy poke (the motion, in CSS)", () => {
+  it("T-113: every badge sways constantly from the base state, staggered", () => {
+    assert.match(
+      css,
+      /\.trophy \{[^}]*animation: shelf-sway[^}]*infinite/,
+      "base sway is infinite, not click-only",
+    );
+    assert.match(
+      css,
+      /\.trophy:nth-child\([^)]*\) \{[^}]*animation-delay: -/,
+      "stagger delays keep the shelf from swaying in lockstep",
+    );
+    assert.match(
+      css,
+      /@keyframes shelf-sway \{[\s\S]*?rotate\(-[\d.]+deg\)[\s\S]*?rotate\([\d.]+deg\)/,
+      "slow gentle sway",
+    );
+    // The poke still overrides the sway: the click reaction stays the bigger motion.
+    assert.match(css, /\.trophy-earned\.poke \{\s*animation: rattle/);
+    assert.match(css, /\.trophy-locked\.poke \{\s*animation: sulk/);
+  });
   it("earned rattle: slow proud cycle, +/-2deg, tiny travel", () => {
     // Cycle = two alternate iterations: 1.2 s x 2 = 2.4 s (owner: much slower).
     assert.match(css, /\.trophy-earned\.poke \{\s*animation: rattle 1\.2s ease-in-out 2 alternate;/);

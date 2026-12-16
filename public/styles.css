@@ -1046,6 +1046,20 @@ h2 {
   background: var(--bg-2);
   padding: 10px;
   box-shadow: 4px 4px 0 var(--clot);
+  /* T-113: the shelf never sleeps — a slow, staggered sway runs constantly
+     from the base state. The .poke rattle/sulk shorthands (higher
+     specificity) still override it on a tap. */
+  animation: shelf-sway 5.2s ease-in-out infinite alternate;
+}
+.trophy:nth-child(2n) {
+  animation-delay: -1.7s;
+}
+.trophy:nth-child(3n) {
+  animation-delay: -3.4s;
+}
+@keyframes shelf-sway {
+  from { transform: rotate(-0.7deg) translateY(0); }
+  to { transform: rotate(0.7deg) translateY(-1px); }
 }
 .trophy-icon {
   width: 26px;
@@ -1171,10 +1185,11 @@ h2 {
 }
 
 /* ---------- DR-20 S-1: dock idle life (.idling) + press-and-hold (.riled) ----------
-   While Home sleeps: the Ledger's own right page turns in 3D around the spine
-   (a clone of the icon's page path — same silhouette, no rectangle), the
-   Sound arcs ripple outward staggered, and the Cabinet icon jiggles. A quiet
-   500ms press raises a one-shot .riled shot; quick taps keep their jobs. */
+   The Ledger's page turn and the Sound wave ripples run constantly from the
+   base state (T-113 — the cabinet never stops moving; the idle spell is no
+   longer the gate). The idle spell keeps the Cabinet jiggle and the graveyard
+   waking. A quiet 500ms press raises a one-shot .riled shot; quick taps keep
+   their jobs. */
 .ledger-flip {
   position: absolute;
   top: 12px;
@@ -1188,7 +1203,7 @@ h2 {
 .ledger-flip path {
   fill: var(--bg);
 }
-#history-btn.idling .ledger-flip {
+#history-btn .ledger-flip {
   opacity: 1;
   animation: ledger-page-flip 3.6s ease-in-out infinite;
 }
@@ -1200,10 +1215,10 @@ h2 {
 .wave {
   transform-origin: 20% 50%;
 }
-#mute-toggle.idling .wave-1 {
+#mute-toggle .wave-1 {
   animation: wave-ripple 2.8s ease-out infinite;
 }
-#mute-toggle.idling .wave-2 {
+#mute-toggle .wave-2 {
   animation: wave-ripple 2.8s ease-out 0.4s infinite;
 }
 @keyframes wave-ripple {
