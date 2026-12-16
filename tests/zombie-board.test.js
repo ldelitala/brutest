@@ -183,6 +183,13 @@ describe("zombie board — HUD, banners and controls", () => {
     assert.equal(blind.status, "lost", "a tap without the flag hits the zombie");
   });
 
+  it("the history record snapshots the starting horde, not the run-end city", () => {
+    assert.match(appSource, /initialZombies: \[\.\.\.zomInitialZombies\]/, "record uses the start-of-run snapshot");
+    assert.ok(!/initialZombies: \[\.\.\.zomGame\.zombies\]/.test(appSource), "no run-end snapshot");
+    const zomNew = appSource.slice(appSource.indexOf("function zomNew()"), appSource.indexOf("zomNewBtn.addEventListener"));
+    assert.match(zomNew, /zomInitialZombies = \[\.\.\.zomGame\.zombies\]/, "zomNew snapshots the fresh horde");
+  });
+
   it("strings default to Italian with EN ready in the same table", () => {
     assert.match(appSource, /const zomLang = "it"/, "language defaults to Italian");
     const table = appSource.slice(appSource.indexOf("const ZOM_T"), appSource.indexOf("const zomLang"));

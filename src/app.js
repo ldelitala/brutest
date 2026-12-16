@@ -1998,6 +1998,11 @@ let zomFlagMode = false;
 // toggles ride along as negative markers (~cell) so a replay never opens a
 // cell the player had flagged.
 let zomMoves = [];
+// The starting horde, snapshotted when the city is built. rumbles mutate
+// zomGame.zombies during the run, so the history record must ride along with
+// this snapshot, not the run-end set — otherwise the replay rebuilds the wrong
+// city with the infections baked in.
+let zomInitialZombies = [];
 const ZOM_BUILDINGS = [[2, 3], [2, 2], [3, 2], [1, 4]];
 
 // Defensive copy of a zombie state (the Sets mutate during a replay).
@@ -2171,7 +2176,7 @@ function recordZomMatch() {
     mode: TIER_LABEL[zomTier],
     sides: resolveSides(false, displayName(identity)),
     avatar: identityAvatar,
-    initialZombies: [...zomGame.zombies],
+    initialZombies: [...zomInitialZombies],
   }));
 }
 
@@ -2187,6 +2192,7 @@ function zomNew() {
   scoreMoment = null; // an unclaimed score moment never survives a new city
   zomMoves = [];
   zomGame = createZomGame(zomTier);
+  zomInitialZombies = [...zomGame.zombies];
   zomRender();
 }
 
