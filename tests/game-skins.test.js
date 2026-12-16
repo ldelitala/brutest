@@ -94,7 +94,7 @@ describe("DR-12 game skins — shared constraints", () => {
     for (const block of css.split("}")) {
       if (!block.includes("var(--rot)")) continue;
       assert.ok(
-        /\.(zed|eye|horde|zombie|zom|board-zom|zhead|gravestone|stone|foot-line|infection|meter)/.test(block),
+        /\.(zed|clutch-zed|eye|horde|zombie|zom|board-zom|zhead|gravestone|stone|foot-line|infection|meter)/.test(block),
         `--rot leaked outside zombie context: ${block.slice(0, 120)}`,
       );
     }

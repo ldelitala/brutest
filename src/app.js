@@ -13,12 +13,16 @@ import { botMove } from "./bot.js";
 import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
-import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
-import { play, gamePlay, setMuted, isMuted } from "./sound.js";
+import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash, hashScrollTarget } from "./nav.js";
+import { play, gamePlay, playCue, setMuted, isMuted } from "./sound.js";
+import { createMusicPlayer, isMusicOn, setMusicOn } from "./music.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
-import { readIdentity, writeIdentity, displayName, initialsOf, AVATARS, DEFAULT_PLAYER_NAME } from "./identity.js";
+import { readIdentity, writeIdentity, displayName, initialsOf, isAvatar, DEFAULT_PLAYER_NAME } from "./identity.js";
+import { ZOMBIE_PACK, PACK_IDS, PACK_PATH } from "./icons-pack.js";
 import { readSeason, writeSeason, seasonIdFromDate, applySeasonRollover, seasonLabel } from "./season.js";
+import { initGreeting } from "./greeting.js";
+import { renderChampionShrine } from "./tombstone.js";
 import { readDaily, writeDaily, refreshDaily, isDailyComplete, grantDailyReward, gameLabel, modeLabel, MODE_HVH } from "./daily.js";
 import {
   readAchievements,
@@ -84,7 +88,9 @@ import {
   remaining as zomRemaining,
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
-import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
+import { initShellFx, initZombieHops, initIdleLife, winMoment, fxEnabled, prefersReducedMotion, shake, burstAtElement } from "./fx.js";
+import { renderTicker, dayRng, initCodewordFx, initTrophyPoke } from "./sparks.js";
+import { initClutch } from "./clutch.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2, DR-18 S-3) ----
@@ -150,6 +156,10 @@ const navViews = [
   { id: "scores", type: "scores" },
 ];
 let nav = createNav(navViews);
+// T-115: generative soundtrack — calm "crypt" theme on Home/Ledger/Scores,
+// faster "hunt" theme in each game (own key per game). Silenced by the master
+// Sound mute and the dock Music toggle; starts on the first tap (autoplay).
+const music = createMusicPlayer({ isSilenced: () => isMuted() });
 
 const viewEls = {
   home: homePageEl,
@@ -178,6 +188,7 @@ function show(view) {
   for (const [id, el] of Object.entries(viewEls)) {
     el.hidden = !isActive(nav, id);
   }
+  music.setView(view);
   if (isActive(nav, "history")) renderHistory();
   if (isActive(nav, "scores")) renderScores();
   if (isActive(nav, "home")) {
@@ -199,6 +210,10 @@ function playMenu() {
 }
 function playNav() {
   play("nav");
+}
+function gridPan(col, cols) {
+  if (cols <= 1) return 0;
+  return ((col / (cols - 1)) - 0.5) * 1.1;
 }
 // ---- Leaderboard (named, persistent) ----
 const highscoreBody = document.getElementById("highscore-body");
@@ -227,6 +242,7 @@ function maybeScoreMoment(game, result, humanDiscs) {
   const score = scoreFor(game, result, humanDiscs);
   if (!qualifies(highScores[game], score)) return;
   scoreMoment = { game, score, typed: null }; // typed: live initials draft, survives repaints (T-86)
+  playCue("fanfare", game, { variant: "highscore", delay: 0.42 });
 }
 
 // Build the celebration UI into a game's status banner: text, an auto-
@@ -256,7 +272,7 @@ function renderScoreMoment(el, game, rerender) {
   saveBtn.className = "score-save-btn";
   saveBtn.textContent = t("btn.save");
   saveBtn.addEventListener("click", () => {
-    play("menu");
+    play("fanfare", null, undefined, game, { variant: "save" });
     const initials = sanitizeInitials(input.value);
     const moment = scoreMoment;
     scoreMoment = null; // Save/Cancel only; an empty field skips the entry
@@ -333,6 +349,7 @@ function evaluateDaily(match) {
   writeDaily(daily);
   writeLeaderboard(leaderboard);
   achievements = unlockDailyBadge(achievements);
+  playCue("fanfare", daily.game, { variant: "daily", delay: 0.52 });
   renderDaily();
   renderHighScores();
   renderAchievements();
@@ -346,6 +363,17 @@ function evaluateDaily(match) {
 // (streak, won games, play-day run) survives reloads inside the same store.
 const trophyShelfEl = document.getElementById("trophy-shelf");
 let achievements = readAchievements();
+
+// ---- Champion tombstone (DR-20 S-3) ----
+// The stone between the leaderboard and the trophy shelf: crowned -> name +
+// week, tap opens the epitaph dialog; no champion -> empty soil. Rendered on
+// every repaint so the language switch swaps its strings too.
+const championTombEl = document.getElementById("champion-tomb");
+
+function renderChampion() {
+  if (!championTombEl) return;
+  renderChampionShrine(window, championTombEl, { season, highScores });
+}
 
 function renderAchievements() {
   if (!trophyShelfEl) return;
@@ -458,12 +486,14 @@ const identitySkipBtn = document.getElementById("identity-skip-btn");
 const profileAvatarEl = document.getElementById("profile-avatar");
 const profileNameEl = document.getElementById("profile-name");
 const identitySaveBtn = document.getElementById("identity-save-btn");
-const avatarOptionEls = document.querySelectorAll(".avatar-option");
+const profileCardEl = document.getElementById("profile");
+const profileFieldsEl = document.querySelector(".profile-fields");
 const topNameEl = document.getElementById("top-name");
 const topAvatarEl = document.getElementById("top-avatar");
+const whoChipEl = document.getElementById("who-chip");
 
 let identity = readIdentity();
-let identityAvatar = AVATARS.includes(identity.avatar) ? identity.avatar : "initials";
+let identityAvatar = isAvatar(identity.avatar) ? identity.avatar : "initials";
 let promptDismissed = false;
 
 // Procedural avatar marks only — initials text or inline bone/blood SVG, no
@@ -474,47 +504,184 @@ const AVATAR_MARKS = {
   blood: `<svg class="avatar-svg" viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path style="fill: var(--o)" d="M24 6 C33 18 39 26 39 33 a15 15 0 0 1 -30 0 C9 26 15 18 24 6 Z"/></svg>`,
 };
 
+function avatarMarkup(avatar, opts = {}) {
+  if (PACK_IDS.has(avatar)) {
+    // Zombie-pack mark (DR-22): CSS-masked SVG, recolored with the palette
+    // like the Othello tokens. Path is root-relative — ships in dist/ too.
+    const path = PACK_PATH(avatar);
+    const cls = opts.small ? "avatar-mark top-avatar-mark" : "avatar-mark";
+    return `<span class="${cls}" style="mask-image:url(${path});-webkit-mask-image:url(${path})"></span>`;
+  }
+  if (avatar === "initials") {
+    return AVATAR_MARKS.initials(initialsOf({ name: opts.name }));
+  }
+  return AVATAR_MARKS[avatar]; // legacy bone/blood stored identities
+}
+
 function renderAvatar() {
   if (!profileAvatarEl) return;
-  if (identityAvatar === "initials") {
-    const previewName = profileNameEl ? profileNameEl.value : identity.name;
-    profileAvatarEl.innerHTML = AVATAR_MARKS.initials(initialsOf({ name: previewName }));
-  } else {
-    profileAvatarEl.innerHTML = AVATAR_MARKS[identityAvatar];
-  }
+  const previewName = profileNameEl ? profileNameEl.value : identity.name;
+  profileAvatarEl.innerHTML = avatarMarkup(identityAvatar, { name: previewName });
 }
 
 function renderIdentity() {
   if (topNameEl) topNameEl.textContent = humanName();
-  if (topAvatarEl) topAvatarEl.textContent = initialsOf(identity);
+  // T-116: the top-right user icon carries the picked avatar — the pack mark
+  // (or initials), not the initials-only chip of the old top bar.
+  if (topAvatarEl) topAvatarEl.innerHTML = avatarMarkup(identityAvatar, { name: identity.name, small: true });
   const hasIdentity = identity.name.trim() !== "";
   if (identityPromptEl) identityPromptEl.hidden = hasIdentity || promptDismissed;
   if (profileNameEl) profileNameEl.value = identity.name;
-  avatarOptionEls.forEach((btn) => {
-    const active = btn.dataset.avatar === identityAvatar;
-    btn.setAttribute("aria-pressed", String(active));
-  });
+  for (const btn of avatarCellEls) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.avatar === identityAvatar));
+  }
   renderAvatar();
 }
 
-avatarOptionEls.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    play("menu");
-    identityAvatar = btn.dataset.avatar;
-    renderIdentity();
-  });
-});
+// ---- Zombie icon pack picker (DR-22, reworked in T-116) ----
+// The grid lives in the pack menu overlay (opened by the Zombie-pack button)
+// instead of an inline scrolling row. Manifest-driven: one button per
+// ZOMBIE_PACK entry, built at boot, with an "Initials" cell first so the
+// default mark stays reachable. A click applies instantly AND persists (the
+// menu closes on pick); unknown stored ids fall back to initials, so no cell
+// can be pre-pressed.
+const iconGridEl = document.getElementById("icon-grid");
+const packCountEl = document.getElementById("pack-count");
+const packMenuEl = document.getElementById("pack-menu");
+const packOpenBtn = document.getElementById("pack-open-btn");
+const packCloseBtn = document.getElementById("pack-menu-close");
+const packBackdropEl = document.querySelector(".pack-menu-backdrop");
+const avatarCellEls = [];
+let initialsCellLabelEl = null;
+let packMenuOpen = false;
 
-identitySaveBtn.addEventListener("click", () => {
-  play("menu");
-  const name = profileNameEl.value.trim();
+function persistIdentity() {
+  const name = profileNameEl ? profileNameEl.value.trim() : identity.name;
   identity = writeIdentity({
     name,
     avatar: identityAvatar,
     createdAt: identity.createdAt || new Date().toISOString(),
   });
+}
+
+function setPackMenu(open) {
+  packMenuOpen = open;
+  packMenuEl.hidden = !open;
+  // Focus contract: entering the dialog lands on Close (first stop), leaving
+  // returns to the button that opened it.
+  if (open) packCloseBtn.focus();
+  else packOpenBtn.focus();
+}
+
+function applyAvatar(id) {
+  identityAvatar = id;
+  persistIdentity();
   renderIdentity();
   renderScoreLabels();
+  if (packMenuOpen) setPackMenu(false);
+}
+
+if (iconGridEl) {
+  // Initials first: the default mark stays one click away without the old
+  // Initials/Bone/Blood label buttons (T-116).
+  const ini = document.createElement("button");
+  ini.type = "button";
+  ini.className = "icon-cell icon-cell-initials";
+  ini.dataset.avatar = "initials";
+  const iniLabel = t("hub.profile.avatar.initials");
+  ini.setAttribute("title", iniLabel);
+  ini.setAttribute("aria-label", iniLabel);
+  ini.setAttribute("aria-pressed", "false");
+  initialsCellLabelEl = document.createElement("span");
+  initialsCellLabelEl.className = "icon-cell-initials-label";
+  initialsCellLabelEl.textContent = iniLabel;
+  ini.appendChild(initialsCellLabelEl);
+  ini.addEventListener("click", () => {
+    // T-115 sound overhaul: the toggle blip (on-state) carries the pick.
+    playCue("menu", null, { variant: "toggle", on: true });
+    applyAvatar("initials");
+  });
+  iconGridEl.appendChild(ini);
+  avatarCellEls.push(ini);
+
+  for (const { id, name } of ZOMBIE_PACK) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "icon-cell";
+    btn.dataset.avatar = id;
+    btn.setAttribute("title", name);
+    btn.setAttribute("aria-label", name);
+    btn.setAttribute("aria-pressed", "false");
+    const mask = document.createElement("span");
+    mask.className = "icon-mask";
+    mask.style.maskImage = `url("${PACK_PATH(id)}")`;
+    mask.style.webkitMaskImage = `url("${PACK_PATH(id)}")`;
+    btn.appendChild(mask);
+    btn.addEventListener("click", () => {
+      playCue("menu", null, { variant: "toggle", on: true });
+      applyAvatar(id);
+    });
+    iconGridEl.appendChild(btn);
+    avatarCellEls.push(btn);
+  }
+}
+
+packOpenBtn.addEventListener("click", () => {
+  play("menu");
+  setPackMenu(true);
+});
+packCloseBtn.addEventListener("click", () => {
+  play("menu");
+  setPackMenu(false);
+});
+packBackdropEl.addEventListener("click", () => setPackMenu(false));
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && packMenuOpen) setPackMenu(false);
+});
+
+// The count badge carries the live manifest length ({count} interpolation),
+// so it cannot drift from the grid. Repainted on language change.
+function paintPackCount() {
+  if (packCountEl) packCountEl.textContent = t("hub.profile.pack.count", { count: ZOMBIE_PACK.length });
+  if (initialsCellLabelEl) {
+    const label = t("hub.profile.avatar.initials");
+    initialsCellLabelEl.textContent = label;
+    const cell = initialsCellLabelEl.parentElement;
+    if (cell) {
+      cell.setAttribute("title", label);
+      cell.setAttribute("aria-label", label);
+    }
+  }
+}
+paintPackCount();
+
+// ---- Collapsible profile card (T-116) ----
+// Once saved, the card folds down to its head so it never crowds the hub; the
+// top-right name/icon chip toggles it back open (from any view).
+function setProfileCollapsed(collapsed) {
+  profileCardEl.classList.toggle("collapsed", collapsed);
+  if (profileFieldsEl) profileFieldsEl.hidden = collapsed;
+}
+const profileSaved = () => identity.name.trim() !== "";
+setProfileCollapsed(profileSaved());
+
+whoChipEl.addEventListener("click", () => {
+  play("menu");
+  show("home");
+  const collapsed = profileCardEl.classList.contains("collapsed");
+  setProfileCollapsed(!collapsed);
+  if (!profileCardEl.classList.contains("collapsed")) profileCardEl.scrollIntoView({ block: "start" });
+});
+
+identitySaveBtn.addEventListener("click", () => {
+  // T-115 sound overhaul: the save fanfare, profile variant (develop side of
+  // the T-118 merge), with T-116's fold-away behaviour.
+  playCue("fanfare", null, { variant: "profile" });
+  persistIdentity();
+  renderIdentity();
+  renderScoreLabels();
+  // T-116: saving folds the card away; the top-right chip brings it back.
+  setProfileCollapsed(true);
 });
 
 identitySkipBtn.addEventListener("click", () => {
@@ -569,6 +736,7 @@ const scoreDrawsEl = document.getElementById("score-draws");
 const newRoundBtn = document.getElementById("new-round-btn");
 const resetScoresBtn = document.getElementById("reset-scores-btn");
 const muteToggleEl = document.getElementById("mute-toggle");
+const musicToggleEl = document.getElementById("music-toggle");
 const streakXEl = document.getElementById("streak-x");
 const streakOEl = document.getElementById("streak-o");
 const botToggleEl = document.getElementById("bot-toggle");
@@ -704,6 +872,7 @@ function flipCoin(onResult) {
   coin.style.animation = "none";
   void coin.offsetWidth; // restart the tumble
   coin.style.animation = `coin-tumble ${duration}ms linear`;
+  playCue("coin", null, { phase: "toss" });
 
   coinTimer = setTimeout(() => {
     coinTimer = null;
@@ -712,6 +881,7 @@ function flipCoin(onResult) {
     label.textContent = t("coin.start", { p: winner });
     coin.classList.add("coin-land");
     coin.classList.add(winner === "X" ? "land-x" : "land-o");
+    playCue("coin", null, { phase: "land", winner });
     setTimeout(() => {
       overlay.hidden = true;
       onResult(winner);
@@ -719,11 +889,15 @@ function flipCoin(onResult) {
   }, duration);
 }
 
-function settleTtt(moveGame) {
+function settleTtt(moveGame, moveIdx = null) {
   // In bot mode the human is X: a bot win is a defeat, not a celebration.
   if (moveGame.winner) gamePlay(botMode && moveGame.winner === "O" ? "loss" : "win", "ttt");
   else if (moveGame.draw) gamePlay("draw", "ttt");
-  else gamePlay("move", "ttt");
+  else {
+    const pan = typeof moveIdx === "number" ? gridPan(moveIdx % 3, 3) : 0;
+    const side = moveGame.turn === "X" ? "O" : "X";
+    playCue("move", "ttt", { pan, side, tension: infectionLevel(moveGame) / 100 });
+  }
   if (moveGame.winner || moveGame.draw) {
     scores = recordOutcome(scores, moveGame);
     streaks = recordResult(streaks, moveGame);
@@ -748,7 +922,7 @@ function tttBotTurn() {
     if (botIdx !== null) {
       game = playMove(game, botIdx);
       tttMoves.push(botIdx);
-      settleTtt(game);
+      settleTtt(game, botIdx);
       saveTtt();
     }
     render();
@@ -761,7 +935,7 @@ function handleCellClick(index) {
   if (botMode && game.turn !== "X") return; // human is X; bot owns O
   game = playMove(game, index);
   tttMoves.push(index);
-  settleTtt(game);
+  settleTtt(game, index);
   tttBotTurn();
   saveTtt();
   render();
@@ -771,7 +945,11 @@ function addMatch(match) {
   history = recordMatch(history, match);
   persistHistory();
   evaluateDaily(match);
+  const prevUnlocked = achievements.unlocked.length;
   achievements = evaluateMatch(achievements, match);
+  if (achievements.unlocked.length > prevUnlocked) {
+    playCue("fanfare", null, { variant: "badge", delay: 0.68 });
+  }
   writeAchievements(achievements);
   renderAchievements();
   renderHistory();
@@ -793,8 +971,8 @@ function recordTttMatch() {
   }));
 }
 
-function startTttRound() {
-  play("menu");
+function startTttRound({ skipMenu = false } = {}) {
+  if (!skipMenu) play("menu");
   scoreMoment = null; // an unclaimed score moment never survives a new round
   flipCoin((winner) => {
     startingPlayer = winner;
@@ -807,12 +985,13 @@ function startTttRound() {
   });
 }
 
-newRoundBtn.addEventListener("click", startTttRound);
+newRoundBtn.addEventListener("click", () => startTttRound());
 
 resetScoresBtn.addEventListener("click", () => {
+  playCue("menu", null, { variant: "reset" });
   scores = createScoreboard();
   streaks = createStreak();
-  startTttRound();
+  startTttRound({ skipMenu: true });
 });
 
 function renderMute(muted) {
@@ -827,15 +1006,31 @@ muteToggleEl.addEventListener("click", () => {
   const muted = !isMuted();
   setMuted(muted);
   renderMute(muted);
-  if (!muted) play("menu"); // confirmation blip when sound comes back on
+  music.sync();
+  if (!muted) playCue("menu", null, { variant: "toggle", on: true }); // confirmation blip when sound comes back on
 });
 
 // ---- Initial mute state from persisted storage ----
 renderMute(isMuted());
 
+// ---- Music toggle (T-115) ----
+function renderMusic(on) {
+  musicToggleEl.setAttribute("aria-pressed", String(on));
+  musicToggleEl.setAttribute("aria-label", on ? t("dock.music.aria") : t("dock.music.aria.on"));
+}
+
+musicToggleEl.addEventListener("click", () => {
+  const on = setMusicOn(!isMusicOn());
+  renderMusic(on);
+  music.sync();
+  if (on) playCue("menu", null, { variant: "toggle", on: true });
+});
+
+renderMusic(isMusicOn());
+
 botToggleEl.addEventListener("click", () => {
-  play("menu");
   botMode = !botMode;
+  playCue("menu", null, { variant: "toggle", on: botMode });
   botToggleEl.setAttribute("aria-pressed", String(botMode));
   botToggleEl.textContent = botMode ? t("bot.on") : t("bot.off");
   if (botMode && game.winner === null && !game.draw && game.turn === "O") {
@@ -1031,6 +1226,8 @@ function othRender() {
 // high scores, sounds, pass note).
 function othPlay(row, col) {
   const mover = othGame.turn;
+  const flips = flipsFor(othGame.board, row, col, mover).length;
+  const pan = gridPan(col, 8);
   const next = placeDisc(othGame, row, col);
   othPrevBoard = othGame.board;
   othGame = next;
@@ -1046,11 +1243,12 @@ function othPlay(row, col) {
     if (othGame.winner) gamePlay(othBotMode && othGame.winner === "O" ? "loss" : "win", "oth");
     else gamePlay("draw", "oth");
   } else {
-    gamePlay("move", "oth");
+    playCue("move", "oth", { flips, pan, side: mover });
   }
   if (!(othGame.winner || othGame.draw) && othGame.turn === mover) {
     const skipped = mover === "X" ? "O" : "X";
     othNote = { a: skipped, b: mover };
+    playCue("pass", "oth", { pan, delay: 0.24 });
   }
   saveOth();
 }
@@ -1121,7 +1319,7 @@ othNewRoundBtn.addEventListener("click", () => {
 });
 
 othResetScoresBtn.addEventListener("click", () => {
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   scoreMoment = null;
   othScores = createOthelloScoreboard();
   othStreaks = createStreak();
@@ -1201,6 +1399,13 @@ const discardCf4Btn = document.getElementById("discard-cf4");
 const discardOthBtn = document.getElementById("discard-oth");
 const discardSerpBtn = document.getElementById("discard-serp");
 
+// DR-20 S-4: the zombie clutch. Under `.clutch` each guard holds its saved
+// row: guard tap = the row's Continue, Discard = a tug (round persists).
+// Drop `.clutch` on #saved-games and tugRow defers to plain discard.
+const clutch = initClutch(savedGamesEl, {
+  reducedMotion: () => prefersReducedMotion(),
+});
+
 function renderSaved() {
   const hasTtt = readSlot("tic-tac-toe");
   const hasCf4 = readSlot("connect-four");
@@ -1243,29 +1448,33 @@ continueSerpBtn.addEventListener("click", () => {
 });
 
 discardTttBtn.addEventListener("click", () => {
-  play("menu");
+  if (clutch.tugRow(savedTttEl)) return;
+  playCue("menu", null, { variant: "reset" });
   clearSlot("tic-tac-toe");
   renderSaved();
 });
 discardCf4Btn.addEventListener("click", () => {
-  play("menu");
+  if (clutch.tugRow(savedCf4El)) return;
+  playCue("menu", null, { variant: "reset" });
   clearSlot("connect-four");
   renderSaved();
 });
 discardOthBtn.addEventListener("click", () => {
-  play("menu");
+  if (clutch.tugRow(savedOthEl)) return;
+  playCue("menu", null, { variant: "reset" });
   clearSlot("othello");
   renderSaved();
 });
 discardSerpBtn.addEventListener("click", () => {
-  play("menu");
+  if (clutch.tugRow(savedSerpEl)) return;
+  playCue("menu", null, { variant: "reset" });
   clearSlot("serpents");
   renderSaved();
 });
 
 othBotToggleEl.addEventListener("click", () => {
-  play("menu");
   othBotMode = !othBotMode;
+  playCue("menu", null, { variant: "toggle", on: othBotMode });
   othBotToggleEl.setAttribute("aria-pressed", String(othBotMode));
   othBotToggleEl.textContent = othBotMode ? t("bot.on") : t("bot.off");
   if (othBotMode && othGame.winner === null && !othGame.draw && othGame.turn === "O") {
@@ -1439,11 +1648,18 @@ function serpRender() {
 function handleSerpClick(idx) {
   if (demoState) return;
   const mySide = serpRoundPnp === "pnp" ? serpGame.turn : "bone";
+  const prevSel = serpSel;
   const tap = serpTapAction(serpGame, serpSel, idx, mySide);
   serpSel = tap.sel;
   if (tap.move) {
     serpPlay(tap.move);
     return;
+  }
+  if (tap.sel !== prevSel) {
+    playCue("select", "serp", {
+      deselect: tap.sel === null,
+      pan: gridPan(idx % 8, 8),
+    });
   }
   serpRender();
 }
@@ -1457,11 +1673,14 @@ function serpPlay(mv) {
   } catch {
     return; // illegal move: ignore
   }
+  const mover = serpGame.turn;
   serpGame = next;
   serpSel = null;
   serpMoves.push(mv.to);
   serpSnapMoves.push({ from: mv.from, to: mv.to });
-  gamePlay("move", "serp");
+  const pan = gridPan(mv.to % 8, 8);
+  if (mv.capture !== null) playCue("capture", "serp", { pan, side: mover });
+  else playCue("move", "serp", { pan, side: mover });
   const status = serpGetStatus(serpGame);
   if (status.winner) {
     if (serpRoundPnp === "pnp") serpSettlePnp(status);
@@ -1534,7 +1753,9 @@ function serpBotTurn() {
       serpGame = serpApplyMove(serpGame, mv);
       serpMoves.push(mv.to);
       serpSnapMoves.push({ from: mv.from, to: mv.to });
-      play("move");
+      const pan = gridPan(mv.to % 8, 8);
+      if (mv.capture !== null) playCue("capture", "serp", { pan, side: "blood" });
+      else playCue("move", "serp", { pan, side: "blood" });
       const next = serpGetStatus(serpGame);
       if (next.winner) serpSettle(next);
     }
@@ -2163,10 +2384,14 @@ function spawnCf4SkullDrop(cellEl, row) {
   });
 }
 
-function settleCf4(moveGame) {
+function settleCf4(moveGame, col = null, row = -1) {
   if (moveGame.winner) gamePlay(cf4BotMode && moveGame.winner === "O" ? "loss" : "win", "cf4");
   else if (moveGame.draw) gamePlay("draw", "cf4");
-  else gamePlay("move", "cf4");
+  else {
+    const pan = typeof col === "number" ? gridPan(col, CF4_COLS) : 0;
+    const side = moveGame.turn === "X" ? "O" : "X";
+    playCue("move", "cf4", { pan, dropRow: row, side });
+  }
   if (moveGame.winner || moveGame.draw) {
     cf4Scores = recordCf4Outcome(cf4Scores, moveGame);
     cf4Streaks = recordResult(cf4Streaks, moveGame);
@@ -2191,7 +2416,7 @@ function cf4BotTurn() {
     if (botCol !== null) {
       cf4Game = dropDisc(cf4Game, botCol);
       cf4Moves.push(botCol);
-      settleCf4(cf4Game);
+      settleCf4(cf4Game, botCol, topmostFilledRow(cf4Game.board, botCol));
       saveCf4();
     }
     renderCf4();
@@ -2204,7 +2429,7 @@ function handleCf4Drop(col) {
   if (cf4BotMode && cf4Game.turn !== "X") return; // human is X; bot owns O
   cf4Game = dropDisc(cf4Game, col);
   cf4Moves.push(col);
-  settleCf4(cf4Game);
+  settleCf4(cf4Game, col, topmostFilledRow(cf4Game.board, col));
   cf4BotTurn();
   saveCf4();
   renderCf4();
@@ -2226,8 +2451,8 @@ function recordCf4Match() {
   }));
 }
 
-function startCf4Round() {
-  play("menu");
+function startCf4Round({ skipMenu = false } = {}) {
+  if (!skipMenu) play("menu");
   scoreMoment = null; // an unclaimed score moment never survives a new round
   flipCoin((winner) => {
     cf4StartingPlayer = winner;
@@ -2241,17 +2466,18 @@ function startCf4Round() {
   });
 }
 
-cf4NewRoundBtn.addEventListener("click", startCf4Round);
+cf4NewRoundBtn.addEventListener("click", () => startCf4Round());
 
 cf4ResetScoresBtn.addEventListener("click", () => {
+  playCue("menu", null, { variant: "reset" });
   cf4Scores = createCf4Scoreboard();
   cf4Streaks = createStreak();
-  startCf4Round();
+  startCf4Round({ skipMenu: true });
 });
 
 cf4BotToggleEl.addEventListener("click", () => {
-  play("menu");
   cf4BotMode = !cf4BotMode;
+  playCue("menu", null, { variant: "toggle", on: cf4BotMode });
   cf4BotToggleEl.setAttribute("aria-pressed", String(cf4BotMode));
   cf4BotToggleEl.textContent = cf4BotMode ? t("bot.on") : t("bot.off");
   if (cf4BotMode && cf4Game.winner === null && !cf4Game.draw && cf4Game.turn === "O") {
@@ -2358,11 +2584,12 @@ const DEMO_GAMES = {
     step: (next, prev) => {
       othPrevBoard = prev.board;
       othGame = next;
-      demoSound(next);
+      demoSound(next, prev);
       if (!(next.winner || next.draw) && next.turn === prev.turn) {
         const mover = next.turn;
         const skipped = mover === "X" ? "O" : "X";
         othNote = { a: skipped, b: mover };
+        playCue("pass", "oth", { delay: 0.24 });
       } else {
         othNote = null;
       }
@@ -2391,14 +2618,25 @@ const DEMO_GAMES = {
   },
 };
 
+function countBoardFlips(prevBoard, nextBoard) {
+  if (!prevBoard || !nextBoard) return 0;
+  let flips = 0;
+  for (let i = 0; i < nextBoard.length; i++) {
+    if (prevBoard[i] !== null && prevBoard[i] !== nextBoard[i]) flips += 1;
+  }
+  return flips;
+}
+
 // Move/win/draw feedback while a demo plays (read-only: no recording).
-function demoSound(game) {
+function demoSound(game, prev = null) {
   // Serpents carries no winner/draw flags; the status call decides.
   if (game.kind === "serp") {
     gamePlay(serpGetStatus(game).winner ? "win" : "move", "serp");
   } else if (game.winner) gamePlay("win", game.kind);
   else if (game.draw) gamePlay("draw", game.kind);
-  else gamePlay("move", game.kind);
+  else if (game.kind === "oth" && prev?.board) {
+    playCue("move", "oth", { flips: countBoardFlips(prev.board, game.board) });
+  } else gamePlay("move", game.kind);
 }
 
 function demoEls(key) {
@@ -2578,7 +2816,7 @@ for (const { key: game } of HIGHSCORE_GAMES) {
   const resetBtn = document.getElementById(`scores-reset-${game}`);
   if (!resetBtn) continue;
   resetBtn.addEventListener("click", () => {
-    play("menu");
+    playCue("menu", null, { variant: "reset" });
     highScores = resetTable(highScores, game);
     writeHighScores(highScores);
     renderScores();
@@ -2730,6 +2968,62 @@ function renderHistory() {
   }
 }
 
+function replayStepSound(kind, mv, prev, next) {
+  if (kind === "zom") {
+    const idx = mv < 0 ? ~mv : mv;
+    const pan = gridPan(idx % next.w, next.w);
+    if (mv < 0) playCue("flag", "zom", { flagged: next.flags.has(~mv), pan, quiet: true });
+    else if (next.status === "won") gamePlay("win", "zom");
+    else if (next.status === "lost") {
+      if (next.hit !== null) playCue("bite", "zom", { pan });
+      gamePlay("loss", "zom");
+    } else {
+      playCue("move", "zom", {
+        pan,
+        revealed: next.opened.size - prev.opened,
+        danger: zomCount(next, mv),
+        quiet: true,
+      });
+      if (next.infections.length > prev.infects) playCue("rumble", "zom", { pan, delay: 0.12 });
+    }
+    return;
+  }
+  if (kind === "ttt") {
+    const pan = gridPan(mv % 3, 3);
+    if (next.winner) gamePlay("win", "ttt");
+    else if (next.draw) gamePlay("draw", "ttt");
+    else playCue("move", "ttt", { pan, quiet: true });
+    return;
+  }
+  if (kind === "cf4") {
+    const pan = gridPan(mv, CF4_COLS);
+    if (next.winner) gamePlay("win", "cf4");
+    else if (next.draw) gamePlay("draw", "cf4");
+    else playCue("move", "cf4", { pan, dropRow: topmostFilledRow(next.board, mv), quiet: true });
+    return;
+  }
+  if (kind === "serp") {
+    const pan = gridPan(mv % 8, 8);
+    const captured = next.board.filter(Boolean).length < prev.count;
+    if (serpGetStatus(next).winner) gamePlay("win", "serp");
+    else playCue(captured ? "capture" : "move", "serp", { pan, quiet: true });
+    return;
+  }
+  if (kind === "svd") {
+    const pan = gridPan(mv % 8, 8);
+    if (svdGetStatus(next).winner !== null) gamePlay("win", "svd");
+    else playCue("move", "svd", { pan, quiet: true });
+    return;
+  }
+  const pan = gridPan(mv % 8, 8);
+  if (next.winner) gamePlay("win", "oth");
+  else if (next.draw) gamePlay("draw", "oth");
+  else {
+    playCue("move", "oth", { flips: countBoardFlips(prev.board, next.board), pan, quiet: true });
+    if (next.turn === prev.turn) playCue("pass", "oth", { pan, delay: 0.24 });
+  }
+}
+
 function replayMatch(id) {
   const match = history.matches.find((m) => m.id === id);
   if (!match) return;
@@ -2813,10 +3107,16 @@ function replayMatch(id) {
     const mv = match.moves[i];
     if (isOth) othPrevBoard = g.board;
     if (isZom) {
-      const infectsBefore = g.infections.length;
+      const zomPrev = { opened: g.opened.size, infects: g.infections.length };
       g = mv < 0 ? zomToggleFlag(g, ~mv) : zomOpen(g, mv, zomReplayPick);
-      if (g.infections.length > infectsBefore) zomReplayQ.shift();
+      if (g.infections.length > zomPrev.infects) zomReplayQ.shift();
+      replayStepSound("zom", mv, zomPrev, g);
     } else {
+      const prev = {
+        board: g.board,
+        turn: g.turn,
+        count: isSerp ? g.board.filter(Boolean).length : 0,
+      };
       g = isTtt
         ? playMove(g, mv)
         : isCf4
@@ -2826,6 +3126,7 @@ function replayMatch(id) {
             : isSvd
               ? svdReplayStep(g, mv)
               : placeDisc(g, Math.floor(mv / 8), mv % 8);
+      replayStepSound(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : isSvd ? "svd" : "oth", mv, prev, g);
     }
     i++;
     if (isTtt) {
@@ -2861,7 +3162,7 @@ function svdReplayStep(game, enc) {
 }
 
 clearHistoryBtn.addEventListener("click", () => {
-  play("menu");
+  playCue("menu", null, { variant: "reset" });
   if (replayTimer) {
     clearInterval(replayTimer);
     replayTimer = null;
@@ -3147,6 +3448,9 @@ function zomRender() {
 
   zomBannerEl.classList.toggle("show", over);
   zomBannerEl.classList.toggle("win", s.status === "won");
+  // T-107: a loss by zombie holds the banner back so the hit lunge is seen
+  // first (the delayed rise rides the .late skin in the stylesheet).
+  zomBannerEl.classList.toggle("late", over && s.hit !== null);
   if (!zomBannerTitleEl.isConnected) zomBannerRebuild();
   if (scoreMoment && scoreMoment.game === "zom") {
     renderScoreMoment(zomBannerEl, "zom", zomRender);
@@ -3164,12 +3468,29 @@ function zomRender() {
 
 function zomTap(i) {
   if (zomGame.status !== "playing") return;
+  const openedBefore = zomGame.opened.size;
+  const infectsBefore = zomGame.infections.length;
   zomMoves.push(i);
   zomOpen(zomGame, i);
   const s = zomGame;
+  const pan = gridPan(i % s.w, s.w);
+  const openedDelta = s.opened.size - openedBefore;
+  const rumbled = s.infections.length > infectsBefore;
   if (s.status === "won") gamePlay("win", "zom");
-  else if (s.status === "lost") gamePlay("loss", "zom");
-  else gamePlay("move", "zom");
+  else if (s.status === "lost") {
+    if (s.hit !== null) playCue("bite", "zom", { pan });
+    else playCue("rumble", "zom", { pan, critical: true });
+    gamePlay("loss", "zom");
+  } else {
+    playCue("move", "zom", {
+      pan,
+      revealed: openedDelta,
+      danger: zomCount(s, i),
+    });
+    if (rumbled) {
+      playCue("rumble", "zom", { pan, delay: 0.12 });
+    }
+  }
   if (s.status === "won" || s.status === "lost") {
     // DR-16 S-2: a win ranks the human; a loss counts the city as played with
     // no win (the Rival takes the O side). The demo loss never gets here.
@@ -3178,6 +3499,14 @@ function zomTap(i) {
     recordZomMatch();
   }
   zomRender();
+  // T-107: the zombie the player opened springs out of its block (the CSS
+  // lunge rides the .hit skin) and shakes with a small blood burst — the
+  // shared fx layer owns the particle budget and the reduced-motion gate.
+  if (s.hit !== null) {
+    const hitCell = zomBoardEl.querySelector(".cell.zom.hit");
+    shake(hitCell);
+    burstAtElement(window, hitCell);
+  }
 }
 
 // History record for a finished run (DR-16 S-2). The starting horde rides
@@ -3202,7 +3531,10 @@ function zomFlag(i) {
   if (zomGame.status !== "playing") return;
   zomToggleFlag(zomGame, i);
   zomMoves.push(~i); // negative marker: replay quarantines the cell, not opens it
-  play("menu");
+  playCue("flag", "zom", {
+    flagged: zomGame.flags.has(i),
+    pan: gridPan(i % zomGame.w, zomGame.w),
+  });
   zomRender();
 }
 
@@ -3231,6 +3563,7 @@ zomBannerEl.addEventListener("click", (e) => {
 zomDemoBtn.addEventListener("click", () => {
   if (zomGame.status !== "playing") return;
   zomDemoLose(zomGame);
+  playCue("rumble", "zom", { critical: true });
   gamePlay("loss", "zom");
   zomRender();
 });
@@ -3244,8 +3577,8 @@ function zomSetFlagMode(on) {
   zomFlagBadgeEl.hidden = !on;
 }
 zomFlagBtn.addEventListener("click", () => {
-  play("menu");
   zomSetFlagMode(!zomFlagMode);
+  playCue("menu", null, { variant: "toggle", on: zomFlagMode });
 });
 
 function selectZomTier(tier) {
@@ -3315,8 +3648,57 @@ function serpSeedMidShot() {
   serpRender();
 }
 
+// Section deep-link: "#profile" (alias "#pack") is not a nav view — it lands
+// the home-page profile card (with the Zombie pack row) at the top. Instead of
+// scrolling past the graveyard hero at boot — which raced frame production and
+// left headless captures compositing stale black/offset surfaces — the hero
+// collapses (`.pack-focus` on the home page), so the profile paints first with
+// the page still at scrollY 0. No scroll, no artifact, any capture path.
+function hashSectionTarget() {
+  const slug = window.location.hash.replace(/^#/, "").split("?")[0].trim().toLowerCase();
+  if (slug !== "profile" && slug !== "pack") return null;
+  return document.getElementById("profile");
+}
+
+// Reveal a deep-link block after the page has loaded, painted and settled.
+// Used by the #serp-save shot seed: the boot-time scrollIntoView used to land
+// in the cold-load frame, and cold captures of the scrolled document (headless
+// screenshot pipelines that grab the frame right after load) rendered the whole
+// page black. (#trophy no longer scrolls at all — it collapses the hero and
+// lifts the shelf, see .trophy-focus.) Waiting for load + a short settle + one
+// fresh frame means the cold frame paints the top of the page and the scroll
+// lands after it, settled.
+const REVEAL_SETTLE_MS = 220;
+
+function revealAfterSettle(win, doc, fn) {
+  const frame = (next) => {
+    if (win && typeof win.requestAnimationFrame === "function") win.requestAnimationFrame(next);
+    else setTimeout(next, 0);
+  };
+  const settle = () => frame(() => frame(fn));
+  const loading = doc && doc.readyState && doc.readyState !== "complete";
+  if (loading && win && typeof win.addEventListener === "function") {
+    win.addEventListener("load", () => setTimeout(settle, REVEAL_SETTLE_MS));
+    return;
+  }
+  setTimeout(settle, REVEAL_SETTLE_MS);
+}
+
+function pinTopOverFrames(win, frames = 2) {
+  // T-113 QA: keep the page at scrollY 0 across the next frames, in case the
+  // browser's native anchor scroll (:target) runs after this handler.
+  const pin = (n) => {
+    win.scrollTo(0, 0);
+    if (n > 0 && typeof win.requestAnimationFrame === "function") {
+      win.requestAnimationFrame(() => pin(n - 1));
+    }
+  };
+  pin(frames);
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
+  const scrollTarget = hashScrollTarget(window.location.hash);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
     // #serp-pnp / #pass-play: land straight on a fresh two-human round.
     serpEnterPnp();
@@ -3327,9 +3709,43 @@ function applyHashDeepLink() {
     seedSerpShotSave();
   }
   if (deepLinkView) show(deepLinkView);
-  if (isShotSave && deepLinkView === "home") revealSavedGames();
+  if (isShotSave && deepLinkView === "home") revealAfterSettle(window, document, () => revealSavedGames());
+  homePageEl.classList.toggle("trophy-focus", scrollTarget === "trophy");
+  if (scrollTarget === "trophy") {
+    // #trophy/#shelf: Home, shelf at the top (T-113 re-shoot). Never scroll:
+    // an instant OR settled boot-time scrollIntoView left the page at
+    // scrollY > 0, and headless cold captures of the scrolled surface
+    // composited stale black frames (the whole page black at desktop 1280 —
+    // the same artifact T-112 fixed on #profile). Instead .trophy-focus
+    // collapses the graveyard hero and lifts the shelf section, so the shelf
+    // paints at the top with the page at scrollY 0, at any width. The hash is
+    // stripped so the native anchor scroll never runs either.
+    show("home");
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    pinTopOverFrames(window);
+  }
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
+  }
+  const section = hashSectionTarget();
+  homePageEl.classList.toggle("pack-focus", Boolean(section));
+  if (section) {
+    // T-116: a deep link means the owner wants the card — unfold it even when
+    // a saved identity boots collapsed.
+    setProfileCollapsed(false);
+    // Drop the hash so the browser's native :target anchor scroll never runs:
+    // a boot-time scroll offset makes some headless captures composite a
+    // stale, shifted/black surface. The collapsed hero already paints the
+    // profile card at the top with the page at scrollY 0.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // A same-page hash change may run its native anchor scroll after this
+    // handler; pin back to the top on the next tick so the collapsed layout
+    // stands at scrollY 0.
+    window.scrollTo(0, 0);
+    window.requestAnimationFrame(() => {
+      window.scrollTo(0, 0);
+      window.requestAnimationFrame(() => window.scrollTo(0, 0));
+    });
   }
 }
 applyHashDeepLink();
@@ -3341,6 +3757,18 @@ window.addEventListener("hashchange", applyHashDeepLink);
 initShellFx(window);
 // DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
 initZombieHops(window);
+// DR-20 S-1: idle life — >10s quiet on Home wakes the graveyard (fog, hands,
+// darting eyes) and the dock micro-loops; any activity settles it. Holds on a
+// dock icon fire a one-shot bigger reaction.
+initIdleLife(window);
+// DR-20 S-3: the sign-holder greets a returning player by name — once per
+// session, only when a name is set. Wired after the hops so the clone never
+// joins the hop traffic.
+initGreeting(window, { name: identity.name });
+// DR-20 S-2: the `norte` codeword (cratered red moon + blood shadow) and the
+// trophy-shelf poke. Decorative; nothing gated, reduced-motion aware.
+initCodewordFx({ win: window, doc: document });
+initTrophyPoke({ win: window, shelf: trophyShelfEl });
 
 // ---- Language toggle (DR-17 S-1) ----
 // paintStatic fills every data-i18n target from the dictionary; the header
@@ -3387,6 +3815,10 @@ function paintBotToggles() {
 
 function repaintAll() {
   paintStatic();
+  // DR-20 S-2: the ticker span is content-swapped (base cries + flavour
+  // segments), not left to paintStatic — same marquee, new personality.
+  const tickerNow = new Date();
+  renderTicker({ doc: document, t, date: tickerNow, rng: dayRng(tickerNow) });
   paintBotToggles();
   renderLangToggle();
   render();
@@ -3396,16 +3828,19 @@ function repaintAll() {
   svdRender();
   svdMaybeBot(); // a bot-owned opening flip (boot or language switch) answers itself
   zomSetLang(getLang());
+  paintPackCount();
   renderIdentity();
   renderScoreLabels();
   renderSaved();
   renderHighScores();
+  renderChampion();
   renderSeason();
   renderDaily();
   renderAchievements();
   renderHistory();
   renderScores();
   renderMute(isMuted());
+  renderMusic(isMusicOn());
 }
 
 for (const [l, btn] of langBtns) {
