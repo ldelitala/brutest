@@ -114,7 +114,9 @@ describe("Zombie records (DR-16 S-2)", () => {
   });
 
   it("labels and replays zombie matches in History", () => {
-    assert.match(app, /match\.game === "zombie-sweep" \? t\("game\.zom"\)/, "history labels zombie matches");
+    // The label chain became a table (T-114): one entry per game, svd too.
+    assert.match(app, /"zombie-sweep": "game\.zom"/, "history labels zombie matches");
+    assert.match(app, /svd: "game\.svd"/, "history labels svd matches");
     assert.match(app, /match\.game === "zombie-sweep"/, "replay recognises zombie matches");
     assert.match(app, /game: "zombie-sweep"/, "zombie matches are recorded in history");
   });
