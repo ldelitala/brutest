@@ -43,7 +43,7 @@ import {
   clearSlot,
   replaySnapshot,
 } from "./savegame.js";
-import { initShellFx, winMoment, fxEnabled } from "./fx.js";
+import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
 
 // ---- Save & Resume replay api (DR-11 S-2) ----
 // Rebuilds a saved round from its move list. Move ids are stored the way each
@@ -1906,3 +1906,5 @@ window.addEventListener("hashchange", applyHashDeepLink);
 
 // DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
 initShellFx(window);
+// DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
+initZombieHops(window);
