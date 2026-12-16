@@ -58,6 +58,14 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 on that page instead of the home intro — on first load and on same-page hash
 changes.
 
+The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
+Italian, everyone else in English; the `IT | EN` pill in the header switches
+instantly (no reload) and the choice is remembered locally (`brutest-lang`).
+Full coverage: achievements, daily challenges, high-score and season messages,
+dialogs, and the ticker all render from the dictionaries in either language.
+Switching mid-entry keeps what you have typed (e.g. the high-score initials
+field) — a repaint never discards it.
+
 ## Hosting
 
 The site is designed for static hosting with no server logic. A public
