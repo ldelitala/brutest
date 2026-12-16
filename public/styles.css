@@ -909,6 +909,11 @@ h2 {
   box-shadow: 4px 4px 0 var(--blood);
   transition: transform 0.12s var(--ease), box-shadow 0.12s;
 }
+/* .btn doubles as an <a> (e.g. the hub Pass & Play deep link): strip link chrome. */
+a.btn {
+  text-decoration: none;
+}
+
 .btn:active {
   transform: translate(4px, 4px);
   box-shadow: 0 0 0 var(--blood);
@@ -1202,6 +1207,56 @@ h2 {
   border-color: var(--bone);
   color: var(--bg);
 }
+/* Pass & Play mode button: its own full-width row under the tier row (owner
+   bounce: squeezed into the no-wrap flex tier row, it overflowed off-screen
+   and body{overflow-x:hidden} clipped it). Bone fill = "mode on"; tiers keep
+   the blood fill. */
+.serp-hub-pnp {
+  margin-top: 10px;
+}
+.mode-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  text-align: center;
+  font-size: 14px;
+}
+.mode-btn[aria-pressed="true"] {
+  background: var(--bone);
+  border-color: var(--blood);
+  color: var(--bg);
+}
+.serp-hub-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* In-game mode row (T-82 QA bounce): tiers + Pass & Play live right above
+   the board so they are in the first viewport, matching the mockup where
+   PASS & PLAY sits beside EASY/HARD. Wraps instead of overflowing at
+   narrow widths (the hub row's old no-wrap flex clipped off-screen). */
+.serp-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.serp-mode-row .btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  text-align: center;
+}
+.serp-mode-row .mode-btn {
+  width: auto; /* undo .mode-btn's full-width hub layout: PASS & PLAY sits
+                  beside EASY/HARD, per the mockup */
+}
 
 .demo-controls {
   display: flex;
@@ -1337,6 +1392,242 @@ h2 {
   0% { transform: scaleX(1); }
   50% { transform: scaleX(0.15); }
   100% { transform: scaleX(1); }
+}
+
+/* ---------- Serpents (DR-18 S-1) ---------- */
+/* Hub: the difficulty row under the game tiles. */
+.serp-hub-diff {
+  margin-top: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* In-game HUD chips: turn / bone count / blood count / streak. */
+.serp-hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.serp-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.serp-chip strong {
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+/* Turn chip: colored bone/blood per the side to move (P&P banner). */
+.serp-chip strong[data-side="bone"] {
+  color: var(--bone);
+}
+.serp-chip strong[data-side="blood"] {
+  color: var(--x);
+}
+.serp-chip-bone strong {
+  color: var(--bone);
+}
+.serp-chip-blood strong {
+  color: var(--x);
+}
+
+/* P&P turn band (mockup-pass-play.html): "NOW MOVING" banner colored per the
+   side to move, with the flip tag. Visible in Pass & Play only. */
+.turn-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--bone);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--clot);
+}
+.turn-band[hidden] {
+  display: none;
+}
+.turn-band-side small {
+  font-size: 10px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.turn-band-side b {
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.turn-band[data-side="bone"] .turn-band-side b {
+  color: var(--bone);
+}
+.turn-band[data-side="blood"] .turn-band-side b {
+  color: var(--x);
+}
+.turn-band-tag {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+}
+
+/* Board: 8x8 with goal-row stripes — blood goal top, bone goal bottom. */
+.serp-wrap {
+  position: relative;
+  width: fit-content;
+}
+.board-serp {
+  grid-template-columns: repeat(8, 44px);
+  grid-template-rows: repeat(8, 44px);
+  gap: 2px;
+  padding: 8px;
+  background: var(--clot);
+  border: 3px solid var(--bone);
+}
+.cell-serp {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cell-serp:disabled {
+  cursor: default;
+}
+.cell-serp:not(:disabled):hover {
+  background: var(--bg-2);
+}
+.cell-serp.goal-blood {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--clot),
+    var(--clot) 5px,
+    rgba(227, 18, 11, 0.28) 5px,
+    rgba(227, 18, 11, 0.28) 10px
+  );
+}
+.cell-serp.goal-bone {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--surface-2),
+    var(--surface-2) 5px,
+    rgba(239, 230, 214, 0.16) 5px,
+    rgba(239, 230, 214, 0.16) 10px
+  );
+}
+
+/* Pieces: bone/blood discs — radial shading + inset shadow (mockup vars). */
+.piece {
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.piece.bone {
+  background: radial-gradient(circle at 35% 30%, #fff8ea, var(--bone) 55%, #b9ad97);
+  box-shadow: inset -3px -4px 6px rgba(0, 0, 0, 0.35), 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+.piece.blood {
+  background: radial-gradient(circle at 35% 30%, #ff6a5e, var(--blood) 55%, var(--blood-deep));
+  box-shadow: inset -3px -4px 6px rgba(0, 0, 0, 0.45), 0 0 8px rgba(227, 18, 11, 0.35);
+}
+
+/* Selection + legal/capture highlights. */
+.cell-serp.sel {
+  outline: 2px solid var(--blood);
+  outline-offset: -2px;
+  box-shadow: 0 0 12px var(--blood);
+}
+.cell-serp.legal::after {
+  content: "";
+  position: absolute;
+  width: 26%;
+  height: 26%;
+  border-radius: 50%;
+  background: rgba(239, 230, 214, 0.45);
+}
+.cell-serp.cap {
+  outline: 2px dashed var(--blood);
+  outline-offset: -2px;
+}
+.cell-serp.cap .piece {
+  outline: 2px dashed var(--blood);
+  outline-offset: 2px;
+}
+
+/* Rotated hazard win band over the board. */
+.serp-wrap .win-band {
+  position: absolute;
+  top: 50%;
+  left: -12%;
+  width: 124%;
+  transform: translateY(-50%) rotate(-8deg);
+  padding: 10px 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 26px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bg);
+  background: repeating-linear-gradient(
+    45deg,
+    var(--blood) 0 16px,
+    var(--bone) 16px 32px
+  );
+  border-block: 3px solid var(--bone);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  z-index: 5;
+  pointer-events: none;
+}
+.serp-wrap .win-band[hidden] {
+  display: none;
+}
+.serp-wrap .win-band span {
+  padding: 2px 12px;
+  background: var(--bg);
+  color: var(--bone);
+  border: 2px solid var(--bone);
+}
+.serp-wrap .win-band[data-side="blood"] span {
+  color: var(--x);
+}
+
+.serp-note {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 420px) {
+  .board-serp {
+    grid-template-columns: repeat(8, 40px);
+    grid-template-rows: repeat(8, 40px);
+    padding: 6px;
+  }
+  .cell-serp {
+    width: 40px;
+    height: 40px;
+  }
 }
 
 /* ---------- History: the tomb ledger ---------- */

@@ -22,7 +22,7 @@ export function isActive(nav, id) {
 }
 
 // Hash deep-link aliases so a page (e.g. the Othello board) can open straight
-// on a game: "#othello"/"#oth" -> oth, likewise ttt and cf4, plus history.
+// on a game: "#othello"/"#oth" -> oth, likewise ttt, cf4 and serp, plus history.
 const HASH_ALIASES = {
   home: "home",
   ttt: "ttt",
@@ -31,6 +31,16 @@ const HASH_ALIASES = {
   "connect-four": "cf4",
   oth: "oth",
   othello: "oth",
+  serp: "serp",
+  serpents: "serp",
+  // Pass & Play deep links (DR-18 S-2): land straight on the two-human game.
+  "serp-pnp": "serp",
+  "pass-play": "serp",
+  pnp: "serp",
+  // Save & Resume re-shoot path (DR-18 S-3): land on Home with a seeded
+  // mid-game Continue row so the row is on screen without playing a round.
+  "serp-save": "home",
+  "serp-continue": "home",
   zom: "zom",
   zombie: "zom",
   "zombie-sweep": "zom",
@@ -42,11 +52,28 @@ const HASH_ALIASES = {
   highscores: "scores",
 };
 
+// True when the hash names a Pass & Play Serpents deep link (#serp-pnp,
+// #pass-play, #pnp). Pair with viewFromHash to also pick the P&P mode.
+export function isSerpPnpHash(hash) {
+  if (typeof hash !== "string") return false;
+  const norm = "#" + hash.replace(/^#/, "").trim().toLowerCase();
+  return norm === "#serp-pnp" || norm === "#pass-play" || norm === "#pnp";
+}
+
+// True when the hash names a seeded Continue-row deep link (#serp-save,
+// #serp-continue). Pair with viewFromHash to land on Home.
+export function isSerpSaveHash(hash) {
+  if (typeof hash !== "string") return false;
+  const norm = "#" + hash.replace(/^#/, "").trim().toLowerCase();
+  return norm === "#serp-save" || norm === "#serp-continue";
+}
+
 // Returns the registered view id a location hash points at, or null when the
-// hash is empty, unknown, or names a view that is not registered. Never throws.
+// hash is empty, unknown, or names a view that is not registered. A "?query"
+// suffix (e.g. "#serp?mid") is ignored. Never throws.
 export function viewFromHash(hash, views = []) {
   if (typeof hash !== "string") return null;
-  const id = HASH_ALIASES[hash.replace(/^#/, "").trim().toLowerCase()];
+  const id = HASH_ALIASES[hash.replace(/^#/, "").split("?")[0].trim().toLowerCase()];
   if (!id) return null;
   return views.some((v) => v.id === id) ? id : null;
 }

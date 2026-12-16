@@ -1,12 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createNav, go, isActive, viewFromHash } from "../src/nav.js";
+import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "../src/nav.js";
 
 const views = [
   { id: "home", type: "home" },
   { id: "ttt", type: "game" },
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
+  { id: "serp", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
 ];
@@ -63,6 +64,39 @@ describe("Mini Arcade: hash deep-links", () => {
     assert.equal(viewFromHash("#connect-four", views), "cf4");
     assert.equal(viewFromHash("#cf4", views), "cf4");
     assert.equal(viewFromHash("#history", views), "history");
+    assert.equal(viewFromHash("#serp", views), "serp");
+    assert.equal(viewFromHash("#serpents", views), "serp");
+    assert.equal(viewFromHash("#Serpents", views), "serp");
+  });
+
+  it("maps Pass & Play hashes to the serp view (DR-18 S-2)", () => {
+    assert.equal(viewFromHash("#serp-pnp", views), "serp");
+    assert.equal(viewFromHash("#pass-play", views), "serp");
+    assert.equal(viewFromHash("#pnp", views), "serp");
+    assert.equal(viewFromHash("#Pass-Play", views), "serp");
+    assert.equal(isSerpPnpHash("#serp-pnp"), true);
+    assert.equal(isSerpPnpHash("#pass-play"), true);
+    assert.equal(isSerpPnpHash("#PnP"), true);
+    assert.equal(isSerpPnpHash("#serp"), false);
+    assert.equal(isSerpPnpHash("#oth"), false);
+    assert.equal(isSerpPnpHash(undefined), false);
+  });
+
+  it("routes the seeded Continue-row deep links to home", () => {
+    assert.equal(viewFromHash("#serp-save", views), "home");
+    assert.equal(viewFromHash("#serp-continue", views), "home");
+    assert.equal(viewFromHash("#Serp-Save", views), "home");
+    assert.equal(isSerpSaveHash("#serp-save"), true);
+    assert.equal(isSerpSaveHash("#serp-continue"), true);
+    assert.equal(isSerpSaveHash("#serp"), false);
+    assert.equal(isSerpSaveHash("#serp-pnp"), false);
+    assert.equal(isSerpSaveHash(undefined), false);
+  });
+
+  it("ignores a ?query suffix after the alias", () => {
+    assert.equal(viewFromHash("#serp?mid", views), "serp");
+    assert.equal(viewFromHash("#oth?x=1", views), "oth");
+    assert.equal(viewFromHash("#nope?mid", views), null);
   });
 
   it("maps Scores-page hashes (DR-16 S-2 verification deep-links)", () => {

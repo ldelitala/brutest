@@ -16,9 +16,10 @@ Each day the cabinet picks one game and mode; finish a round of that game to
 bank +1 leaderboard point. Badges unlock from a first win, a three-win streak,
 a win in each game, completing a daily challenge, or playing three days
 straight — a trophy shelf on Home shows what you've earned (decorative only,
-nothing is gated). A multi-move round (Tic-Tac-Toe, Connect Four, Othello)
-that you leave mid-way is saved automatically — Home lists a Continue button
-to pick up exactly where you stopped, and a Discard control drops the slot.
+nothing is gated). A multi-move round (Tic-Tac-Toe, Connect Four, Othello,
+and Serpents vs the bot) that you leave mid-way is saved automatically — Home
+lists a Continue button to pick up exactly where you stopped, and a Discard
+control drops the slot.
 
 ## Games
 
@@ -27,6 +28,18 @@ to pick up exactly where you stopped, and a Discard control drops the slot.
   bot that plays Easy, Medium, or Hard.
 - **Othello (Reversi)** — two-player local 8×8 board with legal-move flanking,
   automatic pass, and an optional bot that plays Easy, Medium, or Hard.
+- **Serpents** — Breakthrough-style 8×8 battle: advance forward or capture
+  diagonally; reach the far line or wipe the horde to win. Bot tiers Easy,
+  Medium, and Hard, or Pass & Play: two humans, one phone, the board rotates
+  so the side to move sees their goal row on top. Mode is picked on the home
+  hub or in the mode row above the in-game board; P&P rounds record no scores
+  or streaks, and P&P rounds are not saved — only Serpents vs the bot leaves a
+  Continue row. `#serp-pnp` (also `#pass-play`
+  or `#pnp`) opens straight into a Pass & Play round, and the hub's Pass &
+  Play button is that link. `#serp-save` seeds a mid-game round and lands on
+  the home hub scrolled to the "Unfinished business" section, so the Continue
+  row is on screen without playing first (it never overwrites a real saved
+  round).
 - **Zombie City Sweep** — minesweeper deduction over a city grid: sweep safe
   blocks, flag suspected zombies (long-press on touch, or the Flag-mode
   button), and beat the infection that rumbles outward as you move. Easy,
@@ -62,10 +75,13 @@ holds the page shell, `src/` holds the game logic and the app entry point
 running page.
 
 Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
-`#cf4`, `#connect-four`, `#othello` (or `#oth`), `#zombie` (or `#zom`,
-`#zombie-sweep`), `#scores` (or `#high-scores`, `#highscores`), and `#history` open straight
+`#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
+`#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
+`#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
+`#highscores`), and `#history` open straight
 on that page instead of the home intro — on first load and on same-page hash
-changes.
+changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
+with a selected piece and a highlighted enemy ready to capture.
 
 The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
 Italian, everyone else in English; the `IT | EN` pill in the header switches

@@ -17,22 +17,36 @@
 import { createGame as createTtt, playMove } from "./tic-tac-toe.js";
 import { createGame as createCf4, dropDisc } from "./connect-four.js";
 import { createGame as createOth, placeDisc } from "./othello.js";
+import { createSerpentsGame, applyMove as serpApplyMove, getStatus as serpStatus } from "./serpents.js";
 import { botMove } from "./bot.js";
 
-const GAME_KEYS = new Set(["ttt", "cf4", "oth"]);
+const GAME_KEYS = new Set(["ttt", "cf4", "oth", "serp"]);
 
 function createGameFor(gameKey) {
   if (gameKey === "ttt") return createTtt("X");
   if (gameKey === "cf4") return createCf4("X");
   if (gameKey === "oth") return createOth("X");
+  if (gameKey === "serp") return createSerpentsGame(); // X side = bone, starts
   throw new Error(`Unknown game key: ${gameKey}`);
 }
 
 function applyMove(gameKey, game, move) {
   if (gameKey === "ttt") return playMove(game, move);
   if (gameKey === "cf4") return dropDisc(game, move);
+  if (gameKey === "serp") return serpApplyMove(game, move);
   // Othello moves are cell indices 0..63.
   return placeDisc(game, Math.floor(move / 8), move % 8);
+}
+
+// "Over" differs per family: winner/draw flags vs the Serpents status call.
+function isOver(game) {
+  if (game.kind === "serp") return serpStatus(game).winner !== null;
+  return Boolean(game.winner || game.draw);
+}
+
+// Tier lookup: the X tier owns the first side — "X" for flags, "bone" for serp.
+function tierFor(game, tierX, tierO) {
+  return game.turn === "X" || game.turn === "bone" ? tierX : tierO;
 }
 
 function sleep(ms) {
@@ -44,10 +58,9 @@ export async function runDemo(gameKey, tierX, tierO, { onStep, delay = 700, sign
     throw new Error(`Unknown game key: ${gameKey}`);
   }
   let game = createGameFor(gameKey);
-  while (!game.winner && !game.draw) {
+  while (!isOver(game)) {
     if (signal && signal.aborted) break;
-    const mover = game.turn;
-    const tier = mover === "X" ? tierX : tierO;
+    const tier = tierFor(game, tierX, tierO);
     const move = botMove(game, tier);
     if (move === null) {
       // No legal move for the side to play: Othello pass or a terminal state.

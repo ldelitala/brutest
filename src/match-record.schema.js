@@ -7,7 +7,7 @@
  * @typedef {Object} AttributedMatch
  * @property {string} id        - Unique id (Date.now().toString(36) + seq).
  * @property {string} timestamp - ISO timestamp.
- * @property {"tic-tac-toe"|"connect-four"|"othello"|"zombie-sweep"} game
+ * @property {"tic-tac-toe"|"connect-four"|"othello"|"serp"|"zombie-sweep"} game
  * @property {"X"|"O"|"draw"} result
  * @property {number[]} moves   - Played moves in order (replay source of truth).
  *   Zombie-sweep only (DR-16 S-2, T-88): a quarantine toggle rides as a

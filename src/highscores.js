@@ -4,7 +4,7 @@
 // Pure + Node-testable, mirrors highscore.js: storage access is guarded so the
 // module runs in Node tests and in blocked-storage browsers without crashing.
 //
-// Data contract (DR-14): { ttt: Entry[], cf4: Entry[], oth: Entry[], zom: Entry[] }
+// Data contract (DR-14): { ttt: Entry[], cf4: Entry[], oth: Entry[], serp: Entry[], zom: Entry[] }
 // where Entry = { score, initials, at }. Each table holds at most 5 entries
 // sorted by score descending; ties keep the earlier entry first (stable insert).
 // Independent of "brutest-leaderboard": season rollover never touches it (D-2).
@@ -12,7 +12,7 @@
 // missing table sanitizes to empty).
 
 export const HIGHSCORES_KEY = "brutest-highscores";
-const GAMES = ["ttt", "cf4", "oth", "zom"];
+const GAMES = ["ttt", "cf4", "oth", "serp", "zom"];
 const MAX_ENTRIES = 5;
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
@@ -28,18 +28,20 @@ function defaultStorage() {
 
 // A fresh board: no scores recorded yet for any game.
 export function createHighScores() {
-  return { ttt: [], cf4: [], oth: [], zom: [] };
+  return { ttt: [], cf4: [], oth: [], serp: [], zom: [] };
 }
 
 // Score for a completed round with a human involved (DR-14 D-1):
 // ttt/cf4 — human win 3, draw 1, loss 0; oth — the human's final disc count;
+// oth — the human's final disc count;
+// serp — the human's (bone) surviving piece count (DR-18);
 // zom — win-count based (DR-16 D5): a swept city counts 1, a loss 0.
 // result ∈ "X" | "O" | "draw" (human is always X).
 export function scoreFor(game, result, humanDiscs) {
   if (!GAMES.includes(game)) throw new Error(`Unknown game: ${game}`);
   if (!["X", "O", "draw"].includes(result)) throw new Error(`Unknown result: ${result}`);
   if (game === "zom") return result === "X" ? 1 : 0;
-  if (game === "oth") {
+  if (game === "oth" || game === "serp") {
     if (typeof humanDiscs !== "number" || !Number.isFinite(humanDiscs) || humanDiscs < 0) {
       throw new Error(`Invalid disc count: ${humanDiscs}`);
     }
