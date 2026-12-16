@@ -2118,7 +2118,11 @@ function zomRender() {
     cell.addEventListener("touchend", () => {
       if (lp !== "f") clearTimeout(lp);
     });
-    cell.addEventListener("touchmove", () => clearTimeout(lp));
+    cell.addEventListener("touchmove", () => {
+      clearTimeout(lp);
+      lp = null; // also kill the "fired" guard: a jitter after the flag fired
+      // would otherwise leave lp="f" here and swallow the cell's next tap.
+    });
     zomBoardEl.appendChild(cell);
   }
 
