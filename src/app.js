@@ -1730,8 +1730,15 @@ let svdClockLast = null;
 // human; chain links re-arm through the same timer.
 let svdMode = getSvdMode();
 let svdBotTimer = null;
+// T-117: the bot never hops during a replay — the frames are a preview, and
+// a stray svdPlay would mutate them (and touch the real clock's increment).
+// The hop simply resumes after the restore (restoreReplayHold -> svdMaybeBot).
 const svdBotTurnNow = () =>
-  svdMode === "bot" && svdGetStatus(svdGame).winner === null && svdClock.flagFallen() === null && svdGame.turn === "dama";
+  svdMode === "bot" &&
+  replayTimer === null &&
+  svdGetStatus(svdGame).winner === null &&
+  svdClock.flagFallen() === null &&
+  svdGame.turn === "dama";
 
 function svdSyncTimePicker() {
   for (const btn of svdTimeBtns) {
@@ -1972,10 +1979,13 @@ svdSyncTimePicker();
 
 // One ticker (~250ms) drives both clocks while the duel view is up: burn the
 // to-move side's elapsed time; a flag fall ends the match (flag = loss). Away
-// from #vsd, or over, the clock pauses — elapsed time never counts. unref():
-// a no-op in browsers, so `node --test` can exit (browser returns a number).
+// from #vsd, mid history replay (T-117 — the replay OPEN the svd view, but
+// its frames are a preview and the held round's clock must not burn, or a
+// long replay flags the real match), or over, the clock pauses — elapsed time
+// never counts. unref(): a no-op in browsers, so `node --test` can exit
+// (browser returns a number).
 const svdTicker = setInterval(() => {
-  if (!isActive(nav, "svd")) {
+  if (!isActive(nav, "svd") || replayTimer !== null || replayHold?.kind === "svd") {
     svdClockLast = null;
     return;
   }
