@@ -84,10 +84,13 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
 `#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
 `#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
-`#highscores`), and `#history` open straight
+`#highscores`), `#history` (or `#ledger`, `#registro`), and `#trophy` (or
+`#shelf`, `#badges`) open straight
 on that page instead of the home intro — on first load and on same-page hash
 changes. `#serp?mid` additionally opens the Serpents board seeded mid-play,
-with a selected piece and a highlighted enemy ready to capture.
+with a selected piece and a highlighted enemy ready to capture. `#trophy` lands
+on Home with the trophy shelf centred in the viewport, so the shelf's constant
+sway (and the dock's ledger page-turn and sound ripples) are on screen at load.
 
 The cabinet speaks IT and EN (`src/i18n.js`). Italian browsers open in
 Italian, everyone else in English; the `IT | EN` pill in the header switches

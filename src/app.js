@@ -13,7 +13,7 @@ import { botMove } from "./bot.js";
 import { runDemo } from "./demo.js";
 import { getDifficulty, setDifficulty } from "./difficulty.js";
 import { createHistory, recordMatch, clearHistory, serializeHistory, parseHistory, buildAttributedMatch } from "./history.js";
-import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash } from "./nav.js";
+import { createNav, go, isActive, isSerpPnpHash, isSerpSaveHash, viewFromHash, hashScrollTarget } from "./nav.js";
 import { play, gamePlay, setMuted, isMuted } from "./sound.js";
 import { recordOutcome as recordLeaderboardOutcome, resolveSides, rankedRows, readLeaderboard, writeLeaderboard, RIVAL_NAME } from "./highscore.js";
 import { readHighScores, writeHighScores, scoreFor, qualifies, insertScore, sanitizeInitials, resetTable } from "./highscores.js";
@@ -2935,8 +2935,19 @@ function serpSeedMidShot() {
   serpRender();
 }
 
+function revealTrophyShelf() {
+  // T-113 re-shoot path: put the trophy-shelf boxes (constant sway) on screen
+  // at load, so the ambient motion is visible without scrolling by hand.
+  const el = trophyShelfEl || document.getElementById("trophy-shelf");
+  if (!el) return;
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ block: "center" });
+  }
+}
+
 function applyHashDeepLink() {
   const deepLinkView = viewFromHash(window.location.hash, navViews);
+  const scrollTarget = hashScrollTarget(window.location.hash);
   if (deepLinkView === "serp" && isSerpPnpHash(window.location.hash)) {
     // #serp-pnp / #pass-play: land straight on a fresh two-human round.
     serpEnterPnp();
@@ -2948,6 +2959,11 @@ function applyHashDeepLink() {
   }
   if (deepLinkView) show(deepLinkView);
   if (isShotSave && deepLinkView === "home") revealSavedGames();
+  if (scrollTarget === "trophy") {
+    // #trophy/#shelf: Home, shelf centred in the viewport (T-113 re-shoot).
+    show("home");
+    revealTrophyShelf();
+  }
   if (deepLinkView === "serp" && /[?&]mid\b/.test(window.location.hash)) {
     serpSeedMidShot();
   }
