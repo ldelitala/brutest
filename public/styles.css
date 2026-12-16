@@ -351,7 +351,7 @@ h2 {
 }
 .graveyard {
   position: relative;
-  height: 156px; /* T-100: headroom for the taller startle hop. */
+  height: 190px; /* T-100: headroom for the much taller startle hop. */
   margin: 18px -16px 0;
   overflow: hidden;
 }
@@ -378,8 +378,8 @@ h2 {
   --zs: 1;
   --walk-dur: 26s;
   --walk-delay: 0s;
-  --hop-dur: 430ms;
-  --hop-ry: -30px;
+  --hop-dur: 560ms;
+  --hop-ry: -54px;
   animation: walk var(--walk-dur) linear var(--walk-delay) infinite;
   transform: scale(var(--zs, 1));
 }
@@ -396,26 +396,52 @@ h2 {
   fill: var(--rot);
   filter: drop-shadow(0 0 3px var(--rot));
 }
-.zed.z2 { --walk-delay: -8s; --walk-dur: 31s; --zs: 0.8; --hop-dur: 450ms; --hop-ry: -26px; }
+.zed.z2 { --walk-delay: -8s; --walk-dur: 31s; --zs: 0.8; --hop-dur: 585ms; --hop-ry: -46px; }
 .zed.z2 svg { animation-duration: 1.4s; }
-.zed.z3 { --walk-delay: -17s; --walk-dur: 22s; --zs: 1.15; --hop-dur: 400ms; --hop-ry: -32px; }
-.zed.z4 { --walk-delay: -3s; --walk-dur: 36s; --zs: 0.65; --hop-dur: 350ms; --hop-ry: -20px; opacity: 0.7; }
+.zed.z3 { --walk-delay: -17s; --walk-dur: 22s; --zs: 1.15; --hop-dur: 620ms; --hop-ry: -58px; }
+.zed.z4 { --walk-delay: -3s; --walk-dur: 36s; --zs: 0.65; --hop-dur: 500ms; --hop-ry: -38px; opacity: 0.7; }
 @keyframes walk {
   to { left: calc(100% + 70px); }
 }
 /* DR-19: the startled hop. Restates the walk shorthand first so the stroll
    keeps running while `.hop` is on; hop then rides on top, composed with the
-   per-zombie scale so z2/z3/z4 keep their size personality mid-hop. */
+   per-zombie scale so z2/z3/z4 keep their size personality mid-hop. The
+   shorthand timing is linear: T-100's gravity arc lives in per-keyframe
+   easing (launch stretch, decelerating rise, accelerating fall, squash). */
 .zed.hop {
   animation: walk var(--walk-dur) linear var(--walk-delay) infinite,
-    hop var(--hop-dur) cubic-bezier(0.22, 0.9, 0.35, 1) 1;
+    hop var(--hop-dur) linear 1;
 }
 @keyframes hop {
-  0% { transform: scale(var(--zs, 1)) translateY(0); }
-  32% { transform: scale(var(--zs, 1)) translateY(var(--hop-ry, -30px)) rotate(-4deg); }
-  60% { transform: scale(var(--zs, 1)) translateY(1px); }
-  78% { transform: scale(calc(var(--zs, 1) * 1.06), calc(var(--zs, 1) * 0.92)) translateY(0); }
-  100% { transform: scale(var(--zs, 1)) translateY(0); }
+  /* Rest -> launch stretch: the zombie springs off its feet, gathering
+     speed fast (ease-out over the segment: quick kick, already slowing). */
+  0% {
+    transform: scale(var(--zs, 1)) translateY(0) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  10% {
+    transform: scale(calc(var(--zs, 1) * 0.96), calc(var(--zs, 1) * 1.07))
+      translateY(-7px) rotate(-2deg);
+    animation-timing-function: cubic-bezier(0.15, 0.6, 0.35, 1);
+  }
+  /* Apex: brief hang at the top, tips back. */
+  40% {
+    transform: scale(var(--zs, 1)) translateY(var(--hop-ry, -54px)) rotate(-4deg);
+    animation-timing-function: cubic-bezier(0.6, 0.05, 0.85, 0.4);
+  }
+  /* Fall: accelerates under gravity, near-symmetric airtime with the rise. */
+  72% {
+    transform: scale(var(--zs, 1)) translateY(1px) rotate(0deg);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.45, 1);
+  }
+  /* Contact squash, then a soft settle back to rest. */
+  84% {
+    transform: scale(calc(var(--zs, 1) * 1.07), calc(var(--zs, 1) * 0.9))
+      translateY(1px);
+  }
+  100% {
+    transform: scale(var(--zs, 1)) translateY(0);
+  }
 }
 @keyframes sway {
   from { transform: rotate(-5deg) translateY(0); }
