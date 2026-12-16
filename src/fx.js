@@ -155,6 +155,155 @@ export function winMoment(el = null, win = typeof window !== "undefined" ? windo
   burstAtElement(win, el);
 }
 
+// ---- DR-20 S-1: the idle signal ----
+// One shared spell timer. Any activity (pointermove/pointerdown/keydown/
+// touchstart, capture + passive) resets it; a quiet spell of `afterMs` fires
+// `onIdle` once, and the next activity wakes (`onWake`) and re-arms. Timers
+// ride the injected window so tests can drive a fake clock. Consumers check
+// visibility themselves; reduced motion stays a consumer-side gate (the
+// helper keeps ticking either way).
+export function onIdle({ afterMs = 10000, isVisible = null, onIdle, onWake, win } = {}) {
+  const w = win || (typeof window !== "undefined" ? window : null);
+  const setT =
+    w && typeof w.setTimeout === "function" ? w.setTimeout.bind(w) : (fn, ms) => setTimeout(fn, ms);
+  const clearT =
+    w && typeof w.clearTimeout === "function"
+      ? w.clearTimeout.bind(w)
+      : (id) => clearTimeout(id);
+  let timer = null;
+  let sleeping = false;
+  const fire = () => {
+    timer = null;
+    if (typeof isVisible === "function" && !isVisible()) {
+      arm(); // hidden: the spell waits for a visible beat, still one fire
+      return;
+    }
+    if (!sleeping) {
+      sleeping = true;
+      if (typeof onIdle === "function") onIdle();
+    }
+  };
+  const arm = () => {
+    clear();
+    timer = setT(fire, afterMs);
+  };
+  const clear = () => {
+    if (timer != null) {
+      clearT(timer);
+      timer = null;
+    }
+  };
+  const poke = () => {
+    if (sleeping) {
+      sleeping = false;
+      if (typeof onWake === "function") onWake();
+    }
+    arm();
+  };
+  const CAP = { capture: true, passive: true };
+  const target = (w && w.document) || (typeof document !== "undefined" ? document : null);
+  if (target && typeof target.addEventListener === "function") {
+    target.addEventListener("pointermove", poke, CAP);
+    target.addEventListener("pointerdown", poke, CAP);
+  }
+  if (w && typeof w.addEventListener === "function") {
+    w.addEventListener("keydown", poke, CAP);
+    w.addEventListener("touchstart", poke, CAP);
+  }
+  arm();
+  return { poke };
+}
+
+// The S-1 spell length: Home goes to sleep after ten quiet seconds.
+export const IDLE_GRAVEYARD_MS = 10000;
+// Press-and-hold contract for the dock: hold this long, and a drag beyond
+// this many pixels cancels the hold.
+export const DOCK_HOLD_MS = 500;
+export const DOCK_HOLD_SLOP_PX = 8;
+
+// Press-and-hold on a dock button: a quiet 500ms press raises `.riled` (a
+// one-shot bigger reaction; CSS owns the animation). Any earlier pointerup,
+// a drag past the slop, or a pointercancel cancels it; quick taps never touch
+// the class, so clicks keep their normal behaviour. `animationend` re-arms.
+export function wireDockHold(btn, win) {
+  if (!btn || typeof btn.addEventListener !== "function") return;
+  const w = win || (typeof window !== "undefined" ? window : null);
+  const setT =
+    w && typeof w.setTimeout === "function"
+      ? w.setTimeout.bind(w)
+      : (fn, ms) => setTimeout(fn, ms);
+  const clearT =
+    w && typeof w.clearTimeout === "function"
+      ? w.clearTimeout.bind(w)
+      : (id) => clearTimeout(id);
+  let timer = null;
+  let sx = 0;
+  let sy = 0;
+  const cancel = () => {
+    if (timer != null) {
+      clearT(timer);
+      timer = null;
+    }
+  };
+  btn.addEventListener("pointerdown", (event) => {
+    cancel();
+    sx = (event && event.clientX) || 0;
+    sy = (event && event.clientY) || 0;
+    timer = setT(() => {
+      timer = null;
+      if (!btn.classList) return;
+      btn.classList.remove("riled");
+      void btn.offsetWidth; // restart in case a previous shot lingered
+      btn.classList.add("riled");
+    }, DOCK_HOLD_MS);
+  });
+  btn.addEventListener("pointermove", (event) => {
+    if (timer == null) return;
+    const dx = Math.abs(((event && event.clientX) || 0) - sx);
+    const dy = Math.abs(((event && event.clientY) || 0) - sy);
+    if (dx > DOCK_HOLD_SLOP_PX || dy > DOCK_HOLD_SLOP_PX) cancel();
+  });
+  btn.addEventListener("pointerup", cancel);
+  btn.addEventListener("pointercancel", cancel);
+  btn.addEventListener("animationend", (event) => {
+    const name = (event && event.animationName) || "";
+    if (name.indexOf("riled") === 0 && btn.classList) btn.classList.remove("riled");
+  });
+}
+
+// Wires the whole S-1 idle life once: `.hero.awake` (fog, hands, darting
+// eyes) plus `.idling` micro-loops on the three dock buttons, all settled by
+// the first activity. Single helper instance — no consumer rolls its own
+// timer. Reduced motion: the spell still ticks, but no visual class runs.
+export function initIdleLife(win = typeof window !== "undefined" ? window : null) {
+  if (!win || !win.document || typeof win.document.querySelector !== "function") return;
+  const hero = win.document.querySelector(".hero");
+  const dockBtns = ["dock-home", "history-btn", "mute-toggle"]
+    .map((id) => win.document.getElementById(id))
+    .filter(Boolean);
+  if (!hero && dockBtns.length === 0) return;
+  const homeVisible = () => {
+    const home = win.document.getElementById("home-page");
+    return !home || home.hidden === false;
+  };
+  onIdle({
+    afterMs: IDLE_GRAVEYARD_MS,
+    win,
+    isVisible: homeVisible,
+    onIdle: () => {
+      if (!fxEnabled(win)) return;
+      if (hero) hero.classList.add("awake");
+      for (const btn of dockBtns) btn.classList.add("idling");
+    },
+    onWake: () => {
+      if (hero) hero.classList.remove("awake");
+      for (const btn of dockBtns) btn.classList.remove("idling");
+    },
+  });
+  if (!fxEnabled(win)) return; // reduced motion: no hold visuals either
+  for (const btn of dockBtns) wireDockHold(btn, win);
+}
+
 // ---- ambient shell fx: eyes in the dark follow the finger ----
 
 const EYE_SPOTS = [

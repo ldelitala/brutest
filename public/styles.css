@@ -294,6 +294,54 @@ h2 {
   100% { transform: none; clip-path: inset(0); }
 }
 
+/* ---------- DR-20 S-2: codeword — cratered red moon + blood shadow ---------- */
+/* Hidden until `.hero.moonred`. The real-moon read (owner): soft-edged
+   crater spots and inset sphere shading over the blood palette. Decorative;
+   the reduce block below swaps the ramp for a static reveal. */
+.hero > .moon {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 3;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 63% 28%, rgba(122, 7, 3, 0.6) 0 7%, rgba(122, 7, 3, 0.28) 8%, transparent 10%),
+    radial-gradient(circle at 30% 55%, rgba(122, 7, 3, 0.55) 0 10%, rgba(122, 7, 3, 0.25) 11%, transparent 13%),
+    radial-gradient(circle at 50% 74%, rgba(58, 4, 2, 0.5) 0 5%, transparent 7%),
+    radial-gradient(circle at 74% 60%, rgba(122, 7, 3, 0.45) 0 4%, transparent 6%),
+    radial-gradient(circle at 26% 24%, rgba(255, 120, 90, 0.35) 0 6%, transparent 8%),
+    radial-gradient(circle at 36% 32%, #ff5240, var(--blood) 58%, var(--blood-deep));
+  box-shadow:
+    inset -9px -11px 16px rgba(58, 4, 2, 0.6),
+    inset 5px 6px 10px rgba(255, 140, 110, 0.22),
+    0 0 46px 12px rgba(227, 18, 11, 0.42);
+}
+.hero.moonred .moon {
+  opacity: 1;
+  animation: swell 1.6s ease-in-out infinite alternate;
+}
+@keyframes swell {
+  from { transform: scale(1); }
+  to { transform: scale(1.14); }
+}
+/* Blood shadow drips down under the letters (~3 s; the class comes off on a
+   timer). Tongue-out was dropped as ugly — the drip is the whole reaction. */
+.logo.bleed {
+  animation: bleed 1.5s ease-in-out 2 alternate both;
+}
+@keyframes bleed {
+  from { text-shadow: 0.02em 0.05em 0 var(--blood-deep); }
+  to {
+    text-shadow:
+      0.03em 0.14em 0 var(--blood-deep),
+      0.015em 0.28em 0.01em rgba(122, 7, 3, 0.65);
+  }
+}
+
 /* ---------- Section headers: huge display type, no boxes ---------- */
 .sec-h {
   display: flex;
@@ -464,6 +512,89 @@ h2 {
 }
 .stone.s1 { left: 40%; }
 .stone.s2 { left: 86%; height: 36px; transform: rotate(6deg); }
+
+/* ---------- DR-20 S-1: the breathing graveyard (idle >10s -> .hero.awake) ----------
+   Fog rolls (::before — ::after is the ground strip), seven bony hands pop up
+   between the stones in one fast, angry burst, and the pupils dart instead of
+   following the finger. Any activity drops .awake and everything settles. */
+.graveyard::before {
+  content: "";
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: 26px;
+  height: 70px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(55% 100% at 28% 100%, rgba(157, 147, 132, 0.3), transparent 70%),
+    radial-gradient(45% 90% at 72% 100%, rgba(157, 147, 132, 0.22), transparent 70%);
+  transition: opacity 0.9s ease;
+}
+.hero.awake .graveyard::before {
+  opacity: 1;
+  animation: fog-drift 9s ease-in-out infinite alternate;
+}
+@keyframes fog-drift {
+  from { transform: translateX(-7%); }
+  to { transform: translateX(7%); }
+}
+.hand {
+  position: absolute;
+  bottom: 24px;
+  z-index: 2;
+  pointer-events: none;
+  /* Rest below the strip's overflow edge, hidden by the ground strip. */
+  transform: translateY(40px);
+}
+.hand svg {
+  display: block;
+  width: 100%;
+  fill: var(--bone);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+}
+.hero.awake .hand {
+  animation: hand-pop 2.8s ease-in-out infinite;
+}
+/* Varied width/left on the base rule (mockup S-1): the svg carries no
+   intrinsic size, so an unsized resting hand falls back to the replaced-
+   element default and its clipped wrist shows as a giant cream slab (T-103
+   QA). `.awake` only adds the stagger — sizing never depends on it. */
+.hand.h1 { left: 8%; width: 15px; }
+.hand.h2 { left: 21%; width: 20px; }
+.hand.h3 { left: 34%; width: 17px; }
+.hand.h4 { left: 50%; width: 24px; }
+.hand.h5 { left: 63%; width: 14px; }
+.hand.h6 { left: 74%; width: 17px; }
+.hand.h7 { left: 90%; width: 13px; }
+.hero.awake .hand.h1 { animation-delay: 0s; }
+.hero.awake .hand.h2 { animation-delay: 0.06s; }
+.hero.awake .hand.h3 { animation-delay: 0.3s; }
+.hero.awake .hand.h4 { animation-delay: 0.12s; }
+.hero.awake .hand.h5 { animation-delay: 0.18s; }
+.hero.awake .hand.h6 { animation-delay: 0.06s; }
+.hero.awake .hand.h7 { animation-delay: 0.36s; }
+@keyframes hand-pop {
+  /* Buried -> fast angry burst (~0.3s), tiny rotate overshoot, settle, then
+     back under the soil for the next rise. */
+  0%, 8% { transform: translateY(40px) rotate(0deg); }
+  11% { transform: translateY(-4px) rotate(-7deg); }
+  14% { transform: translateY(2px) rotate(5deg); }
+  17% { transform: translateY(3px) rotate(-3deg); }
+  20%, 60% { transform: translateY(3px) rotate(0deg); }
+  70%, 100% { transform: translateY(40px) rotate(0deg); }
+}
+/* Eyes dart while awake: stepped keyframes override the DR-12 finger-follow
+   pupil transform for the spell, then the finger takes over again. */
+.hero.awake .eye i::after {
+  animation: eye-dart 2.4s steps(1) infinite;
+}
+@keyframes eye-dart {
+  0% { transform: translateX(calc(-50% - 2px)); }
+  25% { transform: translateX(calc(-50% + 2px)); }
+  50% { transform: translateX(calc(-50% - 1px)); }
+  75% { transform: translateX(calc(-50% + 3px)); }
+}
 
 /* ---------- Identity / profile ---------- */
 .setup-prompt {
@@ -684,6 +815,92 @@ h2 {
   gap: 8px;
 }
 
+/* ---------- Zombie clutch (DR-20 S-4) ---------- */
+/* A little guard holds each saved round. Prototype-first: the whole delight
+   is gated on `.clutch` on #saved-games — drop the class and the guards hide
+   while Discard returns to plain behaviour. Size rides the DR-16 `--zs`
+   pattern (no raw transform on the clone). */
+.clutch-zed {
+  display: none;
+}
+#saved-games.clutch .clutch-zed {
+  --zs: 0.52; /* 54px * .52 ~= 28px */
+  display: inline-block;
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: calc(54px * var(--zs, 1));
+  cursor: pointer;
+}
+#saved-games.clutch .saved-title {
+  flex: 1;
+}
+#saved-games.clutch .clutch-zed svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+#saved-games.clutch .clutch-zed path {
+  fill: #050404;
+}
+#saved-games.clutch .clutch-zed circle {
+  fill: var(--rot);
+  filter: drop-shadow(0 0 3px var(--rot));
+}
+/* Rest: the body sways idly on its feet; the head is a second stacked SVG
+   (same viewBox) pinned still over the feet-pivot sway. The head tab dips to
+   y32 into the chest (which starts at y24), so the split never thins. */
+#saved-games.clutch .clutch-zed .gb {
+  transform-origin: 50% 100%;
+  animation: guard-sway 1.1s ease-in-out infinite alternate;
+}
+#saved-games.clutch .clutch-zed .ghead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  animation: none;
+}
+@keyframes guard-sway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(3deg); }
+}
+
+/* Discard: the guard tugs the row back. One reluctant 2.6s cycle, run twice
+   (there-and-back); `.tug` drops on animationend. */
+.saved-row.tug {
+  border-color: var(--blood);
+  animation: tug 2.6s ease-in-out 2 alternate;
+}
+@keyframes tug {
+  from { transform: translateX(-3px); }
+  to { transform: translateX(3px); }
+}
+/* Neck-axis pendulum: the base sway stops; the body swings ±6deg around the
+   neck pivot (58% 24%) — the feet sweep an arc and ride the row's nudge. */
+.saved-row.tug .clutch-zed .gb {
+  transform-origin: 58% 24%;
+  animation: guard-wob 2.6s ease-in-out 2 alternate;
+}
+@keyframes guard-wob {
+  from { transform: rotate(-6deg); }
+  to { transform: rotate(6deg); }
+}
+/* The head is pinned in SCREEN SPACE: the counter-translate cancels the row
+   nudge exactly (real CSS px, opposite phase, same locked cycle), with a
+   ±1.5deg own-axis tilt so it fights its balance against the swing. */
+.saved-row.tug .clutch-zed .ghead {
+  transform-origin: 58% 24%;
+  animation: head-pin 2.6s ease-in-out 2 alternate;
+}
+@keyframes head-pin {
+  from { transform: translateX(3px) rotate(1.5deg); }
+  to { transform: translateX(-3px) rotate(-1.5deg); }
+}
+/* Explicit reduced path: the tug and the swing are skipped (not just the
+   global kill switch) — the row simply stays. The selectors ride the bottom
+   kill block so one media query covers the whole sheet. */
+
 /* ---------- Daily challenge ---------- */
 .daily-card {
   border: 2px solid var(--bone);
@@ -867,6 +1084,41 @@ h2 {
   font-style: italic;
 }
 
+/* ---------- DR-20 S-2: trophy poke — slow rattle (earned), slow sulk (locked) ---------- */
+/* Tap-only decoration: `.poke` rides on/off (animationend or a second tap).
+   Owner: much slower, travel less — halved amplitudes, long cycles. The
+   cycle is two alternate iterations: rattle 2.4 s, sulk 2.8 s, "?" jiggle
+   2.4 s. Reduced motion never gets `.poke`: `.poke-still` flashes instead. */
+.trophy.poke {
+  box-shadow: 4px 4px 0 var(--blood);
+}
+.trophy-earned.poke {
+  animation: rattle 1.2s ease-in-out 2 alternate;
+}
+@keyframes rattle {
+  from { transform: rotate(-2deg) translateX(-1px); }
+  to { transform: rotate(2deg) translateX(1px); }
+}
+.trophy-locked.poke {
+  animation: sulk 1.4s ease-in-out 2 alternate;
+}
+@keyframes sulk {
+  from { transform: rotate(-1deg); }
+  to { transform: rotate(1deg); }
+}
+.trophy-locked.poke .trophy-lock {
+  display: inline-block;
+  animation: jigq 1.2s ease-in-out 2 alternate;
+}
+@keyframes jigq {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-1px) rotate(3deg); }
+}
+.trophy.poke-still {
+  border-color: var(--blood);
+  box-shadow: 4px 4px 0 var(--blood-deep);
+}
+
 /* ---------- Bottom dock: fixed cabinet chrome ---------- */
 .dock {
   position: fixed;
@@ -881,6 +1133,7 @@ h2 {
   padding-bottom: env(safe-area-inset-bottom);
 }
 .dock-btn {
+  position: relative; /* anchor for the Ledger page-flip overlay (DR-20 S-1) */
   padding: 12px 0 10px;
   font-size: 9px;
   letter-spacing: 0.2em;
@@ -915,6 +1168,75 @@ h2 {
 }
 .sound-toggle[aria-pressed="true"] .waves {
   display: none;
+}
+
+/* ---------- DR-20 S-1: dock idle life (.idling) + press-and-hold (.riled) ----------
+   While Home sleeps: the Ledger's own right page turns in 3D around the spine
+   (a clone of the icon's page path — same silhouette, no rectangle), the
+   Sound arcs ripple outward staggered, and the Cabinet icon jiggles. A quiet
+   500ms press raises a one-shot .riled shot; quick taps keep their jobs. */
+.ledger-flip {
+  position: absolute;
+  top: 12px;
+  left: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 50%; /* the spine: the icon's centre line */
+}
+.ledger-flip path {
+  fill: var(--bg);
+}
+#history-btn.idling .ledger-flip {
+  opacity: 1;
+  animation: ledger-page-flip 3.6s ease-in-out infinite;
+}
+@keyframes ledger-page-flip {
+  0%, 30% { transform: perspective(90px) rotateY(0deg); }
+  60% { transform: perspective(90px) rotateY(-160deg); }
+  90%, 100% { transform: perspective(90px) rotateY(0deg); }
+}
+.wave {
+  transform-origin: 20% 50%;
+}
+#mute-toggle.idling .wave-1 {
+  animation: wave-ripple 2.8s ease-out infinite;
+}
+#mute-toggle.idling .wave-2 {
+  animation: wave-ripple 2.8s ease-out 0.4s infinite;
+}
+@keyframes wave-ripple {
+  0%, 55%, 100% { opacity: 0.35; transform: translateX(0) scale(0.92); }
+  20% { opacity: 1; transform: translateX(1.5px) scale(1.06); }
+}
+#dock-home.idling svg {
+  animation: dock-jig 1.3s ease-in-out infinite;
+}
+@keyframes dock-jig {
+  0%, 100% { transform: none; }
+  25% { transform: rotate(-6deg) translateY(-2px); }
+  75% { transform: rotate(6deg) translateY(-2px); }
+}
+/* The bigger, sillier hold: one shot, re-armed by animationend in fx.js. */
+.dock-btn.riled > svg:not(.ledger-flip) {
+  animation: riled-rumble 0.8s ease-in-out 1;
+}
+#history-btn.riled > svg:not(.ledger-flip) {
+  animation-name: riled-bookflip;
+}
+@keyframes riled-rumble {
+  0% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  20% { transform: translateY(-10px) rotate(-15deg) scale(1.15); }
+  40% { transform: translateY(2px) rotate(12deg) scale(1.1, 0.9); }
+  60% { transform: translateY(-5px) rotate(-8deg) scale(1.05); }
+  80% { transform: translateY(1px) rotate(5deg) scale(0.98, 1.02); }
+  100% { transform: translateY(0) rotate(0deg) scale(1); }
+}
+@keyframes riled-bookflip {
+  0% { transform: perspective(90px) rotateY(0deg); }
+  55% { transform: perspective(90px) rotateY(-360deg); }
+  100% { transform: perspective(90px) rotateY(-360deg); }
 }
 
 /* ---------- Buttons: neo-brutal slabs ---------- */
@@ -2347,6 +2669,179 @@ a.btn {
   margin: 0 0 12px;
 }
 
+/* ---------- DR-20 S-3: the sign-holder greeter (name greeting) ---------- */
+/* Decorative .zed clone: size rides on --zs (never a raw transform on the
+   clone), the stroll animates `left` like the walkers, and the sign is a
+   child prop. One greeter per session, spawned by src/greeting.js. */
+.zed.sign-holder {
+  --zs: 1;
+  z-index: 4;
+  width: 54px;
+  animation: sign-in 4s linear forwards;
+}
+@keyframes sign-in {
+  from {
+    left: -90px;
+  }
+  to {
+    left: 38%;
+  }
+}
+.zed.sign-holder.out {
+  animation: sign-out 4s linear forwards;
+}
+@keyframes sign-out {
+  from {
+    left: 38%;
+  }
+  to {
+    left: calc(100% + 90px);
+  }
+}
+/* Reduced motion: the sign simply stands mid-strip for the hold, then lifts. */
+.zed.sign-holder.reduced {
+  animation: none;
+  left: 38%;
+}
+.zed.sign-holder .sign {
+  position: absolute;
+  bottom: 74px;
+  left: -34px;
+  width: 122px;
+  background: var(--surface-2);
+  border: 2px solid var(--bone);
+  box-shadow: 3px 3px 0 var(--clot);
+  color: var(--bone);
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 5px 4px;
+  transform: rotate(-2deg);
+  overflow-wrap: anywhere;
+}
+.zed.sign-holder .stick {
+  position: absolute;
+  bottom: 44px;
+  left: 24px;
+  width: 3px;
+  height: 30px;
+  background: var(--muted);
+}
+
+/* ---------- DR-20 S-3: the champion tombstone ---------- */
+.tomb-zone {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 4px;
+}
+.tomb {
+  width: 132px;
+  background: var(--surface-2);
+  border: 2px solid var(--bone);
+  border-radius: 59px 59px 0 0;
+  text-align: center;
+  padding: 30px 8px 14px;
+  box-shadow: 5px 5px 0 var(--blood-deep);
+}
+.tomb.crowned {
+  cursor: pointer;
+}
+.tomb.crowned:hover {
+  border-color: var(--blood);
+}
+.tomb.crowned:focus-visible {
+  outline: 2px solid var(--blood);
+  outline-offset: 3px;
+}
+.tomb-who {
+  display: block;
+  font-family: var(--display);
+  font-size: 19px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.tomb-week {
+  display: block;
+  margin-top: 5px;
+  font-size: 8.5px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+/* No champion: a patch of fresh soil, nothing to tap. */
+.tomb.empty-soil {
+  width: auto;
+  min-width: 180px;
+  border-style: dashed;
+  border-color: var(--border);
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* The epitaph dialog: fixed backdrop + panel, hand-rolled (no lib). */
+.tomb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(6, 5, 5, 0.72);
+}
+.tomb-pop {
+  width: min(320px, 100%);
+  border: 2px solid var(--bone);
+  background: var(--surface-2);
+  box-shadow: 6px 6px 0 var(--blood);
+  padding: 14px;
+}
+.tomb-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+#tomb-pop-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blood);
+}
+.tomb-close {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px;
+  cursor: pointer;
+}
+.tomb-close:hover {
+  color: var(--bone);
+}
+.tomb-ep {
+  font-style: italic;
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.tomb-stats {
+  margin: 0;
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 /* ---------- Motion kill switch: everything obeys prefers-reduced-motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -2354,6 +2849,24 @@ a.btn {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+  /* DR-20 S-2 sparks: explicit reduced paths — the moon simply appears (no
+     swell ramp) and the blood shadow settles as a static drip. */
+  .hero.moonred .moon {
+    opacity: 1;
+    transform: none;
+  }
+  .logo.bleed {
+    text-shadow:
+      0.03em 0.14em 0 var(--blood-deep),
+      0.015em 0.28em 0.01em rgba(122, 7, 3, 0.65);
+  }
+  /* DR-20 S-4 explicit path: the clutch tug and the guard swing are skipped
+     — the row simply stays. */
+  #saved-games.clutch .clutch-zed .gb,
+  #saved-games.clutch .clutch-zed .ghead,
+  .saved-row.tug {
+    animation: none;
   }
 }
 
