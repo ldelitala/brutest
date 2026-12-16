@@ -51,6 +51,24 @@ import {
   seedMidPlay as serpSeedMidPlay,
   seedMidPlayMoves as serpSeedMidPlayMoves,
 } from "./serpents.js";
+import {
+  createSvdGame,
+  legalMoves as svdLegalMoves,
+  applyMove as svdApplyMove,
+  getStatus as svdGetStatus,
+  tapAction as svdTapAction,
+  resolveStuck as svdResolveStuckGame,
+  isDark as svdIsDark,
+  other as svdOther,
+} from "./svd.js";
+import { svdBotMove, SVD_BOT_DELAY_MS } from "./svd-bot.js";
+import { getSvdMode, setSvdMode } from "./svd-mode.js";
+import {
+  createClock,
+  formatClockMs,
+  loadTimeControl,
+  saveTimeControl,
+} from "./svd-clock.js";
 import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
   createSnapshot,
@@ -105,6 +123,7 @@ const gameTtt = document.getElementById("game-ttt");
 const gameCf4 = document.getElementById("game-cf4");
 const gameOth = document.getElementById("game-oth");
 const gameSerp = document.getElementById("game-serp");
+const gameVsd = document.getElementById("game-vsd");
 const gameZom = document.getElementById("game-zom");
 const homePageEl = document.getElementById("home-page");
 const tileTtt = document.getElementById("tile-ttt");
@@ -112,11 +131,13 @@ const tileCf4 = document.getElementById("tile-cf4");
 const tileOth = document.getElementById("tile-oth");
 const tileSerp = document.getElementById("tile-serp");
 const tileZom = document.getElementById("tile-zom");
+const tileSvd = document.getElementById("tile-svd");
 const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
 const serpHomeBtn = document.getElementById("serp-home-btn");
 const zomHomeBtn = document.getElementById("zom-home-btn");
+const svdHomeBtn = document.getElementById("svd-home-btn");
 const historyPageEl = document.getElementById("history-page");
 const scoresPageEl = document.getElementById("scores-page");
 
@@ -129,6 +150,7 @@ const navViews = [
   { id: "cf4", type: "game" },
   { id: "oth", type: "game" },
   { id: "serp", type: "game" },
+  { id: "svd", type: "game" },
   { id: "zom", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
@@ -145,6 +167,7 @@ const viewEls = {
   cf4: gameCf4,
   oth: gameOth,
   serp: gameSerp,
+  svd: gameVsd,
   zom: gameZom,
   history: historyPageEl,
   scores: scoresPageEl,
@@ -203,6 +226,7 @@ const HIGHSCORE_GAMES = [
   { key: "oth" },
   { key: "serp" },
   { key: "zom" },
+  { key: "svd" },
 ];
 
 // ---- Arcade high-score moment (DR-14 S-1) ----
@@ -445,11 +469,13 @@ tileSerp.addEventListener("click", () => {
   show("serp");
 });
 tileZom.addEventListener("click", () => { play("enter"); show("zom"); });
+tileSvd.addEventListener("click", () => { play("enter"); show("svd"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 serpHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 zomHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+svdHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 
 // ---- Player identity (name + avatar, persistent) ----
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
@@ -1879,6 +1905,337 @@ show("home");
 render();
 serpRender();
 
+// ---- Scacchi vs Dama (DR-21 S-1 duel, S-2 clock) ----
+// Hot-seat duel on one board: chess army vs checkers discs, coin-flip opener,
+// asymmetric wins (chess: wipe every disc; dama: capture the King). The S-2
+// chess clock (src/svd-clock.js) runs both panels, flag fall = loss; the time
+// control is picked pre-match and remembered. S-3: the greedy bot owns the
+// Draughts side behind a Bot/Pass & Play toggle, and bot wins land on the
+// high-score board; no save slot
+// (D7 defers save & resume).
+const svdBoardEl = document.getElementById("svd-board");
+const svdStatusEl = document.getElementById("svd-status");
+const svdCoinEl = document.getElementById("svd-coin");
+const svdChipTurnEl = document.getElementById("svd-chip-turn");
+const svdChipMoveEl = document.getElementById("svd-chip-move");
+const svdChipChessEl = document.getElementById("svd-chip-chess");
+const svdChipDamaEl = document.getElementById("svd-chip-dama");
+const svdWinBandEl = document.getElementById("svd-win-band");
+const svdBandTextEl = document.getElementById("svd-band-text");
+const svdNewBtn = document.getElementById("svd-new-btn");
+const svdClockChessEl = document.getElementById("svd-clock-chess");
+const svdClockDamaEl = document.getElementById("svd-clock-dama");
+const svdClockChessMsEl = document.getElementById("svd-clock-chess-ms");
+const svdClockDamaMsEl = document.getElementById("svd-clock-dama-ms");
+const svdTimeBtns = [...document.querySelectorAll("#svd-time .time-btn")];
+const svdModeBtns = [...document.querySelectorAll("#svd-mode .mode-btn")];
+
+// Chess glyph set (Apple Symbols): the pieces are bone figures on the board.
+const SVD_GLYPHS = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♘", P: "♟" };
+
+let svdGame = createSvdGame();
+let svdSel = null; // selected piece index, or null
+let svdMoves = []; // encoded plies (from * 64 + to) for the history row (T-114)
+let svdPassNote = null; // side that sealed & passed, or "stalled" when both are (T-114)
+let svdWasOver = false; // win/lose moment gate (DR-12)
+
+// S-2 The Clock: the remembered time control (default 5+0), the live clock,
+// and the last tick stamp. One interval (below) drives both panels.
+let svdClockTc = loadTimeControl(localStorage);
+let svdClock = createClock(svdClockTc);
+let svdClockLast = null;
+
+// S-3 The Bot: human always plays CHESS (bottom); the bot owns DAMA. The mode
+// ("bot" | "pnp") persists under its own storage key and a mode change
+// re-deals the match. svdBotTimer paces the bot ~SVD_BOT_DELAY_MS behind the
+// human; chain links re-arm through the same timer.
+let svdMode = getSvdMode();
+let svdBotTimer = null;
+// T-117: the bot never hops during a replay — the frames are a preview, and
+// a stray svdPlay would mutate them (and touch the real clock's increment).
+// The hop simply resumes after the restore (restoreReplayHold -> svdMaybeBot).
+const svdBotTurnNow = () =>
+  svdMode === "bot" &&
+  replayTimer === null &&
+  svdGetStatus(svdGame).winner === null &&
+  svdClock.flagFallen() === null &&
+  svdGame.turn === "dama";
+
+function svdSyncTimePicker() {
+  for (const btn of svdTimeBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.time === svdClockTc.key));
+  }
+}
+
+function svdRenderClocks() {
+  const over = svdGetStatus(svdGame).winner !== null || svdClock.flagFallen() !== null;
+  svdClockChessMsEl.textContent = formatClockMs(svdClock.chessMs);
+  svdClockDamaMsEl.textContent = formatClockMs(svdClock.damaMs);
+  svdClockChessEl.classList.toggle("on", !over && svdGame.turn === "chess");
+  svdClockDamaEl.classList.toggle("on", !over && svdGame.turn === "dama");
+}
+
+function svdSideName(side) {
+  return t(side === "chess" ? "svd.side.chess" : "svd.side.dama");
+}
+
+// The pass rule (T-114): a sealed side — the side to move with zero legal
+// moves (a disc pinned on the edge behind enemy pieces) — hands the turn
+// over instead of stalling the duel. The status names the sealed side until
+// the next move resolves it again; "stalled" means BOTH sides are sealed.
+function svdResolveStuck() {
+  const r = svdResolveStuckGame(svdGame);
+  svdPassNote = r === null ? null : r.dead ? "stalled" : r.passed;
+}
+
+function svdStartRound() {
+  svdGame = createSvdGame(); // a fresh coin flip decides the opener
+  svdClock = createClock(svdClockTc); // New Match resets both clocks (S-2)
+  svdClockLast = null;
+  svdSel = null;
+  svdMoves = [];
+  svdPassNote = null;
+  svdWasOver = false;
+  if (svdBotTimer) {
+    clearTimeout(svdBotTimer);
+    svdBotTimer = null;
+  }
+  svdSyncTimePicker();
+  svdResolveStuck(); // a sealed opener (never in practice, but cheap)
+  svdRender();
+  svdMaybeBot(); // a bot-owned coin flip answers itself
+}
+
+function svdRender() {
+  const status = svdGetStatus(svdGame);
+  // S-2: a flag fall ends the match too — the flopped side loses, so the
+  // winner is the other side. Board wins keep their own bands (D2/D3 rules).
+  const flagSide = svdClock.flagFallen();
+  const winner = status.winner !== null ? status.winner : flagSide !== null ? svdOther(flagSide) : null;
+  const over = winner !== null;
+  // Selected piece -> legal destinations; captures highlighted apart.
+  const selMoves =
+    !over && svdSel !== null && svdGame.board[svdSel] && svdGame.board[svdSel].side === svdGame.turn
+      ? svdLegalMoves(svdGame).filter((m) => m.from === svdSel)
+      : [];
+  const legalTo = new Map(selMoves.map((m) => [m.to, m]));
+  const botUp = svdBotTurnNow(); // bot mode, draughts to move: the human waits
+
+  svdBoardEl.innerHTML = "";
+  for (let i = 0; i < 64; i++) {
+    const cell = svdGame.board[i];
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cell cell-svd";
+    if (svdIsDark(i)) button.classList.add("dark"); // standard parity: a1 dark
+    button.setAttribute("role", "gridcell");
+    button.setAttribute("aria-label", t("cell.aria.rc", { r: Math.floor(i / 8), c: i % 8 }));
+    if (svdSel === i) button.classList.add("sel");
+    if (svdGame.chain === i) button.classList.add("chain"); // chain-locked piece
+    const target = legalTo.get(i);
+    if (target) button.classList.add(target.capture !== null ? "cap" : "legal");
+    if (cell !== null) {
+      const piece = document.createElement("span");
+      if (cell.side === "chess") {
+        piece.className = "svd-piece";
+        piece.textContent = SVD_GLYPHS[cell.type];
+        piece.setAttribute("data-g", SVD_GLYPHS[cell.type]); // inner-shadow gradient
+      } else {
+        piece.className = cell.type === "D" ? "svd-disc svd-disc-crown" : "svd-disc";
+      }
+      button.appendChild(piece);
+    }
+    button.disabled = over || botUp;
+    button.addEventListener("click", () => handleSvdClick(i));
+    svdBoardEl.appendChild(button);
+  }
+
+  const turnSide = over ? winner : svdGame.turn;
+  svdChipTurnEl.textContent = svdSideName(turnSide);
+  svdChipMoveEl.textContent = String(svdGame.moveNo);
+  svdChipChessEl.textContent = String(status.counts.chess);
+  svdChipDamaEl.textContent = String(status.counts.dama);
+  svdCoinEl.textContent = t("svd.coin", { side: svdSideName(svdGame.flip) });
+  svdStatusEl.dataset.turn = turnSide;
+
+  if (over) {
+    const band =
+      status.winner !== null
+        ? t(status.winner === "dama" ? "svd.band.king" : "svd.band.wipe")
+        : t("svd.band.flag");
+    svdStatusEl.textContent =
+      status.winner !== null
+        ? t("svd.status.win", { side: svdSideName(status.winner), reason: band.toLowerCase() })
+        : t("svd.status.flag", { side: svdSideName(winner), loser: svdSideName(flagSide) });
+    svdStatusEl.dataset.tone = "win";
+    svdWinBandEl.hidden = false;
+    svdWinBandEl.dataset.side = winner;
+    svdBandTextEl.textContent = band;
+    if (!svdWasOver) {
+      winMoment(svdStatusEl);
+      // T-114: every finished svd match lands on the history page (both
+      // modes) — a replayed row must not re-record. S-3: a finished BOT match
+      // lands on the high-score board too, Serpents pattern — human = Chess =
+      // the X side; the bot never ranks.
+      if (replayTimer === null) {
+        if (svdMode === "bot") {
+          recordHighScore("svd", winner === "chess" ? "X" : "O", true);
+          // T-119: a bot win also arms the round-end score moment (the zom
+          // pattern) so it reaches the per-game table on the Scores page.
+          maybeScoreMoment("svd", winner === "chess" ? "X" : "O", 0);
+        }
+        recordSvdMatch(winner);
+      }
+    }
+    // T-119: arm the moment above, then swap the win text for the initials
+    // entry in the same frame — the Save/Cancel callbacks re-render this
+    // branch and fall back to the plain win text once the moment is gone.
+    if (scoreMoment && scoreMoment.game === "svd") renderScoreMoment(svdStatusEl, "svd", svdRender);
+  } else {
+    svdStatusEl.textContent =
+      svdGame.chain !== null
+        ? t("svd.status.chain")
+        : svdPassNote === "stalled"
+          ? t("svd.status.stalled")
+          : svdPassNote !== null
+            ? t("svd.status.sealed", { side: svdSideName(svdPassNote) })
+            : botUp
+              ? t("svd.status.bot", { side: svdSideName("dama") })
+              : t("svd.status.turn", { side: svdSideName(svdGame.turn) });
+    svdStatusEl.dataset.tone = "active";
+    svdWinBandEl.hidden = true;
+  }
+  svdWasOver = over;
+  svdRenderClocks();
+}
+
+// Tap flow through the pure engine reducer: own piece -> select/deselect;
+// legal destination -> move; other taps clear. Chain: only the chained
+// piece's jumps are legal (engine), so the selection stays locked to it.
+function handleSvdClick(i) {
+  if (svdBotTurnNow()) return; // the bot owns the board while it thinks
+  const tap = svdTapAction(svdGame, svdSel, i);
+  svdSel = tap.sel;
+  if (tap.move) {
+    svdPlay(tap.move);
+    return;
+  }
+  svdRender();
+}
+
+function svdPlay(mv) {
+  const sideMoved = svdGame.turn;
+  let res;
+  try {
+    res = svdApplyMove(svdGame, mv);
+  } catch {
+    return; // illegal move: ignore
+  }
+  svdMoves.push(mv.from * 64 + mv.to); // the history row replays these plies
+  gamePlay("move", "svd");
+  // Fischer: the bonus lands when the mover's move completes (a chain is one
+  // move — the clock only sees its end), never after the flag or a win.
+  if (!res.chainMore && !res.winner && svdClock.flagFallen() === null) svdClock.addIncrement(sideMoved);
+  svdSel = res.chainMore ? mv.to : null; // the chain locks the piece
+  if (!res.winner) svdResolveStuck(); // a sealed side passes its turn (T-114)
+  if (res.winner) gamePlay(res.winner === "chess" || svdMode === "pnp" ? "win" : "loss", "svd");
+  svdRender();
+  svdMaybeBot(); // the human's move hands the turn to the bot (or the chain continues)
+}
+
+// T-114: the svd match history row. X = the chess side (the human in Bot
+// mode), O = the draughts side; a flag fall records its winner like any
+// board win. P&P and Bot both land on the page — every other game does.
+function recordSvdMatch(winnerSide) {
+  matchSeq += 1;
+  addMatch(buildAttributedMatch({
+    id: Date.now().toString(36) + "-" + matchSeq,
+    timestamp: new Date().toISOString(),
+    game: "svd",
+    result: winnerSide === "chess" ? "X" : "O",
+    moves: [...svdMoves],
+    mode: svdMode === "bot" ? "Bot" : MODE_HVH,
+    sides: resolveSides(svdMode === "bot", displayName(identity)),
+    avatar: identityAvatar,
+  }));
+}
+
+svdNewBtn.addEventListener("click", () => { play("menu"); svdStartRound(); });
+
+// S-3 The Bot: schedule the bot's next hop ~500ms behind. Chain links re-arm
+// through the same timer (after a bot move the turn is still "dama" while
+// the chain runs). Guards: Pass & Play, an over/flagged match, wrong turn.
+function svdMaybeBot() {
+  if (svdBotTimer !== null || !svdBotTurnNow()) return;
+  const timer = setTimeout(() => {
+    svdBotTimer = null;
+    if (typeof document === "undefined") return; // stub env torn down (node --test)
+    const mv = svdBotTurnNow() ? svdBotMove(svdGame) : null;
+    if (mv) svdPlay(mv); // repaint, sound, clock, chain re-arm
+  }, SVD_BOT_DELAY_MS);
+  timer.unref?.(); // no-op in browsers; lets `node --test` exit
+  svdBotTimer = timer;
+}
+
+// Mode toggle: Bot (human Chess vs the bot's Draughts) vs Pass & Play.
+// The choice persists under its own key; switching re-deals the match.
+function svdSetMode(mode) {
+  svdMode = mode;
+  setSvdMode(mode);
+  for (const btn of svdModeBtns) btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
+}
+for (const btn of svdModeBtns) {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.mode === svdMode) return;
+    play("menu");
+    svdSetMode(btn.dataset.mode);
+    svdStartRound();
+  });
+}
+svdSetMode(svdMode); // light the remembered mode at boot
+
+// Time-control picker (3+2 / 5+0 / 10+0): chosen pre-match, remembered in
+// storage, and starting a fresh match at the new pace.
+for (const btn of svdTimeBtns) {
+  btn.addEventListener("click", () => {
+    const tc = saveTimeControl(localStorage, btn.dataset.time);
+    if (!tc) return;
+    svdClockTc = tc;
+    play("menu");
+    svdStartRound();
+  });
+}
+svdSyncTimePicker();
+
+// One ticker (~250ms) drives both clocks while the duel view is up: burn the
+// to-move side's elapsed time; a flag fall ends the match (flag = loss). Away
+// from #vsd, mid history replay (T-117 — the replay OPEN the svd view, but
+// its frames are a preview and the held round's clock must not burn, or a
+// long replay flags the real match), or over, the clock pauses — elapsed time
+// never counts. unref(): a no-op in browsers, so `node --test` can exit
+// (browser returns a number).
+const svdTicker = setInterval(() => {
+  if (!isActive(nav, "svd") || replayTimer !== null || replayHold?.kind === "svd") {
+    svdClockLast = null;
+    return;
+  }
+  if (svdGetStatus(svdGame).winner !== null || svdClock.flagFallen() !== null) {
+    svdClockLast = null;
+    return;
+  }
+  const now = Date.now();
+  if (svdClockLast === null) {
+    svdClockLast = now;
+    return;
+  }
+  const dt = now - svdClockLast;
+  svdClockLast = now;
+  svdClock.tickOn(svdGame.turn, dt);
+  if (svdClock.flagFallen() !== null) svdRender(); // flag: full repaint, band
+  else svdRenderClocks();
+}, 250);
+svdTicker.unref?.();
+
 // ---- Connect Four ----
 const cf4BoardEl = document.getElementById("cf4-board");
 const cf4StatusEl = document.getElementById("cf4-status");
@@ -2510,6 +2867,14 @@ function restoreReplayHold() {
     zomGame = hold.state.zomGame;
     zomTier = hold.state.zomTier;
     zomRender();
+  } else if (hold.kind === "svd") {
+    svdGame = hold.state.svdGame;
+    svdMoves = hold.state.svdMoves;
+    svdSel = hold.state.svdSel;
+    svdWasOver = hold.state.svdWasOver;
+    svdPassNote = hold.state.svdPassNote;
+    svdRender();
+    if (svdBotTurnNow()) svdMaybeBot(); // resume the interrupted bot move
   } else {
     othGame = hold.state.othGame;
     othMoves = hold.state.othMoves;
@@ -2546,6 +2911,16 @@ function loadHistory() {
   }
 }
 
+// History game labels, one table (T-114): add a game here, not another arm
+// of a ternary chain. Unknown legacy labels fall through to Othello.
+const HISTORY_GAME_LABEL_KEYS = {
+  "tic-tac-toe": "game.ttt",
+  "connect-four": "game.cf4",
+  serp: "game.serp",
+  "zombie-sweep": "game.zom",
+  svd: "game.svd",
+};
+
 function renderHistory() {
   historyListEl.innerHTML = "";
   if (history.matches.length === 0) {
@@ -2554,8 +2929,11 @@ function renderHistory() {
   }
   historyEmptyEl.hidden = true;
   for (const match of [...history.matches].reverse()) {
+    // Game label by table; unknown legacy labels fall through to Othello.
     const gameLabel =
-      match.game === "tic-tac-toe" ? t("game.ttt") : match.game === "connect-four" ? t("game.cf4") : match.game === "serp" ? t("game.serp") : match.game === "zombie-sweep" ? t("game.zom") : t("game.oth");
+      HISTORY_GAME_LABEL_KEYS[match.game]
+        ? t(HISTORY_GAME_LABEL_KEYS[match.game])
+        : t("game.oth");
     // Attributed records show the winner's name ("Deli won"/"Rival won"); old
     // records without winnerName fall back to the bare "X win"/"O win".
     const winnerLabel = match.winnerName ? displayPlayer(match.winnerName) : "";
@@ -2631,6 +3009,12 @@ function replayStepSound(kind, mv, prev, next) {
     else playCue(captured ? "capture" : "move", "serp", { pan, quiet: true });
     return;
   }
+  if (kind === "svd") {
+    const pan = gridPan(mv % 8, 8);
+    if (svdGetStatus(next).winner !== null) gamePlay("win", "svd");
+    else playCue("move", "svd", { pan, quiet: true });
+    return;
+  }
   const pan = gridPan(mv % 8, 8);
   if (next.winner) gamePlay("win", "oth");
   else if (next.draw) gamePlay("draw", "oth");
@@ -2653,7 +3037,8 @@ function replayMatch(id) {
   const isOth = match.game === "othello";
   const isSerp = match.game === "serp";
   const isZom = match.game === "zombie-sweep";
-  show(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : isZom ? "zom" : "oth");
+  const isSvd = match.game === "svd";
+  show(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : isZom ? "zom" : isSvd ? "svd" : "oth");
   // Hold the real round so the preview frames never corrupt it (DR-11).
   replayHold = isTtt
     ? { kind: "ttt", state: { game, tttMoves, scores, streaks, botMode, startingPlayer, botThinking } }
@@ -2666,7 +3051,12 @@ function replayMatch(id) {
       ? { kind: "cf4", state: { cf4Game, cf4Moves, cf4Scores, cf4Streaks, cf4BotMode, cf4StartingPlayer, botThinking } }
       : isZom
         ? { kind: "zom", state: { zomGame: cloneZom(zomGame), zomTier } }
-        : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
+        : isSvd
+          ? {
+              kind: "svd",
+              state: { svdGame, svdMoves, svdSel, svdWasOver, svdPassNote },
+            }
+          : { kind: "oth", state: { othGame, othMoves, othScores, othStreaks, othStartingPlayer, othPrevBoard, othNote, botThinking } };
   let g;
   // Zombie replay re-plays the recorded rumble infections in order, so the
   // replayed city lands on the same win/loss as the recorded run (T-90).
@@ -2689,6 +3079,13 @@ function replayMatch(id) {
     // recorded run exactly.
     g = createZomGame(tierFromZomMode(match.mode));
     if (Array.isArray(match.initialZombies)) g.zombies = new Set(match.initialZombies);
+  } else if (isSvd) {
+    // Svd replay steps the recorded plies (from * 64 + to). The coin flip is
+    // inferred from the first move's origin: discs start on rows 0-2, chess
+    // on rows 6-7.
+    const first = match.moves[0] ?? 0;
+    const opener = Math.floor(Math.floor(first / 64) / 8) <= 2 ? "dama" : "chess";
+    g = createSvdGame(() => (opener === "chess" ? 0.25 : 0.75));
   } else if (isOth) {
     // Othello moves are only legal for the actual starting side, so infer the
     // coin-flip start from the first recorded move (moves-only replay).
@@ -2726,8 +3123,10 @@ function replayMatch(id) {
           ? dropDisc(g, mv)
           : isSerp
             ? serpReplayStep(g, mv)
-            : placeDisc(g, Math.floor(mv / 8), mv % 8);
-      replayStepSound(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : "oth", mv, prev, g);
+            : isSvd
+              ? svdReplayStep(g, mv)
+              : placeDisc(g, Math.floor(mv / 8), mv % 8);
+      replayStepSound(isTtt ? "ttt" : isCf4 ? "cf4" : isSerp ? "serp" : isSvd ? "svd" : "oth", mv, prev, g);
     }
     i++;
     if (isTtt) {
@@ -2739,6 +3138,9 @@ function replayMatch(id) {
     } else if (isSerp) {
       serpGame = g;
       serpRender();
+    } else if (isSvd) {
+      svdGame = g;
+      svdRender();
     } else if (isZom) {
       zomGame = g;
       zomRender();
@@ -2747,6 +3149,16 @@ function replayMatch(id) {
       othRender();
     }
   }, 320);
+}
+
+// Svd replay step helper (T-114): decode an encoded ply and apply it against
+// the live legal moves; an unplayable legacy row simply holds the board.
+function svdReplayStep(game, enc) {
+  const from = Math.floor(enc / 64);
+  const to = enc % 64;
+  const legal = svdLegalMoves(game).find((m) => m.from === from && m.to === to);
+  if (legal) svdApplyMove(game, legal);
+  return game;
 }
 
 clearHistoryBtn.addEventListener("click", () => {
@@ -3413,6 +3825,8 @@ function repaintAll() {
   renderCf4();
   othRender();
   serpRender();
+  svdRender();
+  svdMaybeBot(); // a bot-owned opening flip (boot or language switch) answers itself
   zomSetLang(getLang());
   paintPackCount();
   renderIdentity();

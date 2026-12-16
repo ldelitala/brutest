@@ -13,6 +13,7 @@ import {
   getStatus as serpStatus,
   other as serpOther,
 } from "./serpents.js";
+import { svdBotMove } from "./svd-bot.js";
 
 // Pure, Node-testable bot with difficulty tiers (DR-6).
 // Returns a legal move for the current turn player:
@@ -25,10 +26,12 @@ import {
 //   (TTT perfect play; CF4/Othello/Serpents depth-limited search).
 //
 // Dispatch is by game.kind FIRST: Serpents boards are length 64 like Othello,
-// so the length branch alone would collide silently (DR-18 contract).
+// so the length branch alone would collide silently (DR-18 contract); the
+// Scacchi-vs-Dama board is length 64 too (DR-21), so "svd" keys off first.
 export function botMove(game, tier = "easy") {
   if (!game) return null;
   if (game.kind === "serp") return serpBotMove(game, tier);
+  if (game.kind === "svd") return svdBotMove(game); // single greedy tier (D6)
   if (game.winner || game.draw) return null;
   const { board } = game;
 

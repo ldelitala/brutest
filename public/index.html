@@ -110,7 +110,7 @@
         </div>
 
         <section data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
-          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">5 games</small></div>
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">6 games</small></div>
           <div class="game-tiles" role="list" data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
             <button id="tile-ttt" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.ttt" aria-label="Open Tic-Tac-Toe">
               <span class="no" aria-hidden="true">01</span>
@@ -145,6 +145,13 @@
               <div class="tile-copy">
                 <span class="tile-title" data-i18n-html="hub.tile.serp.title">Serp<em>ents</em></span>
                 <span class="tile-sub" data-i18n="hub.tile.serp.sub">Bone vs Blood · Breakthrough</span>
+              </div>
+            </button>
+            <button id="tile-svd" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.svd" aria-label="Open Chess vs Draughts">
+              <span class="no" aria-hidden="true">06</span>
+              <div class="tile-copy">
+                <span class="tile-title" data-i18n-html="hub.tile.svd.title">Chess <em>vs</em> Draughts</span>
+                <span class="tile-sub" data-i18n="hub.tile.svd.sub">Asymmetric · 8×8 · one board</span>
               </div>
             </button>
           </div>
@@ -492,6 +499,58 @@
         </section>
       </section>
 
+      <!-- ===== Scacchi vs Dama page (DR-21 S-1) ===== -->
+      <section id="game-vsd" class="game-view" data-i18n-aria-label="page.aria.vsd" aria-label="Chess vs Draughts" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title" data-i18n="game.vsd">Chess vs Draughts</h2>
+          </div>
+          <button id="svd-home-btn" type="button" class="btn btn-secondary" data-i18n="page.back" data-i18n-aria-label="page.back" aria-label="Back to Home">Back to Home</button>
+        </div>
+
+        <section class="arena">
+          <div id="svd-status" class="status-banner" data-tone="active" aria-live="polite"></div>
+          <p id="svd-coin" class="svd-coin" role="status"></p>
+          <div class="svd-clocks" role="group" data-i18n-aria-label="svd.clock.aria" aria-label="Chess clocks">
+            <div id="svd-clock-chess" class="clock clock-chess"><span class="clock-side" data-i18n="svd.side.chess">Chess</span><b id="svd-clock-chess-ms">05:00</b></div>
+            <div id="svd-clock-dama" class="clock clock-dama"><span class="clock-side" data-i18n="svd.side.dama">Draughts</span><b id="svd-clock-dama-ms">05:00</b></div>
+          </div>
+          <div class="svd-hud" data-i18n-aria-label="svd.hud.aria" aria-label="Match status">
+            <span class="svd-chip"><span data-i18n="svd.chip.turn">Turn</span> <strong id="svd-chip-turn"></strong></span>
+            <span class="svd-chip"><span data-i18n="svd.chip.move">Move</span> <strong id="svd-chip-move"></strong></span>
+            <span class="svd-chip svd-chip-chess"><span data-i18n="svd.side.chess">Chess</span> <strong id="svd-chip-chess">16</strong></span>
+            <span class="svd-chip svd-chip-dama"><span data-i18n="svd.side.dama">Draughts</span> <strong id="svd-chip-dama">12</strong></span>
+          </div>
+          <div class="svd-wrap">
+            <div class="svd-ranks" aria-hidden="true"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+            <div class="svd-boardcol">
+              <div id="svd-board" class="board board-svd" role="grid" data-i18n-aria-label="svd.board.aria" aria-label="Chess vs Draughts board"></div>
+              <div class="svd-files" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+            </div>
+            <div id="svd-win-band" class="win-band" data-side="chess" hidden><span id="svd-band-text"></span></div>
+          </div>
+          <div class="svd-conds">
+            <div class="svd-cond svd-cond-chess"><small data-i18n="svd.cond.chess.tag">Chess wins if</small><b data-i18n="svd.cond.chess.txt">Captures every disc</b></div>
+            <div class="svd-cond svd-cond-dama"><small data-i18n="svd.cond.dama.tag">Dama wins if</small><b data-i18n="svd.cond.dama.txt">Captures the King</b></div>
+          </div>
+          <p class="svd-note" data-i18n="svd.note">Chess: standard moves, castling, auto-queen — no en passant, no mate; the King is captured. Dama: diagonals, jumps, multi-jump, crown at the far end.</p>
+          <div id="svd-mode" class="svd-mode-row" role="group" data-i18n-aria-label="svd.mode.aria" aria-label="Game mode">
+            <button type="button" class="btn btn-secondary mode-btn" data-mode="bot" aria-pressed="true" data-i18n="svd.mode.bot">Bot</button>
+            <button type="button" class="btn btn-secondary mode-btn" data-mode="pnp" aria-pressed="false" data-i18n="svd.mode.pnp">Pass &amp; Play</button>
+          </div>
+          <div class="controls svd-controls">
+            <div id="svd-time" class="svd-time" role="group" data-i18n-aria-label="svd.time.aria" aria-label="Time control">
+              <span class="svd-time-lbl" data-i18n="svd.time.label" aria-hidden="true">Time</span>
+              <button type="button" class="btn btn-secondary diff-btn time-btn" data-time="3+2" aria-pressed="false">3+2</button>
+              <button type="button" class="btn btn-secondary diff-btn time-btn" data-time="5+0" aria-pressed="true">5+0</button>
+              <button type="button" class="btn btn-secondary diff-btn time-btn" data-time="10+0" aria-pressed="false">10+0</button>
+            </div>
+            <button id="svd-new-btn" type="button" class="btn btn-primary" data-i18n="svd.new">New Match</button>
+          </div>
+        </section>
+      </section>
+
       <!-- ===== History page ===== -->
       <!-- ===== Zombie City Sweep page (DR-16 S-1) ===== -->
       <section id="game-zom" class="game-view" data-i18n-aria-label="page.aria.zom" aria-label="Zombie City Sweep" hidden>
@@ -608,6 +667,16 @@
             <table class="highscore-table">
               <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
               <tbody id="scores-body-zom"></tbody>
+            </table>
+          </section>
+          <section class="highscore scores-card" data-i18n-aria-label="scores.card.aria.svd" aria-label="Chess vs Draughts top scores">
+            <div class="scores-card-head">
+              <h2 class="panel-title" data-i18n="game.svd">Chess vs Draughts</h2>
+              <button id="scores-reset-svd" type="button" class="btn btn-secondary scores-reset-btn" data-i18n-aria-label="scores.reset.aria.svd" aria-label="Reset the Chess vs Draughts high-score table" data-i18n="btn.reset">Reset</button>
+            </div>
+            <table class="highscore-table">
+              <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
+              <tbody id="scores-body-svd"></tbody>
             </table>
           </section>
         </div>
