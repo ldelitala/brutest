@@ -7,17 +7,29 @@ import {
 } from "./connect-four.js";
 import { getWinner } from "./tic-tac-toe.js";
 import { legalMoves as othLegalMoves, discCount as othDiscCount } from "./othello.js";
+import {
+  legalMoves as serpLegalMoves,
+  applyMove as serpApplyMove,
+  getStatus as serpStatus,
+  other as serpOther,
+} from "./serpents.js";
 
 // Pure, Node-testable bot with difficulty tiers (DR-6).
 // Returns a legal move for the current turn player:
 //   Tic-Tac-Toe -> a cell index (0..8) chosen by the tier
 //   Connect Four -> a column (0..COLS-1) chosen by the tier
 //   Othello -> a cell (0..63) chosen by the tier
+//   Serpents (game.kind === "serp") -> a { from, to, capture } move
 //   null when the game is over or no legal move exists (Othello pass).
 // Tier: "easy" (default, random), "medium" (win/block/center), "hard"
-//   (TTT perfect play; CF4/Othello depth-limited search).
+//   (TTT perfect play; CF4/Othello/Serpents depth-limited search).
+//
+// Dispatch is by game.kind FIRST: Serpents boards are length 64 like Othello,
+// so the length branch alone would collide silently (DR-18 contract).
 export function botMove(game, tier = "easy") {
-  if (!game || game.winner || game.draw) return null;
+  if (!game) return null;
+  if (game.kind === "serp") return serpBotMove(game, tier);
+  if (game.winner || game.draw) return null;
   const { board } = game;
 
   if (board.length === 9) {
@@ -396,4 +408,142 @@ function othHardMove(game, moves) {
   }
   // Time-cap fallback: never return an illegal cell even on a timeout.
   return best === null ? othMediumMove(moves) : best.row * 8 + best.col;
+}
+
+// ---------- Serpents tiers (DR-18 S-1) ----------
+// Routed when game.kind === "serp" (never by board length: 64 collides with
+// Othello). Moves are { from, to, capture } per the serpents.js contract.
+
+const SERP_MAX_DEPTH = 3;
+const SERP_TIME_CAP_MS = 1500;
+const SERP_WIN = 100000;
+const SERP_MATERIAL = 100;
+let serpDeadline = 0;
+
+// The goal row for a side: bone climbs to r0, blood descends to r7.
+function serpGoalRow(side) {
+  return side === "bone" ? 0 : 7;
+}
+
+// Center-first bias for medium's advance preference (deterministic).
+function serpCenterBias(idx) {
+  return -Math.abs((idx % 8) - 3.5);
+}
+
+export function serpBotMove(game, tier = "easy") {
+  const status = serpStatus(game);
+  if (status.winner) return null;
+  const moves = serpLegalMoves(game);
+  if (moves.length === 0) return null;
+
+  if (tier === "medium") return serpMediumMove(game, moves);
+  if (tier === "hard") return serpHardMove(game, moves);
+  // "easy" and unknown tiers: random, with a slight capture preference so the
+  // greedy flavor shows without becoming threatening.
+  const caps = moves.filter((m) => m.capture !== null);
+  if (caps.length > 0 && Math.random() < 0.5) {
+    return caps[Math.floor(Math.random() * caps.length)];
+  }
+  return moves[Math.floor(Math.random() * moves.length)];
+}
+
+function serpMediumMove(game, moves) {
+  const me = game.turn;
+  // Take an available goal reach.
+  const goal = serpGoalRow(me);
+  const wins = moves.filter((m) => Math.floor(m.to / 8) === goal);
+  if (wins.length > 0) return wins[0];
+
+  // Block the opponent's immediate goal reach: occupy the threatened cell, or
+  // capture the attacker before it strikes.
+  const opp = serpOther(me);
+  const oppGoal = serpGoalRow(opp);
+  const threats = serpLegalMoves({ ...game, turn: opp }).filter(
+    (m) => Math.floor(m.to / 8) === oppGoal,
+  );
+  if (threats.length > 0) {
+    const cells = new Set();
+    const attackers = new Set();
+    for (const t of threats) {
+      cells.add(t.to);
+      attackers.add(t.from);
+    }
+    const block = moves.find((m) => cells.has(m.to) || attackers.has(m.to));
+    if (block) return block;
+  }
+
+  // Else advance toward the center: best target column, deterministic.
+  let best = moves[0];
+  let bestBias = serpCenterBias(best.to);
+  for (const m of moves) {
+    const bias = serpCenterBias(m.to);
+    if (bias > bestBias) {
+      best = m;
+      bestBias = bias;
+    }
+  }
+  return best;
+}
+
+// Static evaluation from `me`'s view: material, advance, center columns, and
+// a big bonus for a piece one step from the goal.
+function serpScoreBoard(board, me) {
+  const opp = serpOther(me);
+  let score = 0;
+  for (let i = 0; i < board.length; i++) {
+    const cell = board[i];
+    if (cell === null) continue;
+    const r = i >> 3;
+    const c = i & 7;
+    const prog = cell === "bone" ? 7 - r : r; // rows advanced toward the goal
+    let val = SERP_MATERIAL + prog * 6 - Math.abs(c - 3.5) * 2;
+    if (prog === 6) val += 60; // one step from the goal scores big
+    score += cell === me ? val : -val;
+  }
+  return score;
+}
+
+// Negamax with alpha-beta over the Serpents move tree. Status checks happen
+// before the depth test, so a win at the horizon still reads as terminal.
+// Standard negamax: every value is from the SIDES TO MOVE's view. getStatus
+// guarantees the terminal winner is always the side that just moved, so a
+// terminal node always reads as a loss for its side to move (+/- depth bonus
+// keeps nearer wins preferred). The static board value flips sign cleanly
+// between sides, so leaves evaluate game.turn directly.
+function serpNegamax(game, depth, alpha, beta) {
+  const status = serpStatus(game);
+  if (status.winner) return -(SERP_WIN + depth * 1000);
+  if (depth <= 0) return serpScoreBoard(game.board, game.turn);
+
+  const moves = serpLegalMoves(game);
+  moves.sort((a, b) => (b.capture !== null ? 1 : 0) - (a.capture !== null ? 1 : 0));
+  let best = -Infinity;
+  for (const mv of moves) {
+    if (Date.now() > serpDeadline) break;
+    const next = serpApplyMove(game, mv);
+    const score = -serpNegamax(next, depth - 1, -beta, -alpha);
+    if (score > best) best = score;
+    if (best > alpha) alpha = best;
+    if (alpha >= beta) break;
+  }
+  // Timeout before any leaf was reached: fall back to the static value.
+  return best === -Infinity ? serpScoreBoard(game.board, game.turn) : best;
+}
+
+function serpHardMove(game, moves) {
+  serpDeadline = Date.now() + SERP_TIME_CAP_MS;
+  let best = null;
+  let bestScore = -Infinity;
+  const ordered = [...moves].sort((a, b) => (b.capture !== null ? 1 : 0) - (a.capture !== null ? 1 : 0));
+  for (const mv of ordered) {
+    const next = serpApplyMove(game, mv);
+    const score = -serpNegamax(next, SERP_MAX_DEPTH - 1, -Infinity, Infinity);
+    if (score > bestScore) {
+      bestScore = score;
+      best = mv;
+    }
+    if (Date.now() > serpDeadline && best !== null) break;
+  }
+  // Time-cap fallback: never return an illegal move.
+  return best === null ? serpMediumMove(game, moves) : best;
 }

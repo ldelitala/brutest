@@ -15,7 +15,7 @@ import { DEFAULT_PLAYER_NAME } from "./identity.js";
 import { t } from "./i18n.js";
 
 export const SEASON_KEY = "brutest-season";
-const GAMES = ["ttt", "cf4", "oth", "zom"];
+const GAMES = ["ttt", "cf4", "oth", "serp", "zom"];
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
 // (Node/tests or blocked browser storage). Returns null when unusable.

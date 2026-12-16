@@ -91,7 +91,7 @@
         </section>
 
         <section data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
-          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">4 games</small></div>
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">5 games</small></div>
           <div class="game-tiles" role="list" data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
             <button id="tile-ttt" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.ttt" aria-label="Open Tic-Tac-Toe">
               <span class="no" aria-hidden="true">01</span>
@@ -121,7 +121,24 @@
                 <span class="tile-sub" data-i18n="hub.tile.zom.sub">Infezione vs blocchi · city sweep</span>
               </div>
             </button>
+            <button id="tile-serp" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.serp" aria-label="Open Serpents">
+              <span class="no" aria-hidden="true">05</span>
+              <div class="tile-copy">
+                <span class="tile-title" data-i18n-html="hub.tile.serp.title">Serp<em>ents</em></span>
+                <span class="tile-sub" data-i18n="hub.tile.serp.sub">Bone vs Blood · Breakthrough</span>
+              </div>
+            </button>
           </div>
+          <div id="serp-difficulty" class="difficulty-selector serp-hub-diff" role="group" data-i18n-aria-label="serp.bot.aria" aria-label="Serpents bot difficulty">
+            <span class="difficulty-label" data-i18n="serp.hub.diff">Serpents bot</span>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="true" data-i18n="tier.easy">Easy</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false" data-i18n="tier.medium">Medium</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false" data-i18n="tier.hard">Hard</button>
+          </div>
+          <div id="serp-hub-pnp" class="serp-hub-pnp">
+            <a id="serp-pnp-btn" href="#serp-pnp" class="btn btn-secondary mode-btn" aria-pressed="false" data-i18n="serp.pnp" data-i18n-aria-label="serp.pnp.aria" aria-label="Pass and Play: two humans, one phone">Pass &amp; Play</a>
+          </div>
+          <p class="serp-hub-note" data-i18n="serp.hub.note">Pass &amp; Play = two humans, one phone. No bot, no scores.</p>
         </section>
 
         <section id="saved-games" class="saved-games" data-i18n-aria-label="hub.saved.aria" aria-label="Continue saved games" hidden>
@@ -145,6 +162,13 @@
             <div class="saved-actions">
               <button id="continue-oth" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
               <button id="discard-oth" type="button" class="btn btn-secondary" data-i18n="btn.discard">Discard</button>
+            </div>
+          </div>
+          <div id="saved-serp" class="saved-row" hidden>
+            <span class="saved-title" data-i18n="game.serp">Serpents</span>
+            <div class="saved-actions">
+              <button id="continue-serp" type="button" class="btn btn-primary" data-i18n="btn.continue">Continue</button>
+              <button id="discard-serp" type="button" class="btn btn-secondary" data-i18n="btn.discard">Discard</button>
             </div>
           </div>
         </section>
@@ -382,6 +406,65 @@
         </section>
       </section>
 
+      <!-- ===== Serpents page (DR-18 S-1) ===== -->
+      <section id="game-serp" class="game-view" data-i18n-aria-label="game.serp" aria-label="Serpents" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title" data-i18n="game.serp">Serpents</h2>
+          </div>
+          <button id="serp-home-btn" type="button" class="btn btn-secondary" data-i18n="page.back" data-i18n-aria-label="page.back" aria-label="Back to Home">Back to Home</button>
+        </div>
+
+        <section class="arena">
+          <div id="serp-status" class="status-banner" data-tone="active" aria-live="polite">Bone to move</div>
+          <div id="serp-turn-band" class="turn-band" data-side="bone" hidden>
+            <div class="turn-band-side"><small data-i18n="serp.now.moving">Now moving</small><br><b id="serp-turn-side">Bone</b></div>
+            <span class="turn-band-tag" data-i18n="serp.turn.tag">Flip after each move</span>
+          </div>
+          <div class="serp-hud" data-i18n-aria-label="serp.hud.aria" aria-label="Serpents HUD">
+            <span class="serp-chip"><span data-i18n="serp.chip.turn">Turn</span> <strong id="serp-chip-turn">Bone</strong></span>
+            <span class="serp-chip serp-chip-bone"><span data-i18n="serp.side.bone">Bone</span> <strong id="serp-chip-bone">16</strong></span>
+            <span class="serp-chip serp-chip-blood"><span data-i18n="serp.side.blood">Blood</span> <strong id="serp-chip-blood">16</strong></span>
+            <span id="serp-chip-streak" class="serp-chip" hidden>Streak ×2</span>
+          </div>
+          <div class="serp-mode-row" role="group" data-i18n-aria-label="serp.mode.aria" aria-label="Serpents mode">
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="easy" aria-pressed="false" data-i18n="tier.easy">Easy</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="medium" aria-pressed="false" data-i18n="tier.medium">Medium</button>
+            <button type="button" class="btn btn-secondary diff-btn" data-tier="hard" aria-pressed="false" data-i18n="tier.hard">Hard</button>
+            <button type="button" id="serp-pnp-btn-game" class="btn btn-secondary mode-btn" aria-pressed="false" data-i18n="serp.pnp" data-i18n-aria-label="serp.pnp.aria" aria-label="Pass and Play: two humans, one phone">Pass &amp; Play</button>
+          </div>
+          <div class="serp-wrap">
+            <div id="serp-board" class="board board-serp" role="grid" data-i18n-aria-label="serp.board.aria" aria-label="Serpents board"></div>
+            <div id="serp-win-band" class="win-band" data-side="bone" hidden><span id="serp-band-text">BREAKTHROUGH</span></div>
+          </div>
+          <p class="serp-note" data-i18n="serp.note">Reach the far line — or wipe the horde.</p>
+          <div class="controls">
+            <button id="serp-new-battle-btn" type="button" class="btn btn-primary" data-i18n="serp.new-battle">New Battle</button>
+          </div>
+          <div class="demo-controls">
+            <button id="serp-demo-btn" type="button" class="btn btn-secondary" data-i18n="demo.duel" data-i18n-aria-label="demo.duel.aria.serp" aria-label="Watch two bots battle in Serpents">Watch Bots Duel</button>
+            <label class="demo-pick"><span data-i18n="demo.pick.bone">Bone tier</span>
+              <select id="serp-demo-x" data-i18n-aria-label="demo.aria.bone" aria-label="Demo Bone tier">
+                <option value="easy" data-i18n="tier.easy">Easy</option>
+                <option value="medium" data-i18n="tier.medium">Medium</option>
+                <option value="hard" data-i18n="tier.hard">Hard</option>
+              </select>
+            </label>
+            <label class="demo-pick"><span data-i18n="demo.pick.blood">Blood tier</span>
+              <select id="serp-demo-o" data-i18n-aria-label="demo.aria.blood" aria-label="Demo Blood tier">
+                <option value="easy" data-i18n="tier.easy">Easy</option>
+                <option value="medium" data-i18n="tier.medium">Medium</option>
+                <option value="hard" data-i18n="tier.hard">Hard</option>
+              </select>
+            </label>
+            <span id="serp-demo-status" class="demo-status" role="status" hidden data-i18n="demo.status">Bots dueling…</span>
+            <button id="serp-demo-stop" type="button" class="btn btn-secondary" hidden data-i18n="demo.stop">Stop</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- ===== History page ===== -->
       <!-- ===== Zombie City Sweep page (DR-16 S-1) ===== -->
       <section id="game-zom" class="game-view" data-i18n-aria-label="page.aria.zom" aria-label="Zombie City Sweep" hidden>
         <div class="game-head">
@@ -477,6 +560,16 @@
             <table class="highscore-table">
               <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
               <tbody id="scores-body-oth"></tbody>
+            </table>
+          </section>
+          <section class="highscore scores-card" data-i18n-aria-label="scores.card.aria.serp" aria-label="Serpents top scores">
+            <div class="scores-card-head">
+              <h2 class="panel-title" data-i18n="game.serp">Serpents</h2>
+              <button id="scores-reset-serp" type="button" class="btn btn-secondary scores-reset-btn" data-i18n-aria-label="scores.reset.aria.serp" aria-label="Reset the Serpents high-score table" data-i18n="btn.reset">Reset</button>
+            </div>
+            <table class="highscore-table">
+              <thead><tr><th data-i18n="lbl.rank">Rank</th><th data-i18n="lbl.initials">Initials</th><th data-i18n="lbl.score">Score</th></tr></thead>
+              <tbody id="scores-body-serp"></tbody>
             </table>
           </section>
           <section class="highscore scores-card" data-i18n-aria-label="scores.card.aria.zom" aria-label="Zombie City Sweep top scores">
