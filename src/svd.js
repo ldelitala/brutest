@@ -138,9 +138,7 @@ function chessPawnMoves(board, i) {
 
 // Castling for the chess King on its home square: rights + rook home + empty
 // path (no through-check test — D2). K wing: king c4->c6, rook c7->c5; Q wing:
-// king c4->c2, rook c0->c3? no, rook c0->c3 is wrong: rook lands c3? No —
-// standard: rook c0->d? KING-side g1, QUEEN-side c1. Q rook lands c3? no:
-// after castling Q-side the rook sits on d1 (c3), king on c1 (c2).
+// king c4->c2, rook c0->c3.
 function castleMoves(board, game) {
   const moves = [];
   if (game.turn !== "chess" || game.chain !== null) return moves;
