@@ -43,7 +43,7 @@ import {
   clearSlot,
   replaySnapshot,
 } from "./savegame.js";
-import { initShellFx, winMoment, fxEnabled } from "./fx.js";
+import { initShellFx, initZombieHops, winMoment, fxEnabled } from "./fx.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
 
 // ---- Save & Resume replay api (DR-11 S-2) ----
@@ -1956,6 +1956,8 @@ window.addEventListener("hashchange", applyHashDeepLink);
 
 // DR-12: ambient shell fx — graveyard eyes follow the finger (reduced-motion gated).
 initShellFx(window);
+// DR-19: the graveyard zombies startle-hop on hover (or tap) once, then walk on.
+initZombieHops(window);
 
 // ---- Language toggle (DR-17 S-1) ----
 // paintStatic fills every data-i18n target from the dictionary; the header

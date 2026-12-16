@@ -373,7 +373,15 @@ h2 {
   height: 90px;
   left: -70px;
   z-index: 2;
-  animation: walk 26s linear infinite;
+  /* DR-19: per-zombie scale and hop timing ride on custom properties so the
+     hop keyframes compose with (never clobber) each zombie's size and walk. */
+  --zs: 1;
+  --walk-dur: 26s;
+  --walk-delay: 0s;
+  --hop-dur: 430ms;
+  --hop-ry: -16px;
+  animation: walk var(--walk-dur) linear var(--walk-delay) infinite;
+  transform: scale(var(--zs, 1));
 }
 .zed svg {
   width: 100%;
@@ -388,12 +396,26 @@ h2 {
   fill: var(--rot);
   filter: drop-shadow(0 0 3px var(--rot));
 }
-.zed.z2 { animation-delay: -8s; animation-duration: 31s; transform: scale(0.8); }
+.zed.z2 { --walk-delay: -8s; --walk-dur: 31s; --zs: 0.8; --hop-dur: 450ms; --hop-ry: -13px; }
 .zed.z2 svg { animation-duration: 1.4s; }
-.zed.z3 { animation-delay: -17s; animation-duration: 22s; transform: scale(1.15); }
-.zed.z4 { animation-delay: -3s; animation-duration: 36s; transform: scale(0.65); opacity: 0.7; }
+.zed.z3 { --walk-delay: -17s; --walk-dur: 22s; --zs: 1.15; --hop-dur: 400ms; --hop-ry: -19px; }
+.zed.z4 { --walk-delay: -3s; --walk-dur: 36s; --zs: 0.65; --hop-dur: 350ms; --hop-ry: -11px; opacity: 0.7; }
 @keyframes walk {
   to { left: calc(100% + 70px); }
+}
+/* DR-19: the startled hop. Restates the walk shorthand first so the stroll
+   keeps running while `.hop` is on; hop then rides on top, composed with the
+   per-zombie scale so z2/z3/z4 keep their size personality mid-hop. */
+.zed.hop {
+  animation: walk var(--walk-dur) linear var(--walk-delay) infinite,
+    hop var(--hop-dur) cubic-bezier(0.22, 0.9, 0.35, 1) 1;
+}
+@keyframes hop {
+  0% { transform: scale(var(--zs, 1)) translateY(0); }
+  32% { transform: scale(var(--zs, 1)) translateY(var(--hop-ry, -16px)) rotate(-4deg); }
+  60% { transform: scale(var(--zs, 1)) translateY(1px); }
+  78% { transform: scale(calc(var(--zs, 1) * 1.06), calc(var(--zs, 1) * 0.92)) translateY(0); }
+  100% { transform: scale(var(--zs, 1)) translateY(0); }
 }
 @keyframes sway {
   from { transform: rotate(-5deg) translateY(0); }
