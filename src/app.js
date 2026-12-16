@@ -68,7 +68,7 @@ import {
   remaining as zomRemaining,
   demoLose as zomDemoLose,
 } from "./zombie-sweep.js";
-import { initShellFx, initZombieHops, initIdleLife, winMoment, fxEnabled, prefersReducedMotion } from "./fx.js";
+import { initShellFx, initZombieHops, initIdleLife, winMoment, fxEnabled, prefersReducedMotion, shake, burstAtElement } from "./fx.js";
 import { renderTicker, dayRng, initCodewordFx, initTrophyPoke } from "./sparks.js";
 import { initClutch } from "./clutch.js";
 import { t, getLang, setLang, onLangChange } from "./i18n.js";
@@ -2873,6 +2873,9 @@ function zomRender() {
 
   zomBannerEl.classList.toggle("show", over);
   zomBannerEl.classList.toggle("win", s.status === "won");
+  // T-107: a loss by zombie holds the banner back so the hit lunge is seen
+  // first (the delayed rise rides the .late skin in the stylesheet).
+  zomBannerEl.classList.toggle("late", over && s.hit !== null);
   if (!zomBannerTitleEl.isConnected) zomBannerRebuild();
   if (scoreMoment && scoreMoment.game === "zom") {
     renderScoreMoment(zomBannerEl, "zom", zomRender);
@@ -2921,6 +2924,14 @@ function zomTap(i) {
     recordZomMatch();
   }
   zomRender();
+  // T-107: the zombie the player opened springs out of its block (the CSS
+  // lunge rides the .hit skin) and shakes with a small blood burst — the
+  // shared fx layer owns the particle budget and the reduced-motion gate.
+  if (s.hit !== null) {
+    const hitCell = zomBoardEl.querySelector(".cell.zom.hit");
+    shake(hitCell);
+    burstAtElement(window, hitCell);
+  }
 }
 
 // History record for a finished run (DR-16 S-2). The starting horde rides
