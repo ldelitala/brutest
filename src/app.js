@@ -2741,6 +2741,9 @@ function zomRender() {
 
   zomBannerEl.classList.toggle("show", over);
   zomBannerEl.classList.toggle("win", s.status === "won");
+  // T-107: a loss by zombie holds the banner back so the hit lunge is seen
+  // first (the delayed rise rides the .late skin in the stylesheet).
+  zomBannerEl.classList.toggle("late", over && s.hit !== null);
   if (!zomBannerTitleEl.isConnected) zomBannerRebuild();
   if (scoreMoment && scoreMoment.game === "zom") {
     renderScoreMoment(zomBannerEl, "zom", zomRender);
