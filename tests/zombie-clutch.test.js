@@ -193,6 +193,7 @@ describe("initClutch units: the tug gate and reduced motion", () => {
     const { games } = clutchDoc();
     const { tugRow } = initClutch(games, { reducedMotion: () => true });
     const row = games.querySelector("#saved-ttt");
+    row.hidden = false; // a live slot, visible before the tug
     assert.equal(tugRow(row), true, "still consumes the discard");
     assert.ok(!row.classList.contains("tug"), "no tug animation");
     assert.equal(row.hidden, false, "the row persists, just still");

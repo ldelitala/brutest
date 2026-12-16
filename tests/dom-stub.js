@@ -70,13 +70,17 @@ export class El {
     this.attributes.set(name, String(value));
     if (name === "id") this.id = String(value);
     if (name === "class") this.className = value;
+    if (name === "hidden") this.hidden = true;
     if (name.startsWith("data-")) {
       const key = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
       this.dataset[key] = String(value);
     }
   }
   getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null; }
-  removeAttribute(name) { this.attributes.delete(name); }
+  removeAttribute(name) {
+    this.attributes.delete(name);
+    if (name === "hidden") this.hidden = false;
+  }
   hasAttribute(name) { return this.attributes.has(name); }
 
   appendChild(child) {
@@ -280,7 +284,7 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     removeItem: (k) => sessionStore.delete(k),
     clear: () => sessionStore.clear(),
   };
-  return {
+  const win = {
     document,
     location: { hash, href: "http://localhost/#" + hash, pathname: "/", search: "" },
     localStorage,
@@ -288,6 +292,15 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     innerWidth: 1280,
     innerHeight: 800,
     devicePixelRatio: 1,
+    // history.replaceState (T-113 trophy deep link strips the hash): keep the
+    // stub's location in step, like a real browser's history API.
+    history: {
+      replaceState(_state, _title, url) {
+        const next = String(url ?? "");
+        win.location.hash = next.includes("#") ? next.slice(next.indexOf("#") + 1) : "";
+        win.location.href = "http://localhost/" + (win.location.hash ? "#" + win.location.hash : "");
+      },
+    },
     scrollTo() {},
     // Unref'd timers: real-clock timers that never hold the test process open
     // (greeting holds, fallback cleanups). They fire while the loop is busy.
@@ -301,11 +314,15 @@ export function makeWindow({ document, hash = "", reduceMotion = false } = {}) {
     requestAnimationFrame: (fn) => 0, // schedule but never run: no animation loops
     cancelAnimationFrame() {},
     addEventListener(type, fn) {
-      (this._listeners ??= new Map()).set(type, fn);
+      const map = (this._listeners ??= new Map());
+      map.set(type, [...(map.get(type) ?? []), fn]);
     },
     _listeners: new Map(),
-    _fire(type, event = {}) { this._listeners.get(type)?.(event); },
+    _fire(type, event = {}) {
+      for (const fn of this._listeners.get(type) ?? []) fn(event);
+    },
   };
+  return win;
 }
 
 // Install stubs as globals for a dynamic `import()` of src/app.js. Returns a
