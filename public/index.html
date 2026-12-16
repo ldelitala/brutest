@@ -33,7 +33,7 @@
     <header class="top">
       <div class="tag">BRUT<b>E</b>ST</div>
       <div class="top-right">
-        <div class="who"><span id="top-name"></span><i id="top-avatar" aria-hidden="true">B</i></div>
+        <button class="who" id="who-chip" type="button" data-i18n-aria-label="hub.profile.who.aria" aria-label="Edit player profile"><span id="top-name"></span><i id="top-avatar" aria-hidden="true">B</i></button>
         <div class="lang-toggle" role="group" data-i18n-aria-label="lang.label" aria-label="Language">
           <button id="lang-it" type="button" aria-pressed="false">IT</button>
           <span class="lang-sep" aria-hidden="true">|</span>
@@ -90,19 +90,24 @@
               <span class="profile-label" data-i18n="hub.profile.name">Name</span>
               <input id="profile-name" type="text" maxlength="24" placeholder="Player" autocomplete="off" data-i18n-placeholder="hub.profile.placeholder" />
             </label>
-            <div class="profile-avatars" role="group" data-i18n-aria-label="hub.profile.avatars" aria-label="Avatar mark">
-              <button type="button" class="avatar-option" data-avatar="initials" aria-pressed="true" data-i18n="hub.profile.avatar.initials">Initials</button>
-              <button type="button" class="avatar-option" data-avatar="bone" aria-pressed="false" data-i18n="hub.profile.avatar.bone">Bone</button>
-              <button type="button" class="avatar-option" data-avatar="blood" aria-pressed="false" data-i18n="hub.profile.avatar.blood">Blood</button>
-            </div>
-            <div class="pack-head">
-              <span class="profile-label" data-i18n="hub.profile.pack.title">Zombie pack</span>
-              <span id="pack-count" class="pack-count"></span>
-            </div>
-            <div id="icon-grid" class="icon-grid" role="group" data-i18n-aria-label="hub.profile.pack.aria" aria-label="Zombie icon pack"></div>
+            <button id="pack-open-btn" type="button" class="btn btn-secondary pack-open-btn" aria-haspopup="dialog" data-i18n="hub.profile.pack.title">Zombie pack</button>
             <button id="identity-save-btn" type="button" class="btn btn-primary" data-i18n="btn.save">Save</button>
           </div>
         </section>
+
+        <!-- T-116: the full icon menu — a button opens this overlay so the
+             profile card itself never grows a scrolling grid. -->
+        <div id="pack-menu" class="pack-menu" hidden>
+          <div class="pack-menu-backdrop"></div>
+          <div class="pack-menu-panel" role="dialog" aria-modal="true" data-i18n-aria-label="hub.profile.pack.aria" aria-label="Zombie icon pack">
+            <div class="pack-menu-head">
+              <span class="profile-label" data-i18n="hub.profile.pack.title">Zombie pack</span>
+              <span id="pack-count" class="pack-count"></span>
+              <button id="pack-menu-close" type="button" class="btn btn-secondary pack-menu-close" data-i18n="hub.profile.pack.close">Close</button>
+            </div>
+            <div id="icon-grid" class="icon-grid" role="group" data-i18n-aria-label="hub.profile.pack.aria" aria-label="Zombie icon pack"></div>
+          </div>
+        </div>
 
         <section data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
           <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">5 games</small></div>
