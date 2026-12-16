@@ -54,8 +54,10 @@ control drops the slot.
   dama side moves checkers discs (diagonal steps, jump captures, multi-jump
   chains, crown at the far end). A coin flip at the start decides who opens;
   chess wins by capturing every disc, dama wins by capturing the King. Pass &
-  Play on one device; the chess clock and the bot opponent land in later
-  slices of the same Draft.
+  Play on one device. The chess clock runs both sides' time: pick 3+2, 5+0
+  or 10+0 before the match (remembered for the next visit), the ticking side
+  burns its clock, and a flag fall loses the game. The bot opponent lands in
+  a later slice of the same Draft.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are

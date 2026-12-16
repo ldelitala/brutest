@@ -1807,6 +1807,61 @@ a.btn {
   color: var(--muted);
   text-align: center;
 }
+/* S-2 clocks: two mm:ss panels over the board; .on marks the ticking side. */
+.svd-clocks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.svd-clocks .clock {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+}
+.svd-clocks .clock .clock-side {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.svd-clocks .clock b {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+.svd-clocks .clock-chess.on {
+  border-color: var(--bone);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+}
+.svd-clocks .clock-dama.on {
+  border-color: #9fce5a;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+}
+.svd-clocks .clock-chess.on b {
+  color: var(--bone);
+}
+.svd-clocks .clock-dama.on b {
+  color: #9fce5a;
+}
+/* Time-control picker: the pre-match control trio beside New Match. */
+.svd-time {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.svd-time-lbl {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 2px;
+}
 /* Win-condition strip. */
 .svd-conds {
   display: flex;

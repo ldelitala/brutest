@@ -195,6 +195,11 @@ export const STRINGS = {
     "svd.cond.dama.tag": "Dama wins if",
     "svd.cond.dama.txt": "Captures the King",
     "svd.new": "New Match",
+    "svd.clock.aria": "Chess clocks",
+    "svd.time.label": "Time",
+    "svd.time.aria": "Time control",
+    "svd.band.flag": "FLAG FALL",
+    "svd.status.flag": "{side} wins — {loser} flagged!",
     "svd.note":
       "Chess: standard moves, castling, auto-queen — no en passant, no mate; the King is captured. Dama: diagonals, jumps, multi-jump, crown at the far end.",
     "demo.pick.x": "X tier",
@@ -458,6 +463,11 @@ export const STRINGS = {
     "svd.cond.dama.tag": "Dama vince se",
     "svd.cond.dama.txt": "Cattura il Re",
     "svd.new": "Nuova partita",
+    "svd.clock.aria": "Orologi",
+    "svd.time.label": "Tempo",
+    "svd.time.aria": "Controllo del tempo",
+    "svd.band.flag": "BANDIERA",
+    "svd.status.flag": "{side} vince — bandiera di {loser}!",
     "svd.note":
       "Scacchi: regole standard, arrocco, promozione a donna — niente en passant, niente matto; il Re si cattura. Dama: diagonali, salti, multi-jump, corona in fondo.",
     "demo.pick.x": "Livello X",

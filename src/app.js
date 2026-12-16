@@ -54,7 +54,14 @@ import {
   getStatus as svdGetStatus,
   tapAction as svdTapAction,
   isDark as svdIsDark,
+  other as svdOther,
 } from "./svd.js";
+import {
+  createClock,
+  formatClockMs,
+  loadTimeControl,
+  saveTimeControl,
+} from "./svd-clock.js";
 import { getSerpMode, setSerpMode, screenOrder } from "./serp-pnp.js";
 import {
   createSnapshot,
@@ -1673,10 +1680,12 @@ show("home");
 render();
 serpRender();
 
-// ---- Scacchi vs Dama (DR-21 S-1) ----
+// ---- Scacchi vs Dama (DR-21 S-1 duel, S-2 clock) ----
 // Hot-seat duel on one board: chess army vs checkers discs, coin-flip opener,
-// asymmetric wins (chess: wipe every disc; dama: capture the King). No clock
-// and no bot yet (S-2/S-3); no save slot (D7 defers save & resume).
+// asymmetric wins (chess: wipe every disc; dama: capture the King). The S-2
+// chess clock (src/svd-clock.js) runs both panels, flag fall = loss; the time
+// control is picked pre-match and remembered. No bot yet (S-3); no save slot
+// (D7 defers save & resume).
 const svdBoardEl = document.getElementById("svd-board");
 const svdStatusEl = document.getElementById("svd-status");
 const svdCoinEl = document.getElementById("svd-coin");
@@ -1687,6 +1696,11 @@ const svdChipDamaEl = document.getElementById("svd-chip-dama");
 const svdWinBandEl = document.getElementById("svd-win-band");
 const svdBandTextEl = document.getElementById("svd-band-text");
 const svdNewBtn = document.getElementById("svd-new-btn");
+const svdClockChessEl = document.getElementById("svd-clock-chess");
+const svdClockDamaEl = document.getElementById("svd-clock-dama");
+const svdClockChessMsEl = document.getElementById("svd-clock-chess-ms");
+const svdClockDamaMsEl = document.getElementById("svd-clock-dama-ms");
+const svdTimeBtns = [...document.querySelectorAll("#svd-time .time-btn")];
 
 // Chess glyph set (Apple Symbols): the pieces are bone figures on the board.
 const SVD_GLYPHS = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♘", P: "♟" };
@@ -1695,20 +1709,47 @@ let svdGame = createSvdGame();
 let svdSel = null; // selected piece index, or null
 let svdWasOver = false; // win/lose moment gate (DR-12)
 
+// S-2 The Clock: the remembered time control (default 5+0), the live clock,
+// and the last tick stamp. One interval (below) drives both panels.
+let svdClockTc = loadTimeControl(localStorage);
+let svdClock = createClock(svdClockTc);
+let svdClockLast = null;
+
+function svdSyncTimePicker() {
+  for (const btn of svdTimeBtns) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.time === svdClockTc.key));
+  }
+}
+
+function svdRenderClocks() {
+  const over = svdGetStatus(svdGame).winner !== null || svdClock.flagFallen() !== null;
+  svdClockChessMsEl.textContent = formatClockMs(svdClock.chessMs);
+  svdClockDamaMsEl.textContent = formatClockMs(svdClock.damaMs);
+  svdClockChessEl.classList.toggle("on", !over && svdGame.turn === "chess");
+  svdClockDamaEl.classList.toggle("on", !over && svdGame.turn === "dama");
+}
+
 function svdSideName(side) {
   return t(side === "chess" ? "svd.side.chess" : "svd.side.dama");
 }
 
 function svdStartRound() {
   svdGame = createSvdGame(); // a fresh coin flip decides the opener
+  svdClock = createClock(svdClockTc); // New Match resets both clocks (S-2)
+  svdClockLast = null;
   svdSel = null;
   svdWasOver = false;
+  svdSyncTimePicker();
   svdRender();
 }
 
 function svdRender() {
   const status = svdGetStatus(svdGame);
-  const over = status.winner !== null;
+  // S-2: a flag fall ends the match too — the flopped side loses, so the
+  // winner is the other side. Board wins keep their own bands (D2/D3 rules).
+  const flagSide = svdClock.flagFallen();
+  const winner = status.winner !== null ? status.winner : flagSide !== null ? svdOther(flagSide) : null;
+  const over = winner !== null;
   // Selected piece -> legal destinations; captures highlighted apart.
   const selMoves =
     !over && svdSel !== null && svdGame.board[svdSel] && svdGame.board[svdSel].side === svdGame.turn
@@ -1745,7 +1786,7 @@ function svdRender() {
     svdBoardEl.appendChild(button);
   }
 
-  const turnSide = over ? status.winner : svdGame.turn;
+  const turnSide = over ? winner : svdGame.turn;
   svdChipTurnEl.textContent = svdSideName(turnSide);
   svdChipMoveEl.textContent = String(svdGame.moveNo);
   svdChipChessEl.textContent = String(status.counts.chess);
@@ -1754,11 +1795,17 @@ function svdRender() {
   svdStatusEl.dataset.turn = turnSide;
 
   if (over) {
-    const band = t(status.winner === "dama" ? "svd.band.king" : "svd.band.wipe");
-    svdStatusEl.textContent = t("svd.status.win", { side: svdSideName(status.winner), reason: band.toLowerCase() });
+    const band =
+      status.winner !== null
+        ? t(status.winner === "dama" ? "svd.band.king" : "svd.band.wipe")
+        : t("svd.band.flag");
+    svdStatusEl.textContent =
+      status.winner !== null
+        ? t("svd.status.win", { side: svdSideName(status.winner), reason: band.toLowerCase() })
+        : t("svd.status.flag", { side: svdSideName(winner), loser: svdSideName(flagSide) });
     svdStatusEl.dataset.tone = "win";
     svdWinBandEl.hidden = false;
-    svdWinBandEl.dataset.side = status.winner;
+    svdWinBandEl.dataset.side = winner;
     svdBandTextEl.textContent = band;
     if (!svdWasOver) winMoment(svdStatusEl);
   } else {
@@ -1770,6 +1817,7 @@ function svdRender() {
     svdWinBandEl.hidden = true;
   }
   svdWasOver = over;
+  svdRenderClocks();
 }
 
 // Tap flow through the pure engine reducer: own piece -> select/deselect;
@@ -1786,6 +1834,7 @@ function handleSvdClick(i) {
 }
 
 function svdPlay(mv) {
+  const sideMoved = svdGame.turn;
   let res;
   try {
     res = svdApplyMove(svdGame, mv);
@@ -1793,12 +1842,54 @@ function svdPlay(mv) {
     return; // illegal move: ignore
   }
   gamePlay("move", "svd");
+  // Fischer: the bonus lands when the mover's move completes (a chain is one
+  // move — the clock only sees its end), never after the flag or a win.
+  if (!res.chainMore && !res.winner && svdClock.flagFallen() === null) svdClock.addIncrement(sideMoved);
   svdSel = res.chainMore ? mv.to : null; // the chain locks the piece
   if (res.winner) gamePlay("win", "svd");
   svdRender();
 }
 
 svdNewBtn.addEventListener("click", () => { play("menu"); svdStartRound(); });
+
+// Time-control picker (3+2 / 5+0 / 10+0): chosen pre-match, remembered in
+// storage, and starting a fresh match at the new pace.
+for (const btn of svdTimeBtns) {
+  btn.addEventListener("click", () => {
+    const tc = saveTimeControl(localStorage, btn.dataset.time);
+    if (!tc) return;
+    svdClockTc = tc;
+    play("menu");
+    svdStartRound();
+  });
+}
+svdSyncTimePicker();
+
+// One ticker (~250ms) drives both clocks while the duel view is up: burn the
+// to-move side's elapsed time; a flag fall ends the match (flag = loss). Away
+// from #vsd, or over, the clock pauses — elapsed time never counts. unref():
+// a no-op in browsers, so `node --test` can exit (browser returns a number).
+const svdTicker = setInterval(() => {
+  if (!isActive(nav, "svd")) {
+    svdClockLast = null;
+    return;
+  }
+  if (svdGetStatus(svdGame).winner !== null || svdClock.flagFallen() !== null) {
+    svdClockLast = null;
+    return;
+  }
+  const now = Date.now();
+  if (svdClockLast === null) {
+    svdClockLast = now;
+    return;
+  }
+  const dt = now - svdClockLast;
+  svdClockLast = now;
+  svdClock.tickOn(svdGame.turn, dt);
+  if (svdClock.flagFallen() !== null) svdRender(); // flag: full repaint, band
+  else svdRenderClocks();
+}, 250);
+svdTicker.unref?.();
 
 // ---- Connect Four ----
 const cf4BoardEl = document.getElementById("cf4-board");
