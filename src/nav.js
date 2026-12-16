@@ -41,7 +41,15 @@ const HASH_ALIASES = {
   // mid-game Continue row so the row is on screen without playing a round.
   "serp-save": "home",
   "serp-continue": "home",
+  zom: "zom",
+  zombie: "zom",
+  "zombie-sweep": "zom",
   history: "history",
+  // Scores page (DR-16 S-2): the high-scores/leaderboard tables open directly,
+  // so a link (or a screenshot) can show where a zombie win lands.
+  scores: "scores",
+  "high-scores": "scores",
+  highscores: "scores",
 };
 
 // True when the hash names a Pass & Play Serpents deep link (#serp-pnp,

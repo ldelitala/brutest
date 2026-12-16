@@ -11,7 +11,7 @@
 
 /**
  * @typedef {Object} LeaderboardStore
- * @property {Object<string, {ttt: GameTally, cf4: GameTally, oth: GameTally}>} players
+ * @property {Object<string, {ttt: GameTally, cf4: GameTally, oth: GameTally, zom: GameTally}>} players
  *   - Keyed by player name. Human X = identity name; human O = "Rival" (fixed).
  *   - Bot-mode: only the human side is recorded; bots never rank.
  */

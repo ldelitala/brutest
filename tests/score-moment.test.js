@@ -64,4 +64,10 @@ describe("DR-14 S-1 score moment wiring (source contract)", () => {
     assert.ok(css.includes(".score-initials-input"), "initials input styled");
     assert.ok(css.includes(".score-save-btn"), "Save button styled");
   });
+
+  it("styles the score moment inside the zombie banner too", () => {
+    assert.ok(css.includes('.zom-banner[data-tone="score"]'), "zom banner carries the gold score tone");
+    assert.match(css, /\n\.score-initials-input \{/, "initials input rule stands alone (not .status-banner only)");
+    assert.match(css, /\n\.score-save-btn,/, "Save/Cancel rule stands alone (not .status-banner only)");
+  });
 });

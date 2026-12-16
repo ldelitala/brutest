@@ -208,3 +208,50 @@ describe("Mini Arcade: Match History", () => {
     assert.equal(parsed.matches[0].players, undefined);
   });
 });
+
+describe("Zombie match record (DR-16 S-2)", () => {
+  it("carries the starting zombie cells for a deterministic replay", () => {
+    const m = buildAttributedMatch({
+      id: "m9",
+      timestamp: "2026-12-16T00:00:00.000Z",
+      game: "zombie-sweep",
+      result: "X",
+      moves: [0, 1, 2],
+      mode: "Easy",
+      sides: { X: "Deli", O: "Rival" },
+      avatar: "bone",
+      initialZombies: [7, 22],
+    });
+    assert.deepEqual(m.initialZombies, [7, 22]);
+    assert.equal(m.winnerName, "Deli");
+  });
+
+  it("carries the rumble infection log for zombie replays", () => {
+    const m = buildAttributedMatch({
+      id: "m11",
+      timestamp: "2026-12-16T00:00:00.000Z",
+      game: "zombie-sweep",
+      result: "X",
+      moves: [0, ~5, 1],
+      mode: "Easy",
+      sides: { X: "Deli", O: "Rival" },
+      initialZombies: [7],
+      infections: [12, 13],
+    });
+    assert.deepEqual(m.infections, [12, 13]);
+  });
+
+  it("omits initialZombies and infections when absent", () => {
+    const m = buildAttributedMatch({
+      id: "m10",
+      timestamp: "2026-12-16T00:00:00.000Z",
+      game: "othello",
+      result: "draw",
+      moves: [],
+      mode: "Easy",
+      sides: { X: "Deli", O: "Rival" },
+    });
+    assert.ok(!("initialZombies" in m));
+    assert.ok(!("infections" in m));
+  });
+});
