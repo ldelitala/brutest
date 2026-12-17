@@ -203,6 +203,33 @@ describe("BRUTEST: zombie sound engine", () => {
     );
   });
 
+  it("includes a dedicated card-flick cue (deal, stock, moves)", () => {
+    assert.ok(
+      SOUND_KINDS.includes("card"),
+      `expected a card sound in [${SOUND_KINDS.join(", ")}]`,
+    );
+  });
+
+  it("card is a short flick: noise snap, fast attack, brief tail", () => {
+    const ctx = fakeAudioContext();
+    play("card", ctx, fakeStorage());
+    assert.ok(ctx.srcStarted > 0, "card should synthesize a noise flick");
+    assert.ok(
+      ctx.srcStopped >= ctx.srcStarted,
+      "card should stop every noise source it starts",
+    );
+    const env = loudestEnvelope(ctx);
+    assert.ok(env.peak >= 0.1, `card should stay audible (peak ${env.peak})`);
+    assert.ok(
+      env.attack <= 0.06,
+      `card should snap fast (attack ${env.attack})`,
+    );
+    assert.ok(
+      env.end <= 0.6,
+      `card should be a brief flick, not a long sweep (end ${env.end})`,
+    );
+  });
+
   it("nav is a soft airy swell without the creaky menu voice", () => {
     const ctx = fakeAudioContext();
     play("nav", ctx, fakeStorage());
