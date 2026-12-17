@@ -1,8 +1,9 @@
 // src/sound.js
-// BRUTEST zombie-arcade sound engine: synthesized Web Audio across 17 cues
-// (move|win|draw|loss|menu|enter|nav|select|capture|flag|rumble|bite|coin|hop|
-// zap|pass|fanfare), per-game voice characters, per-play variation, spatial
-// panning, and persistent mute state stored in localStorage ("brutest-muted").
+// BRUTEST zombie-arcade sound engine: synthesized Web Audio across 18 cues
+// (move|card|win|draw|loss|menu|enter|nav|select|capture|flag|rumble|bite|
+// coin|hop|zap|pass|fanfare), per-game voice characters, per-play variation,
+// spatial panning, and persistent mute state stored in localStorage
+// ("brutest-muted").
 //
 // Node-safe: play()/gamePlay()/playCue() no-op when there is no AudioContext,
 // and all storage access is guarded so tests run without a browser.
@@ -22,6 +23,7 @@ import {
 export const MUTE_KEY = "brutest-muted";
 export const SOUND_KINDS = [
   "move",
+  "card",
   "win",
   "draw",
   "loss",
@@ -306,6 +308,49 @@ function playMove(ctx, s = NEUTRAL_SHAPE, meta = null) {
       s,
     );
   }
+}
+
+// card: single card flicked across the felt — a short bandpass noise snap
+// with a faint tonal pluck underneath. Used by Spider Solitaire for deal,
+// stock deals and moves; stays crisp and brief (< ~0.25s).
+function playCard(ctx, s = NEUTRAL_SHAPE, meta = null) {
+  const pan = meta?.pan ?? 0;
+  const vol = meta?.quiet ? 0.6 : 1;
+
+  noiseLayer(
+    ctx,
+    {
+      dur: 0.16,
+      gain: 0.3 * vol,
+      freq: 2600,
+      endFreq: 950,
+      q: 2.4,
+      attack: 0.025,
+      release: 0.14,
+      rasp: s.rasp,
+      pan,
+    },
+    s,
+  );
+  toneLayer(
+    ctx,
+    {
+      dur: 0.14,
+      gain: 0.15 * vol,
+      pitch: [
+        [0, 540],
+        [1, 330],
+      ],
+      type: "triangle",
+      filterType: "bandpass",
+      filterFreq: 900,
+      filterQ: 2,
+      attack: 0.025,
+      release: 0.12,
+      pan,
+    },
+    s,
+  );
 }
 
 // win: triumphant horror-arcade roar layered with a dark brass triad & splatter burst.
@@ -1239,6 +1284,7 @@ function playFanfare(ctx, s = NEUTRAL_SHAPE, meta = null) {
 
 const PLAYERS = {
   move: playMove,
+  card: playCard,
   win: playWin,
   draw: playDraw,
   loss: playLoss,
