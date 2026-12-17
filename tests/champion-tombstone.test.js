@@ -127,7 +127,7 @@ describe("tombstone: crowned champion", () => {
 
   it("the stone is between the leaderboard and the trophy shelf", () => {
     const home = doc.getElementById("home-page");
-    const kids = home.children;
+    const kids = [...home.children];
     const at = (sel) => kids.findIndex((k) => k.classList && k.classList.contains(sel));
     const shrineAt = kids.findIndex((k) => k.classList && k.classList.contains("champion-shrine"));
     const boardAt = kids.findIndex((k) => k.classList && k.classList.contains("highscore"));

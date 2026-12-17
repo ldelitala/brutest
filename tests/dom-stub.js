@@ -29,10 +29,34 @@ class Style {
   setProperty(name, value) { this._vars[name] = value; }
 }
 
+// Faithful `element.children`: like a browser's HTMLCollection it is a live,
+// indexable, iterable view with length/item/forEach — and NO array methods
+// (no find/filter/map/slice). T-122 QA regression: spider-ui called
+// children.find(), which the stub's plain array tolerated but the real DOM
+// threw on — killing app.js module evaluation before the deep-link handler.
+function childCollection(el) {
+  const target = {
+    get length() { return el._kids.length; },
+    item(i) { return el._kids[i] ?? null; },
+    forEach(fn, thisArg) { el._kids.forEach(fn, thisArg); },
+    [Symbol.iterator]() { return el._kids[Symbol.iterator](); },
+  };
+  return new Proxy(target, {
+    get(t, prop) {
+      if (typeof prop === "string" && /^\d+$/.test(prop)) return el._kids[Number(prop)];
+      return t[prop];
+    },
+    has(_t, prop) {
+      return (typeof prop === "string" && /^\d+$/.test(prop)) || prop in target;
+    },
+  });
+}
+
 export class El {
   constructor(tagName) {
     this.tagName = (tagName || "div").toUpperCase();
-    this.children = [];
+    this._kids = [];
+    this._kidsView = childCollection(this);
     this.parent = null;
     this.attributes = new Map();
     this.dataset = {};
@@ -54,12 +78,14 @@ export class El {
 
   get className() { return this._className; }
 
+  get children() { return this._kidsView; }
+
   // innerHTML behaves like the DOM's: setting it wipes children and stores the
   // markup string (the app clears containers with innerHTML = "" then appends).
   get innerHTML() { return this._innerHTML; }
   set innerHTML(markup) {
     this._innerHTML = String(markup);
-    this.children = [];
+    this._kids = [];
   }
   set className(v) {
     this._className = v;
@@ -86,7 +112,7 @@ export class El {
   appendChild(child) {
     child.parent = this;
     child.ownerDocument = this.ownerDocument;
-    this.children.push(child);
+    this._kids.push(child);
     return child;
   }
   append(...nodes) {
@@ -96,12 +122,12 @@ export class El {
         child.parent = this;
         child.ownerDocument = this.ownerDocument;
       }
-      this.children.push(child);
+      this._kids.push(child);
     }
   }
   removeChild(child) {
-    const i = this.children.indexOf(child);
-    if (i >= 0) this.children.splice(i, 1);
+    const i = this._kids.indexOf(child);
+    if (i >= 0) this._kids.splice(i, 1);
     return child;
   }
   remove() { this.parent?.removeChild(this); }

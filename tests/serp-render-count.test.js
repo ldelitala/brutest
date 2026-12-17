@@ -42,7 +42,7 @@ function countResets(el) {
 
 function boardCells(doc) {
   const board = doc.getElementById("serp-board");
-  return board.children.filter((c) => c.classList.contains("cell"));
+  return [...board.children].filter((c) => c.classList.contains("cell"));
 }
 
 // Let a scheduled bot move fire before the globals are restored, or the

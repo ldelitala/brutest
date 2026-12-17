@@ -4,7 +4,7 @@ BRUTEST is a tiny, zero-dependency browser arcade cabinet. It is a horror zombie
 arcade: a neo-brutal dark theme of near-black surfaces, blood red and bone/ivory,
 a graveyard hero strip with a shambling horde and eyes that follow your finger, a
 sticky top bar and blood ticker banner above an animated two-line BRU/TEST glitch
-logo, a bottom dock (Cabinet / Ledger / Sound / Music), six playable games, zombie-themed
+logo, a bottom dock (Cabinet / Ledger / Sound / Music), seven playable games, zombie-themed
 sound effects, a generative zombie-metal soundtrack (see below), a persistent leaderboard
 that ranks you and your local pass-and-play rivals by name, and match history. All motion
 respects `prefers-reduced-motion`; everything runs client-side; scores and settings live
@@ -72,6 +72,13 @@ the row back — the round stays (drop the class for the plain Discard).
   clock runs both sides' time: pick 3+2, 5+0 or 10+0 before the match
   (remembered for the next visit), the ticking side burns its clock, and a
   flag fall loses the game.
+- **Spider Solitaire** — classic spider solitaire, pure play: pick 1, 2 or 4
+  decks (spades-only, spades+hearts or all four suits) and press Deal. Ten
+  columns, click a card then click where it goes; a descending same-suit run
+  carries together, and a full K→A same-suit run clears to the foundations.
+  The stock deals one card to every column five times; clear all eight runs
+  to win. No undo, no hints, no stats — every visit deals fresh.
+  `#spider` (also `#sol`, `#solitario`, `#spid`) opens the page.
 
 Every game also has a **Watch Bots Duel** button: pick a tier for the X side and
 the O side and watch two bots play the round on their own. Bot duels are
@@ -117,6 +124,7 @@ Each page is deep-linkable via its address hash: `#ttt`, `#tic-tac-toe`,
 `#cf4`, `#connect-four`, `#othello` (or `#oth`), `#serp` (or `#serpents`),
 `#serp-pnp` for Serpents Pass & Play, `#serp-save` for the Home Continue row,
 `#vsd` (also `#chess`, `#dama`, `#checkers`, `#scacchi`) for Scacchi vs Dama,
+`#spider` (also `#sol`, `#solitario`, `#spid`) for Spider Solitaire,
 `#zombie` (or `#zom`, `#zombie-sweep`), `#scores` (or `#high-scores`,
 `#highscores`), `#history` (or `#ledger`, `#registro`), and `#trophy` (or
 `#shelf`, `#badges`) open straight

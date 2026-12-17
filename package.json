@@ -1,7 +1,7 @@
 {
   "name": "brutest",
   "description": "BRUTEST — a zero-dependency zombie arcade cabinet that runs entirely in the browser.",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "type": "module",
   "scripts": {
     "test": "node --test",

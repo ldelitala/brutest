@@ -19,7 +19,7 @@ describe("Scacchi vs Dama cabinet — hub, page and deep links", () => {
     assert.match(html, /id="tile-svd"/, "hub tile exists");
     assert.match(html, /<span class="no" aria-hidden="true">06<\/span>/, "the tile is numbered 06");
     assert.match(html, /Scacchi <em>vs<\/em> Dama|Chess <em>vs<\/em> Draughts/, "titled for the duel");
-    assert.match(html, /hub\.pick\.count">6 games</, "the hub counts six games");
+    assert.match(html, /hub\.pick\.count">7 games</, "the hub counts every game");
   });
 
   it("the game page renders status, coin banner, board, win band and controls", () => {

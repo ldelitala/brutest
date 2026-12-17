@@ -72,7 +72,7 @@ describe("DR-20 S-2 — trophy poke (delegated behaviour)", () => {
     locked.dispatch("click");
     assert.ok(locked.classList.contains("poke"), "locked pokes too");
     // The "?" child's jiggle ends first — ignored until the badge itself ends.
-    const jig = locked.children.find((c) => c.classList.contains("trophy-lock"));
+    const jig = [...locked.children].find((c) => c.classList.contains("trophy-lock"));
     assert.ok(jig, "the ? lock mark is a child");
     jig.dispatch("animationend");
     assert.ok(locked.classList.contains("poke"), "child end ignored");
@@ -133,7 +133,7 @@ describe("DR-20 S-2 — trophy poke (delegated behaviour)", () => {
       url.searchParams.set("boot", "poke-dom-1");
       await import(url.href);
       const shelf = env.document.getElementById("trophy-shelf");
-      const badges = shelf.children.filter((c) => c.classList.contains("trophy"));
+      const badges = [...shelf.children].filter((c) => c.classList.contains("trophy"));
       assert.ok(badges.length > 0, "shelf rendered badges");
       badges[0].dispatch("click");
       assert.ok(badges[0].classList.contains("poke"), "booted badge pokes");
