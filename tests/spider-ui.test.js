@@ -261,3 +261,62 @@ describe("Spider registration (test-plans 16–18)", () => {
     assert.match(css, /\.spi-fslot\.filled/, "filled foundations are styled");
   });
 });
+
+// T-124: split runs from the board, red suits, face-down taps reach the column.
+describe("Spider split runs on the board (T-124)", () => {
+  function laid() {
+    const b = boot();
+    b.$("#spi-deal-btn").click();
+    const state = b.ui.getState();
+    state.columns.forEach((col) => (col.cards = []));
+    state.columns[0].cards = [
+      { suit: "hearts", rank: 2, faceUp: false },
+      { suit: "spades", rank: 9, faceUp: true },
+      { suit: "spades", rank: 8, faceUp: true },
+      { suit: "spades", rank: 7, faceUp: true },
+    ];
+    state.columns[1].cards = [
+      { suit: "spades", rank: 4, faceUp: false },
+      { suit: "hearts", rank: 8, faceUp: true },
+    ];
+    b.ui.render();
+    return b;
+  }
+  const ranks = (b, c) => b.ui.getState().columns[c].cards.map((card) => card.rank);
+
+  it("a whole run tapped onto a card drops the part that fits", () => {
+    const b = laid();
+    b.$$(".spi-col")[0].click(); // select 9-8-7
+    b.$$(".spi-col")[1].click(); // the 8♥ takes the 7
+    assert.deepEqual(ranks(b, 1), [4, 8, 7], "the 7 split off onto the 8");
+    assert.deepEqual(ranks(b, 0), [2, 9, 8], "9-8 stay");
+    assert.equal(b.plays.at(-1), "card", "the move plays the card cue");
+  });
+
+  it("tapping a card inside a run selects from that card down", () => {
+    const b = laid();
+    cardsOf(b.$$, 0)[2].click(); // the 8♠
+    const sel = cardsOf(b.$$, 0).map((el) => el.classList.contains("sel"));
+    assert.deepEqual(sel, [false, false, true, true], "8-7 outlined, the 9 not");
+    b.$$(".spi-col")[5].click(); // empty column
+    assert.deepEqual(ranks(b, 5), [8, 7], "8-7 carried to the empty column");
+    assert.deepEqual(ranks(b, 0), [2, 9]);
+  });
+
+  it("tapping a face-down card of the target column still drops there", () => {
+    const b = laid();
+    b.$$(".spi-col")[0].click();
+    const down = cardsOf(b.$$, 1)[0];
+    assert.notEqual(down.disabled, true, "face-down cards are not disabled buttons (clicks must reach the column)");
+    assert.equal(down.getAttribute("aria-disabled"), "true", "still inert for assistive tech");
+    down.click();
+    assert.deepEqual(ranks(b, 1), [4, 8, 7], "the drop landed");
+  });
+
+  it("hearts and diamonds cards carry a red-suit class, styled blood red", () => {
+    const b = laid();
+    assert.ok(cardsOf(b.$$, 1)[1].classList.contains("spi-suit-hearts"), "hearts class on the card");
+    assert.ok(cardsOf(b.$$, 0)[1].classList.contains("spi-suit-spades"), "spades class on the card");
+    assert.match(css, /\.spi-card\.spi-suit-hearts[^{]*\{[^}]*var\(--blood\)/, "red suits are blood red");
+  });
+});

@@ -238,3 +238,34 @@ describe("spider engine — dealStock", () => {
     assert.equal(dealStock(state), null, "sixth deal returns null");
   });
 });
+// T-124: split runs — the playable part of a run moves, not only the whole.
+describe("spider engine — partial run moves (T-124)", () => {
+  it("drops only the part of the run that fits the target", () => {
+    const state = layout([[S(13, false), S(9), S(8), S(7)], [S(8)]], {});
+    const next = move(state, 0, 1);
+    assert.ok(next, "the 7 fits the 8, so the move is legal");
+    assert.deepEqual(next.columns[1].cards.map((c) => c.rank), [8, 7], "only the 7 moved");
+    assert.deepEqual(next.columns[0].cards.map((c) => c.rank), [13, 9, 8], "9-8 stay behind");
+    assert.equal(next.columns[0].cards[0].faceUp, false, "no card revealed, nothing flips");
+  });
+
+  it("moves from an explicit start card inside the run", () => {
+    const state = layout([[S(10), S(9), S(8), S(7)], []], {});
+    const next = move(state, 0, 1, 2);
+    assert.deepEqual(next.columns[1].cards.map((c) => c.rank), [8, 7], "8-7 carried onto the empty column");
+    assert.deepEqual(next.columns[0].cards.map((c) => c.rank), [10, 9]);
+  });
+
+  it("an explicit start below the fitting card is illegal", () => {
+    const state = layout([[S(9), S(8), S(7)], [S(9)]], {});
+    assert.equal(move(state, 0, 1, 2), null, "a 7 cannot go on a 9");
+    assert.ok(move(state, 0, 1, 0), "a start above the fitting card still finds the 8");
+  });
+
+  it("flipping the revealed card never touches the previous state", () => {
+    const state = layout([[S(13, false), S(10)], [S(11)]], {});
+    const next = move(state, 0, 1);
+    assert.equal(next.columns[0].cards[0].faceUp, true, "revealed card flips in the new state");
+    assert.equal(state.columns[0].cards[0].faceUp, false, "the old state keeps it face-down");
+  });
+});
