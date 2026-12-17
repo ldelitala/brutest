@@ -31,7 +31,7 @@ async function boot({ flipValue, time } = {}) {
   return env;
 }
 
-const cells = (doc) => doc.getElementById("svd-board").children.filter((c) => c.classList.contains("cell"));
+const cells = (doc) => [...doc.getElementById("svd-board").children].filter((c) => c.classList.contains("cell"));
 const onSide = (doc) =>
   doc.getElementById("svd-clock-chess").classList.contains("on")
     ? "chess"

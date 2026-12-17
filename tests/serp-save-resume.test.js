@@ -76,12 +76,12 @@ async function bootHashed({ hash = "", seed = undefined } = {}) {
 
 function boardCells(doc) {
   const board = doc.getElementById("serp-board");
-  return board ? board.children.filter((c) => c.classList.contains("cell")) : [];
+  return board ? [...board.children].filter((c) => c.classList.contains("cell")) : [];
 }
 
 function cellPieces(cells) {
   // Piece classes per cell, as rendered ("bone"/"blood"/"").
-  return cells.map((cell) => cell.children.map((p) => p.className).join(" "));
+  return cells.map((cell) => [...cell.children].map((p) => p.className).join(" "));
 }
 
 async function waitFor(pred, ms = 3500) {

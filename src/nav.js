@@ -40,6 +40,12 @@ const HASH_ALIASES = {
   dama: "svd",
   checkers: "svd",
   scacchi: "svd",
+  // Spider Solitaire (DR-23): the solitaire page opens straight on its start screen.
+  spi: "spi",
+  spider: "spi",
+  sol: "spi",
+  solitario: "spi",
+  spid: "spi",
   // Pass & Play deep links (DR-18 S-2): land straight on the two-human game.
   "serp-pnp": "serp",
   "pass-play": "serp",
