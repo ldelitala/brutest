@@ -33,6 +33,13 @@ const HASH_ALIASES = {
   othello: "oth",
   serp: "serp",
   serpents: "serp",
+  // Scacchi vs Dama (DR-21): deep links land straight on the duel.
+  svd: "svd",
+  vsd: "svd",
+  chess: "svd",
+  dama: "svd",
+  checkers: "svd",
+  scacchi: "svd",
   // Pass & Play deep links (DR-18 S-2): land straight on the two-human game.
   "serp-pnp": "serp",
   "pass-play": "serp",

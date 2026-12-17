@@ -15,7 +15,7 @@
 
 export const LEADERBOARD_KEY = "brutest-leaderboard";
 export const RIVAL_NAME = "Rival";
-const GAMES = ["ttt", "cf4", "oth", "serp", "zom"];
+const GAMES = ["ttt", "cf4", "oth", "serp", "zom", "svd"];
 const EMPTY_TALLY = { wins: 0, draws: 0 };
 
 // Resolve a storage that silently no-ops when localStorage is unavailable
@@ -60,7 +60,7 @@ export function recordOutcome(board, game, result, names) {
     const existing = players[name];
     const entry = existing
       ? { ...existing }
-      : { ttt: { ...EMPTY_TALLY }, cf4: { ...EMPTY_TALLY }, oth: { ...EMPTY_TALLY }, serp: { ...EMPTY_TALLY }, zom: { ...EMPTY_TALLY } };
+      : { ttt: { ...EMPTY_TALLY }, cf4: { ...EMPTY_TALLY }, oth: { ...EMPTY_TALLY }, serp: { ...EMPTY_TALLY }, zom: { ...EMPTY_TALLY }, svd: { ...EMPTY_TALLY } };
     const tally = { wins: 0, draws: 0, ...(entry[game] || {}) };
     tally[field] += 1;
     entry[game] = tally;
