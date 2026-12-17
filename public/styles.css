@@ -3385,3 +3385,245 @@ a.btn {
   letter-spacing: 0.04em;
   color: var(--muted);
 }
+
+/* ============================================================
+   Spider Solitaire (DR-23) — mockup look: soil shell, bone card
+   faces, blood selection, rot-green backs. Text glyphs only (D7).
+   ============================================================ */
+
+.spi-title em {
+  color: var(--blood);
+  font-style: normal;
+}
+
+/* ---- start screen ---- */
+.spi-start {
+  padding: 1.75rem 1rem 2rem;
+  text-align: center;
+}
+.spi-start-title {
+  font-family: var(--display);
+  letter-spacing: 2px;
+  font-size: 0.95rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin: 0 0 0.9rem;
+}
+.spi-tier-row {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  margin: 1.1rem 0 1.4rem;
+}
+.spi-tier {
+  font-family: var(--display);
+  font-size: 1.9rem;
+  width: 4.6rem;
+  height: 4.6rem;
+  cursor: pointer;
+  background: var(--surface-2);
+  color: var(--bone);
+  border: 2px solid var(--border);
+}
+.spi-tier small {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+.spi-tier.on {
+  border-color: var(--blood);
+  color: var(--bone);
+  box-shadow: 0 0 0 2px var(--clot), 0 0 14px var(--clot);
+}
+.spi-tier.on small {
+  color: var(--blood);
+}
+.spi-pips {
+  margin: 1rem 0;
+  font-size: 1.15rem;
+  min-height: 1.4em;
+}
+.spi-pip {
+  margin: 0 0.35rem;
+  color: var(--bone);
+}
+.spi-pip-hearts,
+.spi-pip-diamonds {
+  color: var(--blood);
+}
+.spi-deal-btn {
+  display: block;
+  margin: 0.4rem auto 0;
+  font-family: var(--display);
+  font-size: 1.6rem;
+  letter-spacing: 4px;
+  padding: 0.7rem 2.75rem;
+  cursor: pointer;
+  color: var(--bone);
+  background: var(--blood-deep);
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--blood);
+  box-shadow: 4px 4px 0 var(--clot);
+}
+.spi-hint {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  margin-top: 0.9rem;
+}
+
+/* ---- game chrome ---- */
+.spi-game {
+  padding: 0.25rem 0.5rem 1rem;
+}
+.spi-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+.spi-foundations {
+  display: flex;
+  gap: 0.35rem;
+}
+.spi-fslot {
+  width: 1.9rem;
+  height: 2.6rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  background: var(--surface);
+  color: transparent;
+}
+.spi-fslot.filled {
+  border-color: var(--rot);
+  color: var(--rot);
+  background: #141807;
+}
+.spi-new-btn {
+  font-size: 0.7rem;
+}
+
+/* ---- board ---- */
+.spi-board {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 0.4rem;
+  align-items: start;
+}
+.spi-col {
+  min-height: 13rem;
+  cursor: pointer;
+}
+.spi-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  border: 2px solid var(--border);
+  background: var(--bone);
+  color: #14100d;
+  font-family: var(--mono);
+  text-align: left;
+  padding: 0.2rem 0.3rem;
+  font-size: 0.7rem;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.spi-card + .spi-card {
+  margin-top: -1.35rem; /* face-down overlap (mockup) */
+}
+.spi-card.faceup + .spi-card.faceup {
+  margin-top: -0.8rem; /* face-up overlap keeps ranks readable */
+}
+.spi-card.down {
+  background: var(--rot);
+  border-color: #6f8a24;
+  background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.18) 0 4px, transparent 4px 8px);
+}
+.spi-card.down .glyph {
+  opacity: 0.5;
+}
+.spi-card .corner {
+  font-weight: 700;
+}
+.spi-card .suit {
+  margin-left: 0.2em;
+}
+.spi-card .suit {
+  color: #14100d;
+}
+.spi-card.sel {
+  border-color: var(--blood);
+  box-shadow: 0 0 0 2px var(--clot), 0 0 10px var(--clot);
+  z-index: 3;
+}
+
+/* ---- stock + win ---- */
+.spi-stock-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.9rem;
+}
+.spi-stock-label {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+}
+.spi-stock {
+  width: 2.75rem;
+  height: 3.5rem;
+  border-radius: 4px;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  background: var(--rot);
+  background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.18) 0 4px, transparent 4px 8px);
+}
+.spi-stock:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.spi-win {
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  text-align: center;
+  font-family: var(--display);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--bone);
+  background: var(--blood-deep);
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--blood);
+  box-shadow: 4px 4px 0 var(--clot);
+}
+
+/* Phone width: shrink the card text, keep ten columns legible. */
+@media (max-width: 640px) {
+  .spi-board {
+    gap: 0.2rem;
+  }
+  .spi-card {
+    font-size: 0.55rem;
+    padding: 0.15rem 0.2rem;
+  }
+  .spi-card + .spi-card {
+    margin-top: -1.05rem;
+  }
+  .spi-card.faceup + .spi-card.faceup {
+    margin-top: -0.6rem;
+  }
+}

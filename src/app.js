@@ -63,6 +63,7 @@ import {
 } from "./svd.js";
 import { svdBotMove, SVD_BOT_DELAY_MS } from "./svd-bot.js";
 import { getSvdMode, setSvdMode } from "./svd-mode.js";
+import { createSpiderUi } from "./spider-ui.js";
 import {
   createClock,
   formatClockMs,
@@ -125,6 +126,7 @@ const gameOth = document.getElementById("game-oth");
 const gameSerp = document.getElementById("game-serp");
 const gameVsd = document.getElementById("game-vsd");
 const gameZom = document.getElementById("game-zom");
+const gameSpi = document.getElementById("game-spi");
 const homePageEl = document.getElementById("home-page");
 const tileTtt = document.getElementById("tile-ttt");
 const tileCf4 = document.getElementById("tile-cf4");
@@ -132,12 +134,14 @@ const tileOth = document.getElementById("tile-oth");
 const tileSerp = document.getElementById("tile-serp");
 const tileZom = document.getElementById("tile-zom");
 const tileSvd = document.getElementById("tile-svd");
+const tileSpi = document.getElementById("tile-spi");
 const tttHomeBtn = document.getElementById("ttt-home-btn");
 const cf4HomeBtn = document.getElementById("cf4-home-btn");
 const othHomeBtn = document.getElementById("oth-home-btn");
 const serpHomeBtn = document.getElementById("serp-home-btn");
 const zomHomeBtn = document.getElementById("zom-home-btn");
 const svdHomeBtn = document.getElementById("svd-home-btn");
+const spiHomeBtn = document.getElementById("spi-home-btn");
 const historyPageEl = document.getElementById("history-page");
 const scoresPageEl = document.getElementById("scores-page");
 
@@ -152,6 +156,7 @@ const navViews = [
   { id: "serp", type: "game" },
   { id: "svd", type: "game" },
   { id: "zom", type: "game" },
+  { id: "spi", type: "game" },
   { id: "history", type: "history" },
   { id: "scores", type: "scores" },
 ];
@@ -169,6 +174,7 @@ const viewEls = {
   serp: gameSerp,
   svd: gameVsd,
   zom: gameZom,
+  spi: gameSpi,
   history: historyPageEl,
   scores: scoresPageEl,
 };
@@ -470,12 +476,26 @@ tileSerp.addEventListener("click", () => {
 });
 tileZom.addEventListener("click", () => { play("enter"); show("zom"); });
 tileSvd.addEventListener("click", () => { play("enter"); show("svd"); });
+tileSpi.addEventListener("click", () => { play("enter"); show("spi"); });
 tttHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 cf4HomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 othHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 serpHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 zomHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
 svdHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+spiHomeBtn.addEventListener("click", () => { playNav(); show("home"); });
+
+// ---- Spider Solitaire (DR-23) ----
+// Registration only: the whole game lives in src/spider-ui.js (D6). The UI
+// mounts its start screen / board into #game-spi and re-paints on language
+// change; app.js owns the view, the tile and the deep links.
+const spiderUi = createSpiderUi({
+  root: gameSpi,
+  i18n: { t, onLangChange },
+  play,
+  onWin: () => {},
+});
+spiderUi.mount();
 
 // ---- Player identity (name + avatar, persistent) ----
 // One local identity lives in localStorage (key "brutest-identity"). Setup is
