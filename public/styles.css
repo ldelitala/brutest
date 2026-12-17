@@ -3564,6 +3564,13 @@ a.btn {
 .spi-card .suit {
   color: #14100d;
 }
+/* Red suits read red on the cards, like the start-screen pips (T-124). */
+.spi-card.spi-suit-hearts,
+.spi-card.spi-suit-diamonds,
+.spi-card.spi-suit-hearts .suit,
+.spi-card.spi-suit-diamonds .suit {
+  color: var(--blood);
+}
 .spi-card.sel {
   border-color: var(--blood);
   box-shadow: 0 0 0 2px var(--clot), 0 0 10px var(--clot);

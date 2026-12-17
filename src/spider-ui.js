@@ -5,7 +5,9 @@
 // their own module, following svd-clock/svd-bot).
 //
 // Interaction (D3): click-to-move. Tap a column to select its topmost
-// same-suit run (blood outline), tap the destination column to drop. Cards
+// same-suit run (blood outline), or tap a card inside that run to select
+// from that card down (T-124); tap the destination column to drop. The drop
+// carries the longest selected part that fits (the engine decides). Cards
 // are <button>s, so mouse, touch and keyboard share one code path.
 //
 // The UI renders through the injected i18n `t` and re-paints on language
@@ -32,6 +34,8 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
   let tier = 1; // tier picked on the start screen
   let state = null; // engine state once dealt
   let selected = null; // selected column index, or null
+  let selFrom = null; // first selected card index in that column
+  let tapped = null; // card index of the tap in flight (set by the card, read by its column)
   let wonFlagged = false; // the win flash fires once per deal
 
   const el = (tag, className, id) => {
@@ -102,7 +106,11 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
   for (let c = 0; c < 10; c++) {
     const col = el("div", "spi-col");
     col.dataset.col = String(c);
-    col.addEventListener("click", () => onColumnClick(c));
+    col.addEventListener("click", () => {
+      const idx = tapped;
+      tapped = null;
+      onColumnClick(c, idx);
+    });
     boardEl.appendChild(col);
     colEls.push(col);
   }
@@ -117,6 +125,7 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
     if (!next) return;
     state = next;
     selected = null;
+    selFrom = null;
     play("card");
     render();
   });
@@ -161,6 +170,7 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
     tier = TIERS.includes(nextTier) ? nextTier : tier;
     state = createGame(tier, rng);
     selected = null;
+    selFrom = null;
     wonFlagged = false;
     startEl.hidden = true;
     gameEl.hidden = false;
@@ -168,22 +178,38 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
     render();
   }
 
-  function onColumnClick(c) {
+  // Select column `c` from the tapped card (when it sits inside the column's
+  // movable run) or from the run's base; nothing to pick clears it.
+  function select(c, idx) {
+    const pick = pickRun(state, c);
+    selected = pick ? c : null;
+    selFrom = pick ? (Number.isInteger(idx) && idx > pick.from ? idx : pick.from) : null;
+  }
+
+  function onColumnClick(c, idx = null) {
     if (!state || state.status === "won") return;
     if (selected === null) {
-      selected = pickRun(state, c) ? c : null;
+      select(c, idx);
     } else if (selected === c) {
-      selected = null; // tap the selection again: deselect
+      // Tap another card of the selected run: narrow/widen to it; tap the
+      // same selection again (or the column itself): deselect.
+      const pick = pickRun(state, c);
+      if (Number.isInteger(idx) && pick && idx >= pick.from && idx !== selFrom) select(c, idx);
+      else {
+        selected = null;
+        selFrom = null;
+      }
     } else {
-      const next = move(state, selected, c);
+      const next = move(state, selected, c, selFrom);
       if (next) {
         state = next;
         selected = null;
+        selFrom = null;
         play("card");
       } else {
         // Illegal drop: re-select the tapped column when it offers a run,
         // otherwise clear the selection (board unchanged either way).
-        selected = pickRun(state, c) ? c : null;
+        select(c, idx);
       }
     }
     render();
@@ -207,9 +233,17 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
       const colEl = colEls[c];
       colEl.innerHTML = "";
       col.cards.forEach((card, i) => {
-        const cardEl = el("button", "spi-card " + (card.faceUp ? "faceup" : "down"));
+        const cardEl = el(
+          "button",
+          "spi-card " + (card.faceUp ? `faceup spi-suit-${card.suit}` : "down"),
+        );
         cardEl.type = "button";
         cardEl.dataset.col = String(c);
+        cardEl.dataset.index = String(i);
+        // The column's listener does the work; the card only says which one.
+        cardEl.addEventListener("click", () => {
+          tapped = i;
+        });
         if (card.faceUp) {
           const corner = el("span", "corner");
           corner.textContent = rankLabel(card.rank);
@@ -224,9 +258,13 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
           const glyph = el("span", "glyph");
           glyph.textContent = "✦";
           cardEl.appendChild(glyph);
-          cardEl.disabled = true;
+          // Not `disabled`: browsers swallow clicks on disabled buttons, so a
+          // tap on a face-down stack never reached the column to drop there
+          // (T-124). Inert to the keyboard and screen readers instead.
+          cardEl.setAttribute("aria-disabled", "true");
+          cardEl.tabIndex = -1;
         }
-        if (selPick && selected === c && i >= selPick.from) cardEl.classList.add("sel");
+        if (selPick && selected === c && i >= Math.max(selFrom ?? 0, selPick.from)) cardEl.classList.add("sel");
         colEl.appendChild(cardEl);
       });
       colEl.classList.toggle("spi-col-empty", col.cards.length === 0);
@@ -267,6 +305,7 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
     startScreen() {
       state = null;
       selected = null;
+      selFrom = null;
       wonFlagged = false;
       startEl.hidden = false;
       gameEl.hidden = true;
