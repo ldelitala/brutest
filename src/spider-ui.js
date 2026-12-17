@@ -138,7 +138,7 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
     }
     startTitle.textContent = t("spi.pick");
     tierBtns.forEach((btn, i) => {
-      const small = btn.children.find((n) => n.tagName === "SMALL");
+      const small = btn.querySelector("small"); // HTMLCollection, not an array: no .find (T-122)
       if (small) small.textContent = TIERS[i] === 1 ? t("spi.tier.deck") : t("spi.tier.decks");
     });
     dealBtn.textContent = t("spi.deal");

@@ -49,7 +49,7 @@ async function boot({ flipValue = 0.2, time, mode = "pnp" } = {}) {
   return env;
 }
 
-const cells = (doc) => doc.getElementById("svd-board").children.filter((c) => c.classList.contains("cell"));
+const cells = (doc) => [...doc.getElementById("svd-board").children].filter((c) => c.classList.contains("cell"));
 const historyRows = (doc) => [...doc.getElementById("history-list").children];
 const chipMove = (doc) => doc.getElementById("svd-chip-move").textContent;
 const chipTurn = (doc) => doc.getElementById("svd-chip-turn").textContent;

@@ -408,7 +408,7 @@ describe("T-108: live DOM and game interaction audio wiring", () => {
       const doc = env.document;
 
       const boardCells = () =>
-        doc.getElementById("serp-board").children.filter((c) => c.classList.contains("cell"));
+        [...doc.getElementById("serp-board").children].filter((c) => c.classList.contains("cell"));
       const tapSerp = (boardIdx) => {
         const side = doc.getElementById("serp-chip-turn").textContent;
         const screen = side === "Blood" ? 63 - boardIdx : boardIdx;
@@ -495,7 +495,7 @@ describe("T-108: live DOM and game interaction audio wiring", () => {
       url.searchParams.set("sound_t108_bot", "1");
       await import(url.href);
       const doc = env.document;
-      const cells = doc.getElementById("serp-board").children.filter((c) => c.classList.contains("cell"));
+      const cells = [...doc.getElementById("serp-board").children].filter((c) => c.classList.contains("cell"));
       cells[6 * 8 + 0].click();
       cells[5 * 8 + 0].click(); // human move -> schedules bot move
 

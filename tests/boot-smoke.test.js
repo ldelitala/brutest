@@ -28,7 +28,7 @@ async function boot(hash) {
 
 function boardCells(doc) {
   const board = doc.getElementById("serp-board");
-  return board ? board.children.filter((c) => c.classList.contains("cell")) : [];
+  return board ? [...board.children].filter((c) => c.classList.contains("cell")) : [];
 }
 
 // Tap a BOARD index; P&P renders the side-to-move's view (180° for Blood),
@@ -177,7 +177,7 @@ describe("boot smoke: Serpents mode row sits above the board on the game page", 
   it("the mode row is above the board (in the first viewport, not below the fold)", () => {
     const row = doc.querySelector("#game-serp .serp-mode-row");
     const wrap = doc.querySelector("#game-serp .serp-wrap");
-    const sibs = row.parent.children;
+    const sibs = [...row.parent.children];
     const rowAt = sibs.indexOf(row);
     const wrapAt = sibs.indexOf(wrap);
     const controlsAt = sibs.indexOf(doc.querySelector("#game-serp .controls"));
@@ -265,5 +265,47 @@ describe("boot smoke: plain home boot still shows home", () => {
     const band = doc.getElementById("serp-turn-band");
     assert.equal(band.hidden, false, "turn band visible");
     assert.equal(boardCells(doc).length, 64, "board rendered");
+  });
+});
+// T-122 QA regression: the #spi deep link must land on the Spider start
+// screen. renderStart() once called children.find() — fine on the stub's
+// plain array, a TypeError on the real DOM's HTMLCollection — which killed
+// app.js module evaluation before applyHashDeepLink() ran, so every boot
+// (deep link or not, spider or not) silently stayed on Home.
+describe("boot smoke: #spi deep link lands on the Spider start screen", () => {
+  let env;
+  let doc;
+  before(async () => {
+    env = await boot("#spi");
+    doc = env.document;
+  });
+  after(() => env.restore());
+
+  it("app.js boots on #spi without throwing", () => {
+    assert.ok(doc, "boot completed (no exception during module evaluation)");
+  });
+
+  it("the Spider view is showing, not the home page", () => {
+    assert.equal(doc.getElementById("game-spi").hidden, false, "Spider view unhidden on boot");
+    assert.equal(doc.getElementById("home-page").hidden, true, "home hidden on boot");
+  });
+
+  it("the start screen offers 1/2/4 deck tiers and a DEAL button", () => {
+    const start = doc.querySelector("#spi-start");
+    assert.ok(start, "#spi-start exists");
+    assert.equal(start.hidden, false, "start screen visible");
+    const tiers = [...start.querySelectorAll(".spi-tier")];
+    assert.deepEqual(tiers.map((b) => b.dataset.tier).sort(), ["1", "2", "4"], "three tier buttons");
+    assert.ok(doc.querySelector("#spi-deal-btn"), "DEAL button exists");
+    assert.equal(doc.querySelector("#spi-game").hidden, true, "board waits for DEAL");
+  });
+
+  it("DEAL renders the ten-column Spider board", () => {
+    doc.querySelector("#spi-deal-btn").click();
+    const cols = [...doc.querySelector("#spi-board").querySelectorAll(".spi-col")];
+    assert.equal(cols.length, 10, "ten columns");
+    const counts = cols.map((c) => [...c.children].filter((k) => k.classList.contains("spi-card")).length);
+    assert.deepEqual(counts, [6, 6, 6, 6, 5, 5, 5, 5, 5, 5], "classic 6/6/6/6/5/5/5/5/5/5 deal");
+    assert.equal(doc.querySelector("#spi-game").hidden, false, "game area showing after DEAL");
   });
 });
