@@ -104,7 +104,7 @@ async function boot({ flipValue = 0.2, time, mode = "pnp" } = {}) {
   return env;
 }
 
-const cells = (doc) => doc.getElementById("svd-board").children.filter((c) => c.classList.contains("cell"));
+const cells = (doc) => [...doc.getElementById("svd-board").children].filter((c) => c.classList.contains("cell"));
 const status = (doc) => doc.getElementById("svd-status").textContent;
 const pieceCount = (doc) => cells(doc).filter((c) => c.children.length > 0).length;
 
@@ -129,7 +129,7 @@ async function playLine(doc, line) {
 
 const historyRows = (doc) => [...doc.getElementById("history-list").children];
 // The stub's textContent is per-node: concatenate the row's whole tree.
-const textOf = (el) => (el.textContent || "") + el.children.map(textOf).join(" ");
+const textOf = (el) => (el.textContent || "") + [...el.children].map(textOf).join(" ");
 
 describe("the sealed turn passes and play resumes", () => {
   let env;

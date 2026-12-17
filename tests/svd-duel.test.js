@@ -49,11 +49,11 @@ async function boot(hash, flipValue) {
 }
 
 function cells() {
-  return doc.getElementById("svd-board").children.filter((c) => c.classList.contains("cell"));
+  return [...doc.getElementById("svd-board").children].filter((c) => c.classList.contains("cell"));
 }
 
 function pieceIn(cell) {
-  return cell.children.find((ch) => ch.className.startsWith("svd-"));
+  return [...cell.children].find((ch) => ch.className.startsWith("svd-"));
 }
 
 function countPieces() {

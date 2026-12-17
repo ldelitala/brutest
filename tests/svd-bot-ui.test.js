@@ -33,7 +33,7 @@ async function boot({ flipValue = 0.2, time, mode } = {}) {
   return env;
 }
 
-const cells = (doc) => doc.getElementById("svd-board").children.filter((c) => c.classList.contains("cell"));
+const cells = (doc) => [...doc.getElementById("svd-board").children].filter((c) => c.classList.contains("cell"));
 const turnChip = (doc) => doc.getElementById("svd-chip-turn").textContent;
 const moveChip = (doc) => doc.getElementById("svd-chip-move").textContent;
 const modeBtn = (doc, m) =>

@@ -110,7 +110,7 @@
         </div>
 
         <section data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
-          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">6 games</small></div>
+          <div class="sec-h"><h2 class="panel-title" data-i18n="hub.pick">Pick your poison</h2><small data-i18n="hub.pick.count">7 games</small></div>
           <div class="game-tiles" role="list" data-i18n-aria-label="hub.tiles.aria" aria-label="Game selection">
             <button id="tile-ttt" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.ttt" aria-label="Open Tic-Tac-Toe">
               <span class="no" aria-hidden="true">01</span>
@@ -152,6 +152,13 @@
               <div class="tile-copy">
                 <span class="tile-title" data-i18n-html="hub.tile.svd.title">Chess <em>vs</em> Draughts</span>
                 <span class="tile-sub" data-i18n="hub.tile.svd.sub">Asymmetric · 8×8 · one board</span>
+              </div>
+            </button>
+            <button id="tile-spi" class="game-tile" type="button" data-i18n-aria-label="hub.tiles.aria.spi" aria-label="Open Spider Solitaire">
+              <span class="no" aria-hidden="true">07</span>
+              <div class="tile-copy">
+                <span class="tile-title" data-i18n-html="hub.tile.spi.title">Spid<em>er</em></span>
+                <span class="tile-sub" data-i18n="hub.tile.spi.sub">Pure play · 1/2/4 decks</span>
               </div>
             </button>
           </div>
@@ -593,6 +600,18 @@
             <button id="zom-retry" type="button" class="btn" data-i18n-aria-label="zom.newcity.aria" aria-label="New city">↻</button>
           </div>
         </div>
+      </section>
+
+      <!-- ===== Spider Solitaire page (DR-23) ===== -->
+      <section id="game-spi" class="game-view" data-i18n-aria-label="page.aria.spi" aria-label="Spider Solitaire" hidden>
+        <div class="game-head">
+          <div class="page-brand">
+            <p class="page-kicker" data-i18n="page.kicker">BRUTEST · v@VERSION@ · Zombie Arcade</p>
+            <h2 class="game-title spi-title" data-i18n="game.spi">Spider Solitaire</h2>
+          </div>
+          <button id="spi-home-btn" type="button" class="btn btn-secondary" data-i18n="page.back" data-i18n-aria-label="page.back.return" aria-label="Return to Home">Back to Home</button>
+        </div>
+        <!-- The start screen, board, foundations, stock and win band are built by src/spider-ui.js. -->
       </section>
 
       <!-- ===== History page ===== -->
