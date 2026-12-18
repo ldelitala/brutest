@@ -249,7 +249,11 @@ export function createSpiderUi({ root, i18n = {}, play = () => {}, onWin = () =>
           corner.textContent = rankLabel(card.rank);
           const suit = el("span", "suit");
           suit.textContent = SUIT_GLYPHS[card.suit];
-          cardEl.append(corner, suit);
+          // Centred pip: the face fills the card instead of reading as a
+          // top sliver (T-125).
+          const pip = el("span", "pip");
+          pip.textContent = SUIT_GLYPHS[card.suit];
+          cardEl.append(corner, suit, pip);
           cardEl.setAttribute(
             "aria-label",
             t("spi.card.aria", { rank: rankLabel(card.rank), suit: t(`spi.suit.${card.suit}`) }),
