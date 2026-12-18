@@ -262,6 +262,52 @@ describe("Spider registration (test-plans 16–18)", () => {
   });
 });
 
+// T-125: full card faces — card-shaped cards with centred pips, overlap
+// offsets that reveal most of each face-up card at any viewport.
+describe("Spider full card faces (T-125)", () => {
+  function laid() {
+    const b = boot();
+    b.$("#spi-deal-btn").click();
+    const state = b.ui.getState();
+    state.columns.forEach((col) => (col.cards = []));
+    state.columns[0].cards = [
+      { suit: "hearts", rank: 2, faceUp: false },
+      { suit: "spades", rank: 9, faceUp: true },
+      { suit: "spades", rank: 8, faceUp: true },
+    ];
+    state.columns[1].cards = [{ suit: "hearts", rank: 13, faceUp: true }];
+    b.ui.render();
+    return b;
+  }
+
+  it("a face-up card renders rank corner, suit and a centred pip", () => {
+    const b = laid();
+    const card = cardsOf(b.$$, 1)[0]; // K♥
+    assert.equal(card.querySelector(".corner").textContent, "K", "rank in the corner");
+    assert.equal(card.querySelector(".suit").textContent, "♥", "suit beside the rank");
+    const pip = card.querySelector(".pip");
+    assert.ok(pip, "a centred pip exists");
+    assert.equal(pip.textContent, "♥", "the pip carries the suit glyph");
+    assert.match(css, /\.spi-card \.pip \{[^}]*place-items:\s*center/, "the pip is centred on the card");
+  });
+
+  it("cards are card-shaped and the overlap reveals most of each face-up card", () => {
+    assert.match(css, /\.spi-card \{[^}]*aspect-ratio: 5 \/ 7/, "cards keep a playing-card 5:7 shape");
+    // Percentage margins resolve against the column (= card) width; card
+    // height is 1.4x that. Visible fraction = (1.4 - |overlap|) / 1.4.
+    const overlapPct = (rule) => {
+      const m = css.match(new RegExp(rule + " \\{[^}]*margin-top: -([\\d.]+)%"));
+      assert.ok(m, `${rule} uses a percentage overlap`);
+      return Number(m[1]) / 100;
+    };
+    const faceUpVisible = (1.4 - overlapPct("\\.spi-card\\.faceup \\+ \\.spi-card\\.faceup")) / 1.4;
+    assert.ok(faceUpVisible >= 0.5, `face-up cards show at least half their face (got ${faceUpVisible.toFixed(2)})`);
+    const downVisible = (1.4 - overlapPct("\\.spi-card \\+ \\.spi-card")) / 1.4;
+    assert.ok(downVisible >= 0.2, `face-down stacks keep a readable sliver (got ${downVisible.toFixed(2)})`);
+    assert.ok(downVisible < faceUpVisible, "face-down cards hide more than face-up ones");
+  });
+});
+
 // T-124: split runs from the board, red suits, face-down taps reach the column.
 describe("Spider split runs on the board (T-124)", () => {
   function laid() {
