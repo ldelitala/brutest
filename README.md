@@ -75,7 +75,9 @@ the row back — the round stays (drop the class for the plain Discard).
 - **Spider Solitaire** — classic spider solitaire, pure play: pick 1, 2 or 4
   decks (spades-only, spades+hearts or all four suits) and press Deal. Ten
   columns, click a card then click where it goes; a descending same-suit run
-  carries together, and a full K→A same-suit run clears to the foundations.
+  carries together (tap a card inside it to move just that card and the ones
+  below; a run dropped on a card moves the part that fits), and a full K→A
+  same-suit run clears to the foundations.
   The stock deals one card to every column five times; clear all eight runs
   to win. No undo, no hints, no stats — every visit deals fresh.
   `#spider` (also `#sol`, `#solitario`, `#spid`) opens the page.

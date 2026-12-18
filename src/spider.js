@@ -10,7 +10,8 @@
 // - Deal: 10 columns, first 4 get 6 cards, the rest 5 (54 dealt, 50 stock).
 //   Top card of each column face-up, the rest face-down.
 // - A run is a descending, contiguous, same-suit, all face-up sequence; it
-//   carries together. A drop lands on a column whose top card is exactly one
+//   carries together, or splits: any lower part of it may move (T-124). A
+//   drop lands on a column whose top card is exactly one
 //   rank higher, or on an empty column (suit between group and target does
 //   not matter — standard spider).
 // - A full K→A same-suit run auto-clears into the foundations; 8 cleared
@@ -124,24 +125,39 @@ export function collapseRun(state, col) {
     state.foundations += 1;
     cleared += 1;
     const exposed = cards[cards.length - 1];
-    if (exposed) exposed.faceUp = true;
+    if (exposed && !exposed.faceUp) cards[cards.length - 1] = { ...exposed, faceUp: true };
   }
   if (state.foundations >= FOUNDATIONS_TO_WIN) state.status = "won";
   return cleared;
 }
 
-// Immutable move: pick the run on `from`, validate the drop on `to`, splice,
-// flip the revealed card, then collapse. → new state, or null when illegal.
-export function move(state, from, to) {
+// Immutable move: pick the run on `from`, then drop the longest part of it
+// that fits `to` (T-124: runs split like classic spider). `startIndex`
+// optionally narrows the carried part to the tapped card and below; it is
+// clamped to the run. Onto an empty column the whole (narrowed) part moves;
+// onto a card, the part starts at the card one rank lower than the target's
+// top. Flips the revealed card (as a copy), then collapses.
+// → new state, or null when illegal.
+export function move(state, from, to, startIndex) {
   if (state.status === "won") return null;
   const pick = pickRun(state, from);
-  if (!pick || from === to) return null;
-  if (!canDrop(state, to, pick.base.rank)) return null;
+  if (!pick || from === to || !state.columns[to]) return null;
+  const start = Number.isInteger(startIndex) ? Math.max(startIndex, pick.from) : pick.from;
+  const source = state.columns[from].cards;
+  if (start >= source.length) return null;
+  const target = state.columns[to].cards;
+  let cut = start;
+  if (target.length > 0) {
+    const need = target[target.length - 1].rank - 1;
+    cut = source.findIndex((card, i) => i >= start && card.rank === need);
+    if (cut < 0) return null;
+  }
   const columns = state.columns.map((c) => ({ cards: [...c.cards] }));
-  const run = columns[from].cards.splice(pick.from);
+  const run = columns[from].cards.splice(cut);
   columns[to].cards.push(...run);
-  const exposed = columns[from].cards[columns[from].cards.length - 1];
-  if (exposed) exposed.faceUp = true;
+  const left = columns[from].cards;
+  const exposed = left[left.length - 1];
+  if (exposed && !exposed.faceUp) left[left.length - 1] = { ...exposed, faceUp: true };
   const next = { ...state, columns, moves: state.moves + 1 };
   collapseRun(next, to);
   return next;
